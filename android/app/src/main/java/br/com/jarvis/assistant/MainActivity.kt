@@ -205,8 +205,14 @@ private fun JarvisApp() {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = {
                                 sessionActive = !sessionActive
-                                if (!sessionActive) cameraActive = false
-                                statusMessage = if (sessionActive) "Sessão local iniciada. Câmera e microfone continuam desligados até autorização explícita." else "Sessão encerrada."
+                                JarvisAccessibilityService.monitoringEnabled = sessionActive
+                                if (sessionActive) {
+                                    JarvisAccessibilityService.activeAppPackage.value = null
+                                } else {
+                                    cameraActive = false
+                                    JarvisAccessibilityService.activeAppPackage.value = null
+                                }
+                                statusMessage = if (sessionActive) "Sessão local iniciada. O JARVIS observa somente o aplicativo em primeiro plano; câmera e microfone continuam desligados até autorização explícita." else "Sessão encerrada. Monitoramento pausado."
                             }) { Text(if (sessionActive) "Encerrar sessão" else "Iniciar sessão") }
                             OutlinedButton(onClick = {
                                 permissionLauncher.launch(arrayOf(
@@ -314,6 +320,23 @@ private fun JarvisApp() {
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B2D))) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Acessibilidade — controle autorizado")
+                        val activePackage = JarvisAccessibilityService.activeAppPackage.value
+                        val activeAppLabel = remember(activePackage) {
+                            if (activePackage.isNullOrBlank()) {
+                                "Aguardando aplicativo em primeiro plano durante a sessão."
+                            } else {
+                                try {
+                                    val appInfo = context.packageManager.getApplicationInfo(activePackage, 0)
+                                    context.packageManager.getApplicationLabel(appInfo).toString()
+                                } catch (_: Exception) {
+                                    activePackage
+                                }
+                            }
+                        }
+                        Text("APLICATIVO EM PRIMEIRO PLANO", style = MaterialTheme.typography.labelMedium, color = Color(0xFF6FCDEB))
+                        Text(activeAppLabel, style = MaterialTheme.typography.bodyMedium)
+                        Text("Somente o nome do pacote do aplicativo ativo é observado durante uma sessão iniciada. Conteúdo da tela não é armazenado nem enviado.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+
                         Text("Para permitir toques, rolagem, navegação e digitação em aplicativos compatíveis, o proprietário precisa ativar manualmente o serviço do JARVIS nas configurações do Android. O serviço não é ativado sozinho.")
                         Button(onClick = {
                             context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
