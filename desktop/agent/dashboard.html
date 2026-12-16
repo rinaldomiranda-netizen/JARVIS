@@ -10,7 +10,7 @@
 <header><h1>JARVIS <span style="color:#77b8ff">/ Desktop Control</span></h1><p>Controle local do computador • sessão autorizada • sem acesso remoto pela rede</p></header>
 <main class="wrap">
 <section class="panel"><h2>Visualização da tela</h2><div class="status" id="state">Desconectado. Informe o token para iniciar.</div>
-<div class="row"><button id="connect">Conectar sessão</button><button id="refresh" disabled>Atualizar tela</button><button id="disconnect" class="danger" disabled>Desconectar</button></div>
+<div class="row"><button id="connect">Conectar sessão</button><button id="refresh" disabled>Atualizar tela</button><button id="disconnect" class="danger" disabled>Desconectar</button><button id="mode" disabled>Modo: clique</button></div>
 <img id="screen" class="screen" alt="A captura da tela aparecerá aqui">
 <p class="muted">Clique na imagem para posicionar o ponteiro e executar um clique. A imagem é capturada somente quando você solicita.</p>
 </section>
@@ -25,18 +25,18 @@
 <section class="panel wide"><h2>Registro desta sessão</h2><div class="log" id="log">Nenhuma ação executada.</div></section>
 </main>
 <script>
-const $=id=>document.getElementById(id);let token='',connected=false;
+const $=id=>document.getElementById(id);let token='',connected=false,pointerMode=false;
 function log(s){$('log').textContent=new Date().toLocaleTimeString()+' • '+s+String.fromCharCode(10)+$('log').textContent}
 function state(s){$('state').textContent=s}
 async function api(path,method='GET',body){const headers={'X-Jarvis-Token':token};if(body){headers['Content-Type']='application/json'}const r=await fetch(path,{method,headers,body:body?JSON.stringify(body):undefined,cache:'no-store'});if(!r.ok){let msg='HTTP '+r.status;try{msg=(await r.json()).detail||msg}catch{}throw Error(msg)}return r}
 async function connect(){token=$('token').value.trim();if(!token){state('Informe o token antes de conectar.');return}try{const r=await api('/screen');const blob=await r.blob();$('screen').src=URL.createObjectURL(blob);connected=true;setEnabled(true);state('Sessão conectada. Captura sob demanda.');log('Sessão autorizada.')}catch(e){token='';state('Falha na conexão: '+e.message);log('Falha de autenticação/conexão: '+e.message)}}
-function setEnabled(v){['refresh','disconnect','type','up','down','openUrl'].forEach(id=>$(id).disabled=!v);document.querySelectorAll('[data-app],[data-keys]').forEach(el=>el.disabled=!v)}
+function setEnabled(v){['refresh','disconnect','type','up','down','openUrl','mode'].forEach(id=>$(id).disabled=!v);document.querySelectorAll('[data-app],[data-keys]').forEach(el=>el.disabled=!v)}
 setEnabled(false);
 async function refresh(){try{const r=await api('/screen');const b=await r.blob();const old=$('screen').src;$('screen').src=URL.createObjectURL(b);if(old.startsWith('blob:'))URL.revokeObjectURL(old);log('Tela atualizada.')}catch(e){state(e.message);log(e.message)}}
 async function act(path,body,label){try{await api(path,'POST',body);log(label+' executado.')}catch(e){state('Ação não executada: '+e.message);log(e.message)}}
 $('openUrl').onclick=()=>{const url=$('url').value.trim();if(url)act('/open-url',{url},'Abertura do navegador')};
-$('connect').onclick=connect;$('refresh').onclick=refresh;$('disconnect').onclick=()=>{token='';$('token').value='';connected=false;setEnabled(false);$('screen').removeAttribute('src');state('Sessão desconectada.');log('Sessão encerrada pelo usuário.')};
-$('screen').onclick=e=>{if(!connected)return;const r=e.target.getBoundingClientRect();const x=Math.round((e.clientX-r.left)*e.target.naturalWidth/r.width),y=Math.round((e.clientY-r.top)*e.target.naturalHeight/r.height);act('/click',{x,y,button:'left'},'Clique em '+x+','+y)};
+$('mode').onclick=()=>{pointerMode=!pointerMode;$('mode').textContent=pointerMode?'Modo: mover':'Modo: clique'};\n$('connect').onclick=connect;$('refresh').onclick=refresh;$('disconnect').onclick=()=>{token='';$('token').value='';connected=false;setEnabled(false);$('screen').removeAttribute('src');state('Sessão desconectada.');log('Sessão encerrada pelo usuário.')};
+$('screen').onclick=e=>{if(!connected)return;const r=e.target.getBoundingClientRect();const x=Math.round((e.clientX-r.left)*e.target.naturalWidth/r.width),y=Math.round((e.clientY-r.top)*e.target.naturalHeight/r.height);act(pointerMode?'/move':'/click',pointerMode?{x,y}:{x,y,button:'left'},(pointerMode?'Ponteiro movido para ':'Clique em ')+x+','+y)};
 $('type').onclick=()=>{const text=$('typing').value;if(text)act('/type',{text},'Digitação de '+text.length+' caracteres')};
 document.querySelectorAll('[data-app]').forEach(b=>b.onclick=()=>act('/open-app',{app:b.dataset.app},'Abertura de '+b.dataset.app));
 document.querySelectorAll('[data-keys]').forEach(b=>b.onclick=()=>act('/hotkey',{keys:b.dataset.keys.split(',')},'Atalho '+b.dataset.keys));
