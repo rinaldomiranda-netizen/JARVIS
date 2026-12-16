@@ -8,10 +8,10 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [x] Requisitos, arquitetura, segurança, decisões e roadmap documentados.
 - [x] Estrutura inicial Android nativa em Kotlin/Jetpack Compose criada.
 - [ ] Gradle wrapper oficial adicionado.
-- [x] Build Android debug compilado com sucesso no GitHub Actions (`assembleDebug`), commit `ea7e2d06c103db2b2ffdc37208c154e187c321d6`; artefato `jarvis-android-debug` gerado.
-- [x] Testes unitários Android executados com sucesso no GitHub Actions (`testDebugUnitTest`), commit `ea7e2d06c103db2b2ffdc37208c154e187c321d6`.
+- [x] Build Android debug compilado com sucesso no GitHub Actions (`assembleDebug`); versão HUD do commit `d52bb0ebe779b98ddc78624469b860078e1a0a72`, execução `49899455806`; artefato `jarvis-android-debug` baixado e validado como APK íntegro.
+- [x] Testes unitários Android executados com sucesso no GitHub Actions (`testDebugUnitTest`), commit `d52bb0ebe779b98ddc78624469b860078e1a0a72`, execução `49899455717`.
 - [x] Workflows CI de build/test criados em `.github/workflows/android.yml` e `.github/workflows/jarvis-validation.yml` (Android + Windows).
-- [x] CI aprovada: build Android e testes unitários verdes; testes automatizados do agente desktop também verdes, execução `49892820488`.
+- [x] CI aprovada na versão HUD: build Android, testes unitários e workflow combinado Windows/Android verdes (`49899455806` e `49899455717`). Empacotamento PyInstaller e upload do executável Windows também concluídos.
 - [ ] Política de licença definida após auditoria das dependências e referências open source.
 
 ## 2. Aplicativo Android
