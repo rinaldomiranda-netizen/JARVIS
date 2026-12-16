@@ -6,6 +6,7 @@ import android.graphics.Path
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.runtime.mutableStateOf
 
 /**
  * JARVIS Mobile Control. It is inactive until the owner explicitly enables
@@ -18,7 +19,12 @@ class JarvisAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Screen content is not persisted or transmitted by this service.
+        // Observe only the foreground package while the owner has an active JARVIS session.
+        // No window text, screenshots, or interaction content is retained or transmitted.
+        if (!monitoringEnabled || event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        event.packageName?.toString()?.takeIf { it.isNotBlank() }?.let {
+            activeAppPackage.value = it
+        }
     }
 
     override fun onInterrupt() = Unit
@@ -65,5 +71,8 @@ class JarvisAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile var instance: JarvisAccessibilityService? = null
             private set
+
+        @Volatile var monitoringEnabled: Boolean = false
+        val activeAppPackage = mutableStateOf<String?>(null)
     }
 }
