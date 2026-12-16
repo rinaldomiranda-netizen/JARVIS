@@ -2,7 +2,7 @@
 
 Assistente pessoal inteligente com foco em voz, visão computacional e navegação contextual.
 
-> **Estado do projeto:** fundação documental e arquitetura inicial. Recursos de câmera, navegação, trânsito e voz ainda não estão implementados nem validados em dispositivo.
+> **Estado do projeto:** documentação, estrutura Android Kotlin/Compose e tela inicial base criadas. Voz, visão computacional, câmera, GPS, navegação e trânsito ainda não estão implementados nem validados em dispositivo. O APK ainda não foi gerado.
 
 ## Objetivos
 
@@ -45,6 +45,13 @@ JARVIS/
 └── README.md
 ```
 
+## Baixar o código-fonte
+
+- [Abrir repositório privado no GitHub](https://github.com/rinaldomiranda-netizen/JARVIS)
+- [Baixar código-fonte ZIP](https://github.com/rinaldomiranda-netizen/JARVIS/archive/refs/heads/main.zip)
+
+O ZIP contém o código-fonte, não um aplicativo instalável. O APK Android será publicado somente após compilação e testes aprovados.
+
 ## Começar
 
 Consulte:
@@ -52,6 +59,7 @@ Consulte:
 - [Arquitetura](docs/ARCHITECTURE.md)
 - [Segurança e privacidade](docs/SECURITY.md)
 - [Plano de desenvolvimento](docs/ROADMAP.md)
+- [Checklist mestre de todas as funcionalidades](docs/MASTER_CHECKLIST.md)
 - [Decisões técnicas](docs/DECISIONS.md)
 
 ## Licença
