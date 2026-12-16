@@ -25,7 +25,7 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 
 ## 3. Voz e conversa
 
-**Evidência parcial adicional (commit `db34f982884c96d6cb6190f1ab62c6eded137486` e commits associados):** parser pt-BR expandido para abrir Configurações, Mapas, navegador e calculadora por intents fixas; normalização de acentos incluindo cedilha; testes unitários adicionados para esses comandos. O retorno ao app atualiza permissões e estado da acessibilidade e apresenta atalho para Configurações do aplicativo quando faltam permissões. Ainda depende de testes acústicos e de execução em aparelho real; não considerar conversa contextual ou controle de voz completos.
+**Evidência parcial adicional:** parser pt-BR expandido para abrir Configurações, Mapas, navegador e calculadora por intents fixas; normalização de acentos incluindo cedilha; testes unitários adicionados para os comandos (`00f7a02`, `f143b9a`, `b7e37b7`, `59c9725`, `003ae33`, `5a5a5b`). O retorno ao app atualiza permissões e estado da acessibilidade (`dc90424`) e apresenta atalho para Configurações do aplicativo quando faltam permissões (`db34f98`). Ainda depende de testes acústicos e de execução em aparelho real; não considerar conversa contextual ou controle de voz completos.
 
 **Evidência parcial de implementação:** app Android recebeu acionamento de reconhecimento de fala em português (pt-BR), resposta por TTS e parser de comandos locais para voltar, início, recentes e rolagem; inclui testes unitários escritos para o parser. Ainda não há execução de testes/build nem validação acústica em aparelho; itens permanecem pendentes. Commits: `4f1ec08`, `cb8586b`, `4a887c9`, `ebb559b`, `6f04961`.
 
@@ -99,7 +99,7 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 
 ### 8.2 JARVIS Mobile Control (Android)
 
-**Evidência parcial adicional:** durante uma sessão iniciada pelo usuário e com o serviço de acessibilidade manualmente habilitado, o serviço identifica somente o pacote do aplicativo em primeiro plano e mostra seu rótulo no painel. O identificador fica em memória, não é persistido nem enviado; monitoramento é desativado ao encerrar a sessão ou quando o serviço é destruído. Ainda não interpreta conteúdo/telas nem executa fluxos contextuais entre aplicativos.
+**Evidência parcial adicional (`c8185b8`, `3b12305`, `36154e5`):** durante uma sessão iniciada pelo usuário e com o serviço de acessibilidade manualmente habilitado, o serviço identifica somente o pacote do aplicativo em primeiro plano e mostra seu rótulo no painel. O identificador fica em memória, não é persistido nem enviado; monitoramento é desativado ao encerrar a sessão ou quando o serviço é destruído. Ainda não interpreta conteúdo/telas nem executa fluxos contextuais entre aplicativos.
 - [ ] Visualização/espelhamento da tela do celular mediante autorização do usuário.
 - [ ] Interpretar aplicativos, textos, botões e telas exibidas.
 - [ ] Tocar, rolar, digitar e navegar em aplicativos compatíveis por mecanismo autorizado do Android.
