@@ -25,7 +25,7 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 
 ## 3. Voz e conversa
 
-**Evidência parcial de implementação:** app Android recebeu acionamento de reconhecimento de fala em português (pt-BR), resposta por TTS e parser de comandos locais para voltar, início, recentes e rolagem; inclui testes unitários escritos para o parser. Ainda não há execução de testes/build nem validação acústica em aparelho; itens permanecem pendentes. Commits: `4f1ec08`, `cb8586b`, `4a887c9`, `ebb559b`.
+**Evidência parcial de implementação:** app Android recebeu acionamento de reconhecimento de fala em português (pt-BR), resposta por TTS e parser de comandos locais para voltar, início, recentes e rolagem; inclui testes unitários escritos para o parser. Ainda não há execução de testes/build nem validação acústica em aparelho; itens permanecem pendentes. Commits: `4f1ec08`, `cb8586b`, `4a887c9`, `ebb559b`, `6f04961`.
 
 - [ ] Reconhecimento de fala.
 - [ ] Resposta por voz (TTS).
@@ -104,7 +104,7 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [ ] Indicador visível de sessão ativa, controles para pausar/parar e registro das ações.
 - [ ] Testes em aparelhos reais e documentação das limitações do Android.
 
-**Evidência parcial de implementação (não equivale a conclusão):** serviço Android `JarvisAccessibilityService` criado com navegação voltar/início/recentes, gesto de toque, rolagem e digitação em campo focado; registro no Manifest e configuração de acessibilidade com ativação manual pelo proprietário. O app agora oferece painel com coordenadas, ações reais ligadas ao serviço e bloqueio das ações até a sessão estar ativa; inclui comandos de voz básicos. Ainda sem build/teste em aparelho; todos os itens continuam pendentes. Commits: `bf197cd`, `9c215e2`, `2eb7945`, `7db8575`, `cb770b4`, `dd540f9`, `3420555`, `ebb559b`.
+**Evidência parcial de implementação (não equivale a conclusão):** serviço Android `JarvisAccessibilityService` criado com navegação voltar/início/recentes, gesto de toque, rolagem e digitação em campo focado; registro no Manifest e configuração de acessibilidade com ativação manual pelo proprietário. O app agora oferece painel com coordenadas, ações reais ligadas ao serviço e bloqueio das ações até a sessão estar ativa; inclui comandos de voz básicos. Ainda sem build/teste em aparelho; todos os itens continuam pendentes. Commits: `bf197cd`, `9c215e2`, `2eb7945`, `7db8575`, `cb770b4`, `dd540f9`, `3420555`, `ebb559b`, `6f04961`.
 
 ### 8.3 Integração e segurança do controle
 - [ ] Comandos de voz para controlar computador e celular.
