@@ -1,0 +1,95 @@
+# JARVIS — Checklist Mestre
+
+Este documento é a fonte única de acompanhamento. Um item só passa para concluído quando houver implementação e evidência de teste. Telas ou documentação, isoladamente, não contam como funcionalidade concluída.
+
+## 1. Fundação e independência
+- [x] Repositório privado próprio: rinaldomiranda-netizen/JARVIS.
+- [x] Projeto separado de Alpha, Mensageiro, RMD e demais sistemas.
+- [x] Requisitos, arquitetura, segurança, decisões e roadmap documentados.
+- [x] Estrutura inicial Android nativa em Kotlin/Jetpack Compose criada.
+- [ ] Gradle wrapper oficial adicionado e build Android compilado.
+- [ ] Testes automatizados executados em ambiente Android.
+- [ ] CI de build/test configurada e aprovada.
+- [ ] Política de licença definida após auditoria das dependências e referências open source.
+
+## 2. Aplicativo Android
+- [x] Tela inicial funcional da versão-base.
+- [x] Ação real de iniciar/encerrar sessão local.
+- [x] Solicitação explícita de permissões de câmera, microfone e localização.
+- [x] Diagnóstico visual do estado das permissões.
+- [ ] Teste em aparelho Android real.
+- [ ] Tratamento completo de negação permanente e retorno às configurações.
+- [ ] Acessibilidade, escala de texto e operação hands-free validadas.
+
+## 3. Voz e conversa
+- [ ] Reconhecimento de fala.
+- [ ] Resposta por voz (TTS).
+- [ ] Comandos hands-free com ativação controlada pelo usuário.
+- [ ] Conversa contextual.
+- [ ] Tratamento de ruído, interrupção, latência e perda de rede.
+- [ ] Testes reais em ambiente de uso.
+
+## 4. Câmera e visão computacional
+- [ ] Prévia de câmera com CameraX.
+- [ ] Sessão de câmera contínua enquanto o app estiver visível e autorizada.
+- [ ] Análise de placas.
+- [ ] Detecção/interpretação de semáforos.
+- [ ] Detecção/interpretação de faixas e cruzamentos.
+- [ ] Identificação de obstáculos visíveis.
+- [ ] Integração de visão com rota, GPS e conversa.
+- [ ] Indicadores claros de câmera ativa e controles de pausa/parada.
+- [ ] Testes em condições variadas, sem prometer prevenção infalível de acidentes.
+
+## 5. GPS, rotas e trânsito
+- [ ] Localização com consentimento e precisão configurável.
+- [ ] Navegação turn-by-turn.
+- [ ] Integração com provedor de mapas/rotas.
+- [ ] Trânsito em tempo real via provedor externo.
+- [ ] Recalcular rota e lidar com perda de GPS/rede.
+- [ ] Seta direcional 3D como complemento à orientação.
+- [ ] Testes de rota em aparelho real.
+
+## 6. Inteligência contextual
+- [ ] Orquestrador combinando voz, visão, GPS, rota e contexto.
+- [ ] Priorização de alertas e redução de distrações.
+- [ ] Respostas fundamentadas nos dados disponíveis; comunicar incerteza.
+- [ ] Memória configurável e controlável pelo usuário.
+- [ ] Testes de integração ponta a ponta.
+
+## 7. Segurança e privacidade
+- [x] Manifesto inicial sem permissões automáticas em segundo plano.
+- [x] Backup Android desativado na base.
+- [x] Nenhuma chave ou credencial incluída no código.
+- [ ] Armazenamento local protegido para dados sensíveis.
+- [ ] Política de retenção e exclusão de dados implementada.
+- [ ] Backend opcional com autenticação e regras de acesso, se necessário.
+- [ ] Auditoria de tráfego, logs e dependências.
+- [ ] Revisão de segurança antes de distribuição.
+
+## 8. Computador e iOS
+- [ ] Definir e implementar cliente para computador.
+- [ ] Gerar pacote instalável para computador.
+- [ ] Preparar/implementar cliente iOS.
+- [ ] Reutilizar contratos e lógica compartilhável sem misturar dados ou credenciais.
+
+## 9. Distribuição
+- [ ] APK debug gerado e instalado/testado em Android.
+- [ ] APK release assinado com chave protegida pelo proprietário.
+- [ ] Link de download Android publicado.
+- [ ] Aplicativo para computador compilado e testado.
+- [ ] Link de download para computador publicado.
+- [ ] Instruções de instalação e atualização.
+
+## 10. Referências open source para auditoria
+- [ ] Auditar PersonalJarvis (orquestração) antes de reutilizar qualquer código.
+- [ ] Auditar RustamovAkrom/Jarvis como referência de arquitetura desktop.
+- [ ] Auditar Open.Jarvis como referência de segurança.
+- [ ] Confirmar licenças e dependências antes de copiar ou distribuir.
+- [ ] Não incorporar código CC BY-NC em produto comercial sem autorização.
+
+## Regras de conclusão
+1. Não marcar como concluído com base apenas em documentação ou interface.
+2. Registrar commit, teste e resultado quando uma etapa for concluída.
+3. Manter pendências nesta lista até haver evidência objetiva.
+4. Não publicar APK/instalador sem compilação e teste verificáveis.
+5. Não solicitar credenciais no chat; usar fluxo seguro do próprio provedor quando necessário.
