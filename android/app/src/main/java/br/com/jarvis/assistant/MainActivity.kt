@@ -5,6 +5,9 @@ import android.content.pm.PackageManager
 import android.content.Intent
 import android.provider.Settings
 import android.os.Bundle
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -28,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +60,30 @@ private fun JarvisApp() {
     var targetY by remember { mutableStateOf("500") }
     var textToType by remember { mutableStateOf("") }
     var controlFeedback by remember { mutableStateOf("Verifique se o serviço JARVIS está ativado nas configurações.") }
+    var voiceFeedback by remember { mutableStateOf("Comandos de voz ainda não iniciados.") }
+    var ttsReady by remember { mutableStateOf(false) }
+    val speechEngine = remember(context) { TextToSpeech(context) { status -> ttsReady = status == TextToSpeech.SUCCESS } }
+    DisposableEffect(speechEngine) { onDispose { speechEngine.stop(); speechEngine.shutdown() } }
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (result.resultCode == android.app.Activity.RESULT_OK && !spoken.isNullOrBlank()) {
+            val command = spoken.lowercase(Locale("pt", "BR"))
+            val service = JarvisAccessibilityService.instance
+            val response = when {
+                service == null -> "Ative o controle de acessibilidade do JARVIS primeiro."
+                "voltar" in command -> if (service.goBack()) "Voltando." else "Não consegui voltar."
+                "início" in command || "tela inicial" in command -> if (service.goHome()) "Indo para o início." else "Não consegui abrir o início."
+                "recentes" in command -> if (service.openRecents()) "Abrindo aplicativos recentes." else "Não consegui abrir os recentes."
+                "rolar para cima" in command -> if (service.scroll(540f, 1200f, true)) "Rolando para cima." else "Não consegui rolar."
+                "rolar para baixo" in command -> if (service.scroll(540f, 400f, false)) "Rolando para baixo." else "Não consegui rolar."
+                else -> "Comando reconhecido: $spoken. Este comando ainda não está disponível."
+            }
+            voiceFeedback = "Você disse: $spoken. $response"
+            if (ttsReady) speechEngine.speak(response, TextToSpeech.QUEUE_FLUSH, null, "jarvis-voice-response")
+        } else {
+            voiceFeedback = "Não consegui reconhecer o comando. Tente novamente."
+        }
+    }
     val permissionState = remember { mutableStateMapOf(
         "Câmera" to (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED),
         "Microfone" to (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED),
@@ -106,6 +134,27 @@ private fun JarvisApp() {
                                 ))
                             }) { Text("Permissões") }
                         }
+                    }
+                }
+                Text("VOZ E COMANDOS", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Assistente por voz — comandos locais básicos")
+                        Text(voiceFeedback, style = MaterialTheme.typography.bodySmall)
+                        Button(onClick = {
+                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                                permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+                            } else {
+                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
+                                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Diga: voltar, início, recentes ou rolar para cima.")
+                                }
+                                try { voiceLauncher.launch(intent) } catch (_: Exception) {
+                                    voiceFeedback = "Reconhecimento de voz indisponível neste aparelho."
+                                }
+                            }
+                        }) { Text("Falar comando") }
                     }
                 }
                 Text("DIAGNÓSTICO DE PERMISSÕES", style = MaterialTheme.typography.titleMedium, color = Color.White)
