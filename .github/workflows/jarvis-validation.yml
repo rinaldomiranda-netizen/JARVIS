@@ -72,3 +72,13 @@ jobs:
       - name: Run API tests
         working-directory: desktop/agent
         run: python -m pytest -q
+      - name: Build Windows executable
+        working-directory: desktop/agent
+        run: pyinstaller --noconfirm --clean --onefile --name JARVIS-Desktop --add-data "dashboard.html;." main.py
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-desktop-windows
+          path: desktop/agent/dist/JARVIS-Desktop.exe
+          if-no-files-found: error
+          retention-days: 14
