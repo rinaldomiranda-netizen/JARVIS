@@ -23,6 +23,8 @@ import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -137,6 +139,44 @@ private fun JarvisApp() {
             result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         statusMessage = "Permissões atualizadas. Voz, câmera com OCR e GPS já têm funções iniciais; os módulos avançados continuam em implementação."
     }
+
+    // Recheck runtime permissions and the manually enabled accessibility service
+    // whenever the user returns from Android Settings or another external screen.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    permissionState["Câmera"] =
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                    permissionState["Microfone"] =
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                    permissionState["Localização"] =
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+                    accessibilityReady = JarvisAccessibilityService.instance != null
+                    if (!permissionState["Câmera"]!!) {
+                        cameraActive = false
+                    }
+                    if (!accessibilityReady) {
+                        controlFeedback = "Serviço de acessibilidade desligado. Ative-o nas configurações do Android para liberar o controle."
+                    } else {
+                        controlFeedback = "Serviço de acessibilidade ativo neste aparelho."
+                    }
+                }
+                Lifecycle.Event.ON_PAUSE -> {
+                    // Do not leave the camera session running when the app is no longer visible.
+                    cameraActive = false
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Color(0xFF42D9F5),
