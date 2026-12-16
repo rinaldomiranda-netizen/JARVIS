@@ -7,7 +7,6 @@ import android.provider.Settings
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
-import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -67,16 +66,16 @@ private fun JarvisApp() {
     val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (result.resultCode == android.app.Activity.RESULT_OK && !spoken.isNullOrBlank()) {
-            val command = spoken.lowercase(Locale("pt", "BR"))
+            val command = VoiceCommandParser.parse(spoken)
             val service = JarvisAccessibilityService.instance
             val response = when {
                 !sessionActive -> "Inicie uma sessão do JARVIS antes de executar comandos."
                 service == null -> "Ative o controle de acessibilidade do JARVIS primeiro."
-                "voltar" in command -> if (service.goBack()) "Voltando." else "Não consegui voltar."
-                "início" in command || "tela inicial" in command -> if (service.goHome()) "Indo para o início." else "Não consegui abrir o início."
-                "recentes" in command -> if (service.openRecents()) "Abrindo aplicativos recentes." else "Não consegui abrir os recentes."
-                "rolar para cima" in command -> if (service.scroll(540f, 1200f, true)) "Rolando para cima." else "Não consegui rolar."
-                "rolar para baixo" in command -> if (service.scroll(540f, 400f, false)) "Rolando para baixo." else "Não consegui rolar."
+                command == VoiceCommand.BACK -> if (service.goBack()) "Voltando." else "Não consegui voltar."
+                command == VoiceCommand.HOME -> if (service.goHome()) "Indo para o início." else "Não consegui abrir o início."
+                command == VoiceCommand.RECENTS -> if (service.openRecents()) "Abrindo aplicativos recentes." else "Não consegui abrir os recentes."
+                command == VoiceCommand.SCROLL_UP -> if (service.scroll(540f, 1200f, true)) "Rolando para cima." else "Não consegui rolar."
+                command == VoiceCommand.SCROLL_DOWN -> if (service.scroll(540f, 400f, false)) "Rolando para baixo." else "Não consegui rolar."
                 else -> "Comando reconhecido: $spoken. Este comando ainda não está disponível."
             }
             voiceFeedback = "Você disse: $spoken. $response"
