@@ -117,6 +117,7 @@ jobs:
         timeout-minutes: 8
         run: |
           python -m pip install "playwright>=1.47,<2" "pillow>=10,<12"
+          python -m playwright install ffmpeg
           python tools/capture_preview.py --exe "${{ runner.temp }}\JARVIS-Desktop-Windows\JARVIS-Desktop.exe" --out "${{ github.workspace }}\preview" --port 8790 --log-thumbs
       - name: Upload dashboard preview
         uses: actions/upload-artifact@v4
