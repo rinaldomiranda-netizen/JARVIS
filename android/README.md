@@ -8,6 +8,10 @@ Aplicativo nativo em Kotlin + Jetpack Compose.
 - Tela inicial com início/fim de sessão local.
 - Solicitação explícita de permissões de câmera, microfone e localização.
 - Diagnóstico do estado das permissões.
+- Serviço de acessibilidade Android com ativação manual e painel de ações (toque, rolagem, voltar, início, recentes e digitação em campo focado).
+- Comandos de voz pt-BR básicos com resposta TTS (voltar, início, recentes e rolagem).
+- Prévia da câmera traseira via CameraX com OCR local ML Kit; somente durante sessão ativa e permissão concedida.
+- Consulta pontual de GPS e envio de destino para o Google Maps externo.
 - Workflow de build/teste em `.github/workflows/android.yml`.
 
 ## Compilar
@@ -21,7 +25,7 @@ gradle assembleDebug testDebugUnitTest
 O workflow do GitHub baixa Gradle 9.6.0, prepara o SDK e executa essas tarefas; o APK debug é publicado como artefato da execução quando o build passa.
 
 ## Limites desta versão
-A tela inicial e os controles locais estão implementados. Câmera, reconhecimento de fala, TTS, GPS, mapas, trânsito, visão computacional e seta 3D ainda não estão conectados. O app não transmite áudio, vídeo ou localização nesta versão.
+A tela inicial e os controles locais estão implementados. As funções acima são parciais e ainda não foram compiladas/testadas em aparelho. Não há conversa contextual, reconhecimento de semáforos/faixas/obstáculos, navegação interna, trânsito integrado, seta 3D, espelhamento de tela do celular ou pareamento com desktop. A câmera e o GPS são processados localmente; o reconhecimento de fala usa o serviço configurado no Android, que pode aplicar sua própria política de processamento.
 
 ## Diretrizes
 - Não colocar chaves de API no código.
@@ -30,4 +34,4 @@ A tela inicial e os controles locais estão implementados. Câmera, reconhecimen
 - Testar em aparelho físico além de emulador.
 
 ## Registro de build
-A compilação automatizada é acompanhada pelo workflow Android do GitHub Actions; a versão debug só será distribuída após uma execução aprovada.
+Os workflows `android.yml` e `jarvis-validation.yml` estão no repositório. Ainda não há execução confirmada de build/teste para o código atual; a versão debug só será distribuída após uma execução aprovada e teste em aparelho.
