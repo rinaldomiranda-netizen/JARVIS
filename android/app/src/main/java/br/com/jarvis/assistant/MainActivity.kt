@@ -357,7 +357,7 @@ private fun JarvisApp() {
                         }
                         Text("APLICATIVO EM PRIMEIRO PLANO", style = MaterialTheme.typography.labelMedium, color = Color(0xFF6FCDEB))
                         Text(activeAppLabel, style = MaterialTheme.typography.bodyMedium)
-                        Text("Somente o nome do pacote do aplicativo ativo é observado automaticamente. A leitura de texto abaixo ocorre apenas quando você pressiona o botão; campos editáveis e senhas são excluídos, e o conteúdo não é salvo nem enviado.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                        Text("Somente o nome do pacote do aplicativo ativo é observado automaticamente. A leitura ocorre apenas quando você toca em LER TELA na etiqueta flutuante; campos editáveis e senhas são excluídos, e o conteúdo não é salvo nem enviado.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
                         Text("Durante a sessão, uma pequena etiqueta flutuante JARVIS aparece sobre outros aplicativos. Toque nela para ler o texto visível do aplicativo em uso; depois volte ao JARVIS para consultar o resultado.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
                         Text(JarvisAccessibilityService.screenReadResult.value, style = MaterialTheme.typography.bodySmall, color = Color(0xFFD5EAF5))
 
