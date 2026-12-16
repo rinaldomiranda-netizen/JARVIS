@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
@@ -65,6 +66,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
@@ -396,7 +398,7 @@ private fun JarvisEnergyCore(active: Boolean) {
 @Composable
 private fun HeroMetric(label: String, value: String) {
     Column(
-        modifier = Modifier.weight(1f).background(Color(0xFF10263A), RoundedCornerShape(12.dp)).padding(vertical = 8.dp),
+        modifier = Modifier.width(88.dp).background(Color(0xFF10263A), RoundedCornerShape(12.dp)).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
