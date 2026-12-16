@@ -4,13 +4,18 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.content.Intent
 import android.provider.Settings
+import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import java.util.Locale
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.activity.ComponentActivity
@@ -61,6 +66,9 @@ private fun JarvisApp() {
     val context = LocalContext.current
     var sessionActive by remember { mutableStateOf(false) }
     var cameraActive by remember { mutableStateOf(false) }
+    var locationText by remember { mutableStateOf("Localização ainda não consultada.") }
+    var latitude by remember { mutableStateOf<Double?>(null) }
+    var longitude by remember { mutableStateOf<Double?>(null) }
     var statusMessage by remember { mutableStateOf("Pronto para iniciar. Permissões só serão solicitadas quando você tocar em ativar.") }
     var accessibilityReady by remember { mutableStateOf(false) }
     var targetX by remember { mutableStateOf("500") }
@@ -164,6 +172,42 @@ private fun JarvisApp() {
                                 }
                             }
                         }) { Text("Falar comando") }
+                    }
+                }
+                Text("GPS E LOCALIZAÇÃO", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(locationText)
+                        Button(enabled = sessionActive, onClick = {
+                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                                permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                            } else {
+                                try {
+                                    val client = LocationServices.getFusedLocationProviderClient(context)
+                                    val token = CancellationTokenSource()
+                                    client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, token.token)
+                                        .addOnSuccessListener { location ->
+                                            if (location != null) {
+                                                latitude = location.latitude
+                                                longitude = location.longitude
+                                                locationText = "Latitude: %.6f • Longitude: %.6f".format(Locale.US, location.latitude, location.longitude)
+                                            } else {
+                                                locationText = "GPS sem posição disponível. Verifique o sinal e tente novamente."
+                                            }
+                                        }
+                                        .addOnFailureListener { error -> locationText = "Falha ao obter GPS: ${error.localizedMessage ?: "erro desconhecido"}" }
+                                } catch (_: SecurityException) {
+                                    locationText = "Permissão de localização não concedida."
+                                }
+                            }
+                        }) { Text("Obter minha localização") }
+                        if (latitude != null && longitude != null) {
+                            OutlinedButton(onClick = {
+                                val uri = Uri.parse("geo:${latitude},${longitude}?q=${latitude},${longitude}(JARVIS)")
+                                context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                            }) { Text("Abrir posição no mapa") }
+                        }
                     }
                 }
                 Text("CÂMERA E VISÃO", style = MaterialTheme.typography.titleMedium, color = Color.White)
