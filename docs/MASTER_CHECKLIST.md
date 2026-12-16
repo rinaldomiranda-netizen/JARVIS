@@ -10,7 +10,7 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [ ] Gradle wrapper oficial adicionado.
 - [ ] Build Android compilado e validado.
 - [ ] Testes automatizados executados em ambiente Android.
-- [x] Workflow CI de build/test criado em `.github/workflows/android.yml`.
+- [x] Workflows CI de build/test criados em `.github/workflows/android.yml` e `.github/workflows/jarvis-validation.yml` (Android + Windows).
 - [ ] Execução CI aprovada com build e testes verdes.
 - [ ] Política de licença definida após auditoria das dependências e referências open source.
 
@@ -93,7 +93,7 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [ ] Indicador visível de compartilhamento/controle ativo e comando imediato para pausar/desconectar.
 - [ ] Testes reais em Windows; registrar limitações por sistema operacional e aplicativo.
 
-**Evidência parcial de implementação (não equivale a conclusão):** agente Python local com captura de tela, autenticação por token, clique, movimento, digitação, atalhos, rolagem, abertura de três aplicativos Windows permitidos e URLs HTTP/HTTPS; painel web local em `desktop/agent/dashboard.html` com modo clique/mover, atalhos, abertura de aplicativos permitidos e navegação HTTP/HTTPS. A execução antiga com `startup_failure` pertence ao workflow `BuildFailed`, que está deletado. O novo workflow `JARVIS validation` está ativo, mas ainda não aparece nenhuma execução associada aos commits; portanto, nenhum teste foi executado e os itens permanecem pendentes. Commits: `9f8d819`, `4ec7658`, `46b0ea7`, `2e61619`, `a0b444b`, `13b14b1`, `ce92f3f`, `2289013`, `524a186`, `b686010`, `ab979df`.
+**Evidência parcial de implementação (não equivale a conclusão):** agente Python local com captura de tela, autenticação por token, clique, movimento, digitação, atalhos, rolagem, abertura de três aplicativos Windows permitidos e URLs HTTP/HTTPS; painel web local em `desktop/agent/dashboard.html` com modo clique/mover, atalhos, abertura de aplicativos permitidos e navegação HTTP/HTTPS. A execução antiga com `startup_failure` pertence ao workflow `BuildFailed`, que está deletado. O novo workflow `JARVIS validation` está ativo, mas ainda não aparece nenhuma execução associada aos commits; portanto, nenhum teste foi executado e os itens permanecem pendentes. Commits: `9f8d819`, `4ec7658`, `46b0ea7`, `2e61619`, `a0b444b`, `13b14b1`, `ce92f3f`, `2289013`, `524a186`, `b686010`, `ab979df`, `22f451a`, `d58ac61`, `ade798a`, `eb2dc77`, `f7ccd26`, `bfe58f5`, `cad0f71`.
 
 ### 8.2 JARVIS Mobile Control (Android)
 - [ ] Visualização/espelhamento da tela do celular mediante autorização do usuário.
