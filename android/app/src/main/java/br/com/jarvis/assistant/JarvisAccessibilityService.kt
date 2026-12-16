@@ -61,6 +61,46 @@ class JarvisAccessibilityService : AccessibilityService() {
         return dispatchGesture(gesture, null, null)
     }
 
+    /**
+     * Reads a bounded text summary from the currently visible accessibility tree.
+     * This runs only after an explicit user action during an active JARVIS session.
+     * Password and editable input nodes are deliberately excluded.
+     */
+    fun readCurrentScreenText(maxChars: Int = 3000): String? {
+        if (!monitoringEnabled || maxChars <= 0) return null
+        val root = rootInActiveWindow ?: return null
+        val output = StringBuilder()
+        val seen = HashSet<String>()
+        var visitedNodes = 0
+
+        fun visit(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 12 || visitedNodes >= 160 || output.length >= maxChars) return
+            visitedNodes++
+
+            if (!node.isPassword && !node.isEditable) {
+                val candidates = listOf(
+                    node.text?.toString()?.trim().orEmpty(),
+                    node.contentDescription?.toString()?.trim().orEmpty()
+                )
+                candidates.forEach { value ->
+                    if (value.isNotBlank() && seen.add(value)) {
+                        if (output.isNotEmpty()) output.append('\n')
+                        val remaining = maxChars - output.length
+                        if (remaining > 0) output.append(value.take(remaining))
+                    }
+                }
+            }
+
+            for (index in 0 until node.childCount) {
+                if (output.length >= maxChars || visitedNodes >= 160) break
+                visit(node.getChild(index), depth + 1)
+            }
+        }
+
+        visit(root, 0)
+        return output.toString().take(maxChars).ifBlank { null }
+    }
+
     fun typeIntoFocusedField(value: String): Boolean {
         if (value.length > 2000) return false
         val root: AccessibilityNodeInfo = rootInActiveWindow ?: return false
