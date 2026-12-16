@@ -23,9 +23,10 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [ ] Tratamento completo de negação permanente e retorno às configurações.
 - [ ] Acessibilidade, escala de texto e operação hands-free validadas.
 
+## 3. Voz e conversa
+
 **Evidência parcial de implementação:** app Android recebeu acionamento de reconhecimento de fala em português (pt-BR), resposta por TTS e parser de comandos locais para voltar, início, recentes e rolagem; inclui testes unitários escritos para o parser. Ainda não há execução de testes/build nem validação acústica em aparelho; itens permanecem pendentes. Commits: `4f1ec08`, `cb8586b`, `4a887c9`, `ebb559b`.
 
-## 3. Voz e conversa
 - [ ] Reconhecimento de fala.
 - [ ] Resposta por voz (TTS).
 - [ ] Comandos hands-free com ativação controlada pelo usuário.
@@ -34,6 +35,9 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [ ] Testes reais em ambiente de uso.
 
 ## 4. Câmera e visão computacional
+
+**Evidência parcial de implementação:** prévia ao vivo da câmera traseira via CameraX, exibida somente durante sessão ativa e após permissão explícita; OCR local com ML Kit para leitura de textos visíveis; imagem não é enviada a servidor. Semáforos, faixas e obstáculos continuam pendentes. Ainda sem build ou teste em aparelho; itens permanecem pendentes. Commits: `e969f70`, `bd6eb55`, `17acd8a`.
+
 - [ ] Prévia de câmera com CameraX.
 - [ ] Sessão de câmera contínua enquanto o app estiver visível e autorizada.
 - [ ] Análise de placas.
@@ -44,11 +48,10 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [ ] Indicadores claros de câmera ativa e controles de pausa/parada.
 - [ ] Testes em condições variadas, sem prometer prevenção infalível de acidentes.
 
-**Evidência parcial de implementação:** prévia ao vivo da câmera traseira via CameraX, exibida somente durante sessão ativa e após permissão explícita; OCR local com ML Kit para leitura de textos visíveis; imagem não é enviada a servidor. Semáforos, faixas e obstáculos continuam pendentes. Ainda sem build ou teste em aparelho; itens permanecem pendentes. Commits: `e969f70`, `bd6eb55`, `17acd8a`.
+## 5. GPS, rotas e trânsito
 
 **Evidência parcial de implementação:** consulta pontual da localização pelo Fused Location Provider após ação do usuário, com permissão, exibição de latitude/longitude, abertura da posição no mapa e envio de destino/rota de carro ao Google Maps usando a posição atual. O cálculo e o trânsito ainda ficam no aplicativo externo; não há navegação interna nem rastreamento contínuo. Ainda sem build/teste em aparelho. Commits: `20f66ec`, `3298d2c`.
 
-## 5. GPS, rotas e trânsito
 - [ ] Localização com consentimento e precisão configurável.
 - [ ] Navegação turn-by-turn.
 - [ ] Integração com provedor de mapas/rotas.
