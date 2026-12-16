@@ -226,9 +226,11 @@ class JarvisAccessibilityService : AccessibilityService() {
         fun setSessionMonitoring(enabled: Boolean) {
             sessionActive.value = enabled
             monitoringEnabled = enabled
-            if (!enabled) {
-                activeAppPackage.value = null
-                screenReadResult.value = "A leitura da tela ainda não foi solicitada."
+            activeAppPackage.value = null
+            screenReadResult.value = if (enabled) {
+                "A leitura da tela ainda não foi solicitada."
+            } else {
+                "Sessão encerrada. A leitura da tela foi limpa da memória."
             }
             instance?.let { service ->
                 if (enabled) service.showReadOverlay() else service.hideReadOverlay()
