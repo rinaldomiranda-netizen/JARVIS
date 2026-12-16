@@ -17,6 +17,7 @@
 <aside class="panel"><h2>Acesso protegido</h2><label class="muted" for="token">Token local de controle</label><input id="token" type="password" autocomplete="off" placeholder="Cole o token configurado no computador">
 <p class="muted small">O token fica apenas nesta aba enquanto a página estiver aberta. Nunca compartilhe esse código.</p>
 <h3>Abrir programas</h3><div class="grid"><button data-app="notepad">Bloco de Notas</button><button data-app="calculator">Calculadora</button><button data-app="explorer">Explorador</button></div>
+<h3>Arquivos do usuário</h3><div class="row"><input id="dirpath" value="." placeholder="Pasta relativa à sua pasta de usuário"><button id="listFiles" disabled>Listar arquivos</button></div><pre id="files" class="log">Nenhuma pasta consultada.</pre>
 <h3>Navegador</h3><div class="row"><input id="url" placeholder="https://exemplo.com"><button id="openUrl">Abrir endereço</button></div>
 <h3>Teclado</h3><textarea id="typing" rows="3" placeholder="Texto para digitar no computador"></textarea><button id="type" disabled>Digitar texto</button>
 <h3>Atalhos rápidos</h3><div class="grid controls"><button data-keys="ctrl,s">Ctrl + S</button><button data-keys="ctrl,c">Ctrl + C</button><button data-keys="ctrl,v">Ctrl + V</button><button data-keys="alt,tab">Alt + Tab</button><button data-keys="win">Tecla Windows</button><button data-keys="esc">Esc</button></div>
@@ -30,10 +31,11 @@ function log(s){$('log').textContent=new Date().toLocaleTimeString()+' • '+s+S
 function state(s){$('state').textContent=s}
 async function api(path,method='GET',body){const headers={'X-Jarvis-Token':token};if(body){headers['Content-Type']='application/json'}const r=await fetch(path,{method,headers,body:body?JSON.stringify(body):undefined,cache:'no-store'});if(!r.ok){let msg='HTTP '+r.status;try{msg=(await r.json()).detail||msg}catch{}throw Error(msg)}return r}
 async function connect(){token=$('token').value.trim();if(!token){state('Informe o token antes de conectar.');return}try{const r=await api('/screen');const blob=await r.blob();$('screen').src=URL.createObjectURL(blob);connected=true;setEnabled(true);state('Sessão conectada. Captura sob demanda.');log('Sessão autorizada.')}catch(e){token='';state('Falha na conexão: '+e.message);log('Falha de autenticação/conexão: '+e.message)}}
-function setEnabled(v){['refresh','disconnect','type','up','down','openUrl','mode'].forEach(id=>$(id).disabled=!v);document.querySelectorAll('[data-app],[data-keys]').forEach(el=>el.disabled=!v)}
+function setEnabled(v){['refresh','disconnect','type','up','down','openUrl','mode','listFiles'].forEach(id=>$(id).disabled=!v);document.querySelectorAll('[data-app],[data-keys]').forEach(el=>el.disabled=!v)}
 setEnabled(false);
 async function refresh(){try{const r=await api('/screen');const b=await r.blob();const old=$('screen').src;$('screen').src=URL.createObjectURL(b);if(old.startsWith('blob:'))URL.revokeObjectURL(old);log('Tela atualizada.')}catch(e){state(e.message);log(e.message)}}
 async function act(path,body,label){try{await api(path,'POST',body);log(label+' executado.')}catch(e){state('Ação não executada: '+e.message);log(e.message)}}
+$('listFiles').onclick=async()=>{try{const r=await api('/list-dir','POST',{path:$('dirpath').value.trim()||'.'});const rows=r.entries.map(e=>(e.kind==='folder'?'[PASTA] ':'[ARQUIVO] ')+e.name);$('files').textContent='Pasta: '+r.path+String.fromCharCode(10)+(rows.join(String.fromCharCode(10))||'Pasta vazia.');log('Listagem de arquivos concluída.')}catch(e){state(e.message);log(e.message)}};
 $('openUrl').onclick=()=>{const url=$('url').value.trim();if(url)act('/open-url',{url},'Abertura do navegador')};
 $('mode').onclick=()=>{pointerMode=!pointerMode;$('mode').textContent=pointerMode?'Modo: mover':'Modo: clique'};
 $('connect').onclick=connect;$('refresh').onclick=refresh;$('disconnect').onclick=()=>{token='';$('token').value='';connected=false;setEnabled(false);$('screen').removeAttribute('src');state('Sessão desconectada.');log('Sessão encerrada pelo usuário.')};
