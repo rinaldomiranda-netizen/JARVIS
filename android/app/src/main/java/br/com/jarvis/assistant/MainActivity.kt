@@ -316,6 +316,18 @@ private fun JarvisApp() {
                         }
                     }
                 }
+                if (permissionState.values.any { !it }) {
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF17253A))) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("ALGUMAS PERMISSÕES ESTÃO DESATIVADAS", color = Color(0xFFFFC36B), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text("Quando uma permissão é negada permanentemente, habilite-a nas configurações do aplicativo. Ao retornar, o JARVIS atualizará o diagnóstico automaticamente.", style = MaterialTheme.typography.bodySmall)
+                            OutlinedButton(onClick = {
+                                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                                context.startActivity(intent)
+                            }) { Text("Abrir configurações do aplicativo") }
+                        }
+                    }
+                }
                 TechSectionTitle("05", "CONTROLE DO CELULAR", "DEVICE CONTROL")
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B2D))) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
