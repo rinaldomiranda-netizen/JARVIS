@@ -125,6 +125,39 @@ private fun JarvisApp() {
                         Button(onClick = {
                             context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         }) { Text("Abrir configurações de acessibilidade") }
+                        OutlinedButton(onClick = {
+                            accessibilityReady = JarvisAccessibilityService.instance != null
+                            controlFeedback = if (accessibilityReady) "Serviço ativo neste aparelho." else "Ative o serviço nas configurações e verifique novamente."
+                        }) { Text("Verificar serviço") }
+                        Text(if (accessibilityReady) "SERVIÇO ATIVO" else "SERVIÇO NÃO VERIFICADO", color = if (accessibilityReady) Color(0xFF54D6C8) else Color(0xFFFFC36B))
+                        Text(controlFeedback, style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(value = targetX, onValueChange = { targetX = it.filter(Char::isDigit).take(5) }, label = { Text("Coordenada X") }, singleLine = true)
+                        OutlinedTextField(value = targetY, onValueChange = { targetY = it.filter(Char::isDigit).take(5) }, label = { Text("Coordenada Y") }, singleLine = true)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(enabled = accessibilityReady, onClick = {
+                                val ok = JarvisAccessibilityService.instance?.tap(targetX.toFloatOrNull() ?: 0f, targetY.toFloatOrNull() ?: 0f) == true
+                                controlFeedback = if (ok) "Toque enviado." else "Não foi possível executar o toque."
+                            }) { Text("Tocar") }
+                            OutlinedButton(enabled = accessibilityReady, onClick = {
+                                val ok = JarvisAccessibilityService.instance?.scroll(targetX.toFloatOrNull() ?: 0f, targetY.toFloatOrNull() ?: 0f, true) == true
+                                controlFeedback = if (ok) "Rolagem solicitada." else "Falha ao rolar."
+                            }) { Text("Rolar para cima") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(enabled = accessibilityReady, onClick = {
+                                controlFeedback = if (JarvisAccessibilityService.instance?.goBack() == true) "Voltar executado." else "Falha ao voltar."
+                            }) { Text("Voltar") }
+                            OutlinedButton(enabled = accessibilityReady, onClick = {
+                                controlFeedback = if (JarvisAccessibilityService.instance?.goHome() == true) "Início executado." else "Falha ao ir para início."
+                            }) { Text("Início") }
+                            OutlinedButton(enabled = accessibilityReady, onClick = {
+                                controlFeedback = if (JarvisAccessibilityService.instance?.openRecents() == true) "Recentes abertos." else "Falha ao abrir recentes."
+                            }) { Text("Recentes") }
+                        }
+                        OutlinedTextField(value = textToType, onValueChange = { textToType = it.take(2000) }, label = { Text("Texto para digitar no campo ativo") }, minLines = 2)
+                        Button(enabled = accessibilityReady && textToType.isNotBlank(), onClick = {
+                            controlFeedback = if (JarvisAccessibilityService.instance?.typeIntoFocusedField(textToType) == true) "Texto enviado." else "Selecione um campo editável primeiro."
+                        }) { Text("Digitar no campo ativo") }
                     }
                 }
                 Text("MÓDULOS DO JARVIS", style = MaterialTheme.typography.titleMedium, color = Color.White)
