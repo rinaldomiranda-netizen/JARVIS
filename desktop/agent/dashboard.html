@@ -26,8 +26,7 @@
 </main>
 <script>
 const $=id=>document.getElementById(id);let token='',connected=false;
-function log(s){$('log').textContent=new Date().toLocaleTimeString()+' • '+s+'
-'+$('log').textContent}
+function log(s){$('log').textContent=new Date().toLocaleTimeString()+' • '+s+String.fromCharCode(10)+$('log').textContent}
 function state(s){$('state').textContent=s}
 async function api(path,method='GET',body){const headers={'X-Jarvis-Token':token};if(body){headers['Content-Type']='application/json'}const r=await fetch(path,{method,headers,body:body?JSON.stringify(body):undefined,cache:'no-store'});if(!r.ok){let msg='HTTP '+r.status;try{msg=(await r.json()).detail||msg}catch{}throw Error(msg)}return r}
 async function connect(){token=$('token').value.trim();if(!token){state('Informe o token antes de conectar.');return}try{const r=await api('/screen');const blob=await r.blob();$('screen').src=URL.createObjectURL(blob);connected=true;setEnabled(true);state('Sessão conectada. Captura sob demanda.');log('Sessão autorizada.')}catch(e){token='';state('Falha na conexão: '+e.message);log('Falha de autenticação/conexão: '+e.message)}}
