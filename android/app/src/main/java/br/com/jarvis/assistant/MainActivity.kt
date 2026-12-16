@@ -107,13 +107,17 @@ private fun JarvisApp() {
             val service = JarvisAccessibilityService.instance
             val response = when {
                 !sessionActive -> "Inicie uma sessão do JARVIS antes de executar comandos."
-                service == null -> "Ative o controle de acessibilidade do JARVIS primeiro."
+                command == VoiceCommand.OPEN_SETTINGS ||
+                    command == VoiceCommand.OPEN_MAPS ||
+                    command == VoiceCommand.OPEN_BROWSER ||
+                    command == VoiceCommand.OPEN_CALCULATOR -> launchVoiceApp(context, command)
+                service == null -> "Ative o controle de acessibilidade do JARVIS para comandos de navegação e controle."
                 command == VoiceCommand.BACK -> if (service.goBack()) "Voltando." else "Não consegui voltar."
                 command == VoiceCommand.HOME -> if (service.goHome()) "Indo para o início." else "Não consegui abrir o início."
                 command == VoiceCommand.RECENTS -> if (service.openRecents()) "Abrindo aplicativos recentes." else "Não consegui abrir os recentes."
                 command == VoiceCommand.SCROLL_UP -> if (service.scroll(context.resources.displayMetrics.widthPixels / 2f, context.resources.displayMetrics.heightPixels * 0.72f, true)) "Rolando para cima." else "Não consegui rolar."
                 command == VoiceCommand.SCROLL_DOWN -> if (service.scroll(context.resources.displayMetrics.widthPixels / 2f, context.resources.displayMetrics.heightPixels * 0.28f, false)) "Rolando para baixo." else "Não consegui rolar."
-                else -> "Comando reconhecido: $spoken. Este comando ainda não está disponível."
+                else -> "Comando reconhecido: $spoken. Ainda não há uma ação configurada para esse comando."
             }
             voiceFeedback = "Você disse: $spoken. $response"
             if (ttsReady) speechEngine.speak(response, TextToSpeech.QUEUE_FLUSH, null, "jarvis-voice-response")
@@ -364,6 +368,33 @@ private fun JarvisApp() {
                 Text("Privacidade: câmera e GPS são processados localmente nesta etapa. O reconhecimento de fala é delegado ao serviço configurado no Android e pode depender da política desse provedor.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
                 Text("Versão 0.1.0 • Base Android", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
             }
+        }
+    }
+}
+
+private fun launchVoiceApp(context: android.content.Context, command: VoiceCommand): String {
+    val intent = when (command) {
+        VoiceCommand.OPEN_SETTINGS -> Intent(Settings.ACTION_SETTINGS)
+        VoiceCommand.OPEN_MAPS -> Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=mapa"))
+        VoiceCommand.OPEN_BROWSER -> Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"))
+        VoiceCommand.OPEN_CALCULATOR -> Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.APP_CALCULATOR")
+        else -> return "Esse aplicativo não está na lista de comandos disponíveis."
+    }
+    return try {
+        context.startActivity(intent)
+        when (command) {
+            VoiceCommand.OPEN_SETTINGS -> "Abrindo configurações."
+            VoiceCommand.OPEN_MAPS -> "Abrindo mapas."
+            VoiceCommand.OPEN_BROWSER -> "Abrindo navegador."
+            VoiceCommand.OPEN_CALCULATOR -> "Abrindo calculadora."
+            else -> "Comando executado."
+        }
+    } catch (_: Exception) {
+        when (command) {
+            VoiceCommand.OPEN_CALCULATOR -> "Não encontrei uma calculadora compatível neste aparelho."
+            VoiceCommand.OPEN_MAPS -> "Não encontrei um aplicativo de mapas neste aparelho."
+            VoiceCommand.OPEN_BROWSER -> "Não encontrei um navegador disponível."
+            else -> "Não consegui abrir o aplicativo solicitado."
         }
     }
 }
