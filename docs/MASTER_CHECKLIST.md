@@ -44,7 +44,7 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [ ] Indicadores claros de câmera ativa e controles de pausa/parada.
 - [ ] Testes em condições variadas, sem prometer prevenção infalível de acidentes.
 
-**Evidência parcial de implementação:** prévia ao vivo da câmera traseira via CameraX, exibida somente durante sessão ativa e após permissão explícita; botão para ligar/desligar e aviso de que a imagem ainda não é enviada nem analisada. Ainda sem build ou teste em aparelho; itens permanecem pendentes. Commit: `e969f70`.
+**Evidência parcial de implementação:** prévia ao vivo da câmera traseira via CameraX, exibida somente durante sessão ativa e após permissão explícita; OCR local com ML Kit para leitura de textos visíveis; imagem não é enviada a servidor. Semáforos, faixas e obstáculos continuam pendentes. Ainda sem build ou teste em aparelho; itens permanecem pendentes. Commits: `e969f70`, `bd6eb55`, `17acd8a`.
 
 **Evidência parcial de implementação:** consulta pontual da localização pelo Fused Location Provider após ação do usuário, com permissão, exibição de latitude/longitude e abertura da posição em aplicativo de mapas. Não há rastreamento contínuo, rota turn-by-turn nem dados de trânsito. Ainda sem build/teste em aparelho. Commit: `20f66ec`.
 
