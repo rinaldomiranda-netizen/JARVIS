@@ -39,6 +39,8 @@ def test_dashboard_is_served():
     assert "connect" in response.text
     assert "open-app" in response.text
     assert "open-url" in response.text
+    assert "list-dir" in response.text
+    assert "Listar arquivos" in response.text
     assert "Modo: clique" in response.text
 
 
