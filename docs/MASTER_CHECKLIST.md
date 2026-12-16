@@ -84,6 +84,8 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [ ] Indicador visível de compartilhamento/controle ativo e comando imediato para pausar/desconectar.
 - [ ] Testes reais em Windows; registrar limitações por sistema operacional e aplicativo.
 
+**Evidência parcial de implementação (não equivale a conclusão):** agente Python local com captura de tela, autenticação por token, clique, movimento, digitação, atalhos e rolagem; painel web local em `desktop/agent/dashboard.html`. O GitHub Actions encerra em `startup_failure` antes de criar jobs, então nenhum teste foi executado e os itens permanecem pendentes. Commits: `9f8d819`, `4ec7658`, `46b0ea7`.
+
 ### 8.2 JARVIS Mobile Control (Android)
 - [ ] Visualização/espelhamento da tela do celular mediante autorização do usuário.
 - [ ] Interpretar aplicativos, textos, botões e telas exibidas.
@@ -92,6 +94,8 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [ ] Tratar telas protegidas, permissões especiais e aplicativos que bloqueiam captura/automação.
 - [ ] Indicador visível de sessão ativa, controles para pausar/parar e registro das ações.
 - [ ] Testes em aparelhos reais e documentação das limitações do Android.
+
+**Evidência parcial de implementação (não equivale a conclusão):** serviço Android `JarvisAccessibilityService` criado com navegação voltar/início/recentes, gesto de toque, rolagem e digitação em campo focado; registro no Manifest e configuração de acessibilidade com ativação manual pelo proprietário. A tela inicial ganhou atalho para as configurações de acessibilidade. Ainda sem build/teste em aparelho; todos os itens continuam pendentes. Commits: `bf197cd`, `9c215e2`, `2eb7945`, `7db8575`, `cb770b4`.
 
 ### 8.3 Integração e segurança do controle
 - [ ] Comandos de voz para controlar computador e celular.
