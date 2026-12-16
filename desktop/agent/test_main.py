@@ -146,3 +146,40 @@ def test_list_dir_returns_entries_inside_home(monkeypatch, tmp_path):
         assert "private content" not in response.text
     finally:
         main.TOKEN = old_token
+
+
+def test_open_item_blocks_executable_extensions(monkeypatch, tmp_path):
+    old_token = main.TOKEN
+    try:
+        main.TOKEN = "test-token"
+        exe = tmp_path / "danger.exe"
+        exe.write_text("not executable")
+        monkeypatch.setattr(main.Path, "home", lambda: tmp_path)
+        response = TestClient(main.app).post(
+            "/open-item",
+            headers={"X-Jarvis-Token": "test-token"},
+            json={"path": "danger.exe"},
+        )
+        assert response.status_code == 415
+    finally:
+        main.TOKEN = old_token
+
+
+def test_open_item_opens_allowed_document(monkeypatch, tmp_path):
+    old_token = main.TOKEN
+    calls = []
+    try:
+        main.TOKEN = "test-token"
+        document = tmp_path / "guide.pdf"
+        document.write_text("placeholder")
+        monkeypatch.setattr(main.Path, "home", lambda: tmp_path)
+        monkeypatch.setattr(main.os, "startfile", lambda path: calls.append(path), raising=False)
+        response = TestClient(main.app).post(
+            "/open-item",
+            headers={"X-Jarvis-Token": "test-token"},
+            json={"path": "guide.pdf"},
+        )
+        assert response.status_code == 200
+        assert calls == [str(document)]
+    finally:
+        main.TOKEN = old_token
