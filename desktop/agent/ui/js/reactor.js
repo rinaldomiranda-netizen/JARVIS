@@ -24,6 +24,18 @@ function sector(r0, r1, a0, a1) {
   const large = a1 - a0 > 180 ? 1 : 0;
   return `M${p[0][0]} ${p[0][1]} A${r1} ${r1} 0 ${large} 1 ${p[1][0]} ${p[1][1]} L${p[2][0]} ${p[2][1]} A${r0} ${r0} 0 ${large} 0 ${p[3][0]} ${p[3][1]} Z`;
 }
+/** Brilho barato: traços largos e translúcidos por baixo (filtros SVG animados pesam na CPU). */
+function glowStroke(node) {
+  const width = Number(node.getAttribute('stroke-width')) || 2;
+  for (const [factor, alpha] of [[5, .10], [2.6, .22]]) {
+    const halo = node.cloneNode();
+    halo.setAttribute('stroke-width', String(width * factor));
+    halo.setAttribute('opacity', String(alpha));
+    halo.setAttribute('stroke-linecap', 'round');
+    node.parentNode.insertBefore(halo, node);
+  }
+  return node;
+}
 function polygon(points) { return points.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' '); }
 
 const PROFILE = {
@@ -76,7 +88,7 @@ export function createReactor(svg, canvas, hudElement) {
   el('circle', { cx: C, cy: C, r: 432, fill: 'none', stroke: 'currentColor', 'stroke-width': 1, opacity: .2 }, brackets);
   for (let i = 0; i < 4; i++) {
     const mid = 45 + i * 90;
-    el('path', { d: arc(442, mid - 27, mid + 27), fill: 'none', stroke: 'currentColor', 'stroke-width': 6, opacity: .85, filter: 'url(#rx-glow)' }, brackets);
+    glowStroke(el('path', { d: arc(442, mid - 27, mid + 27), fill: 'none', stroke: 'currentColor', 'stroke-width': 6, opacity: .85 }, brackets));
     for (const end of [mid - 29, mid + 29]) {
       const [x0, y0] = polar(428, end);
       const [x1, y1] = polar(456, end);
@@ -102,7 +114,7 @@ export function createReactor(svg, canvas, hudElement) {
   // 5. varredor
   const scanner = layer('scanner');
   el('circle', { cx: C, cy: C, r: 342, fill: 'none', stroke: 'currentColor', 'stroke-width': 1, opacity: .25 }, scanner);
-  el('path', { d: arc(342, 0, 62), fill: 'none', stroke: 'currentColor', 'stroke-width': 4, opacity: .95, filter: 'url(#rx-glow)' }, scanner);
+  glowStroke(el('path', { d: arc(342, 0, 62), fill: 'none', stroke: 'currentColor', 'stroke-width': 4, opacity: .95 }, scanner));
   el('path', { d: arc(342, 180, 212), fill: 'none', stroke: 'currentColor', 'stroke-width': 2.5, opacity: .6 }, scanner);
   const execArc = el('path', { d: arc(352, 0, 1), fill: 'none', stroke: 'currentColor', 'stroke-width': 3, opacity: 0, 'stroke-linecap': 'round' }, scanner.parentNode);
 
@@ -134,7 +146,7 @@ export function createReactor(svg, canvas, hudElement) {
 
   // 8. anéis internos
   const innerDash = layer('inner');
-  el('circle', { cx: C, cy: C, r: 118, fill: 'none', stroke: 'currentColor', 'stroke-width': 3, opacity: .9, filter: 'url(#rx-glow)' }, innerDash);
+  glowStroke(el('circle', { cx: C, cy: C, r: 118, fill: 'none', stroke: 'currentColor', 'stroke-width': 3, opacity: .9 }, innerDash));
   el('circle', { cx: C, cy: C, r: 104, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-dasharray': '3 9', opacity: .65 }, innerDash);
 
   // 9. núcleo luminoso

@@ -90,9 +90,7 @@ def main() -> int:
         with sync_playwright() as playwright:
             browser, channel = launch_browser(playwright)
             print(f"Browser: {channel}")
-            context = browser.new_context(viewport={"width": WIDTH, "height": HEIGHT}, device_scale_factor=1,
-                                          record_video_dir=str(out / "video"),
-                                          record_video_size={"width": WIDTH, "height": HEIGHT})
+            context = browser.new_context(viewport={"width": WIDTH, "height": HEIGHT}, device_scale_factor=1)
             context.grant_permissions(["microphone"], origin=url.rstrip("/"))
             page = context.new_page()
             errors: list[str] = []
@@ -100,24 +98,28 @@ def main() -> int:
             page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
 
             def shot(name: str, note: str = "") -> None:
-                state = page.get_attribute("#hud", "data-state")
+                started = time.time()
                 path = out / f"{name}.png"
-                page.screenshot(path=str(path))
+                page.screenshot(path=str(path), animations="allow")
+                state = page.get_attribute("#hud", "data-state")
                 shots.append(path)
-                report.append(f"{path.name}: state={state} {note}".strip())
-                print(report[-1])
+                report.append(f"{path.name}: state after shot={state} ({time.time() - started:.1f} s) {note}".strip())
+                print(report[-1], flush=True)
+                (out / "preview-report.txt").write_text("\n".join(report), encoding="utf-8")
+                if options.log_thumbs:
+                    thumb_to_log(path)
 
             def command(text: str) -> None:
                 page.fill("#cmd", text)
                 page.press("#cmd", "Enter")
 
             def wait_state(state: str, timeout: float = 4.0) -> bool:
-                deadline = time.time() + timeout
-                while time.time() < deadline:
-                    if page.get_attribute("#hud", "data-state") == state:
-                        return True
-                    time.sleep(0.03)
-                return False
+                try:
+                    page.wait_for_selector(f"#hud[data-state='{state}']", state="attached", timeout=timeout * 1000)
+                    return True
+                except Exception:
+                    print(f"state {state} not seen within {timeout} s", flush=True)
+                    return False
 
             page.goto(url)
             page.wait_for_selector("#boot.done", state="attached", timeout=20000)
@@ -132,15 +134,13 @@ def main() -> int:
 
             # THINKING: a real command interpreted locally (help)
             command("ajuda")
-            wait_state("thinking", 2)
-            time.sleep(0.12)
+            wait_state("thinking", 3)
             shot("03-thinking", "after the 'ajuda' command")
             time.sleep(1.5)
 
             # EXECUTING: a real scroll on the CI desktop
             command("rolar para baixo 1")
-            wait_state("executing", 3)
-            time.sleep(0.1)
+            wait_state("executing", 4)
             shot("04-executing", "after 'rolar para baixo 1'")
             time.sleep(1.5)
 
@@ -161,10 +161,9 @@ def main() -> int:
             shot("06-modulo-visao", "real screen capture of the CI desktop")
             page.fill("input[aria-label='Posição X']", "99999")
             page.fill("input[aria-label='Posição Y']", "99999")
-            page.click("text=CLICAR EM X, Y")
+            page.click("button:text-is('CLICAR EM X, Y')")
+            wait_state("alert", 6)
             page.keyboard.press("Escape")
-            wait_state("alert", 4)
-            time.sleep(0.5)
             shot("07-alert", "agent refused a click outside the screen")
             time.sleep(4.5)
 
@@ -188,6 +187,25 @@ def main() -> int:
                     shot(name)
 
             context.close()
+
+            # Short recording of the animated core (smaller size keeps encoding fast on CI).
+            try:
+                video_context = browser.new_context(viewport={"width": 1280, "height": 720}, device_scale_factor=1,
+                                                    record_video_dir=str(out / "video"),
+                                                    record_video_size={"width": 1280, "height": 720})
+                video_page = video_context.new_page()
+                video_page.goto(url)
+                video_page.wait_for_selector("#boot.done", state="attached", timeout=30000)
+                video_page.fill("#token", token)
+                video_page.click("#btn-connect")
+                video_page.wait_for_selector("#hud[data-auth='yes']", timeout=15000)
+                time.sleep(6)
+                video_page.fill("#cmd", "rolar para baixo 1")
+                video_page.press("#cmd", "Enter")
+                time.sleep(4)
+                video_context.close()
+            except Exception as error:
+                print(f"video not recorded: {error}".splitlines()[0], flush=True)
             browser.close()
             if errors:
                 print("Page errors:")
@@ -198,9 +216,6 @@ def main() -> int:
             videos = list((out / "video").glob("*.webm"))
             if videos:
                 videos[0].rename(out / "jarvis-interface.webm")
-        if options.log_thumbs:
-            for path in shots:
-                thumb_to_log(path)
         return 1 if errors else 0
     finally:
         try:

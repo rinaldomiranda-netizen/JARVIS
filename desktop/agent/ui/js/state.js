@@ -11,7 +11,7 @@ const LABELS = {
   executing: 'executando no computador',
   alert: 'atenção',
 };
-const MIN_VISIBLE_MS = 650;   // tempo mínimo para o estado ser percebido na tela
+const MIN_VISIBLE_MS = 1100;   // tempo mínimo para o estado ser percebido na tela
 
 const flags = { listening: false, speaking: false, thinking: 0, executing: 0 };
 let alertUntil = 0;
