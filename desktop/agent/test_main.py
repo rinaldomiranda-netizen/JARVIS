@@ -74,3 +74,34 @@ def test_open_app_uses_allowlisted_command(monkeypatch):
         assert calls == [(["notepad.exe"], False)]
     finally:
         main.TOKEN = old_token
+
+
+def test_open_url_rejects_non_http_schemes():
+    old_token = main.TOKEN
+    try:
+        main.TOKEN = "test-token"
+        response = TestClient(main.app).post(
+            "/open-url",
+            headers={"X-Jarvis-Token": "test-token"},
+            json={"url": "file:///C:/Windows/win.ini"},
+        )
+        assert response.status_code == 422
+    finally:
+        main.TOKEN = old_token
+
+
+def test_open_url_uses_default_browser(monkeypatch):
+    old_token = main.TOKEN
+    calls = []
+    try:
+        main.TOKEN = "test-token"
+        monkeypatch.setattr(main.webbrowser, "open", lambda url, new, autoraise: calls.append(url) or True)
+        response = TestClient(main.app).post(
+            "/open-url",
+            headers={"X-Jarvis-Token": "test-token"},
+            json={"url": "https://example.com"},
+        )
+        assert response.status_code == 200
+        assert calls == ["https://example.com"]
+    finally:
+        main.TOKEN = old_token
