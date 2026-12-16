@@ -139,8 +139,8 @@ private fun JarvisApp() {
         permissionState["Microfone"] = result[Manifest.permission.RECORD_AUDIO] == true ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         permissionState["Localização"] =
-            result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         statusMessage = "Permissões atualizadas. Voz, câmera com OCR e GPS já têm funções iniciais; os módulos avançados continuam em implementação."
     }
 
