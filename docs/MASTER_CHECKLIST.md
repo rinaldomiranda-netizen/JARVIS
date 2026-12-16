@@ -68,11 +68,42 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [ ] Auditoria de tráfego, logs e dependências.
 - [ ] Revisão de segurança antes de distribuição.
 
-## 8. Computador e iOS
-- [ ] Definir e implementar cliente para computador.
-- [ ] Gerar pacote instalável para computador.
-- [ ] Preparar/implementar cliente iOS.
-- [ ] Reutilizar contratos e lógica compartilhável sem misturar dados ou credenciais.
+## 8. Controle operacional de computador e celular
+### 8.1 JARVIS Desktop Control
+- [ ] Cliente/serviço desktop próprio, separado do app Android.
+- [ ] Captura e interpretação da tela do computador sob autorização explícita.
+- [ ] Reconhecimento de janelas, programas, textos, menus e elementos visuais.
+- [ ] Controle de mouse: mover, clicar, rolar e selecionar.
+- [ ] Controle de teclado: digitar, atalhos e comandos.
+- [ ] Abrir, alternar e fechar programas e janelas.
+- [ ] Operar PowerPoint: abrir apresentações, analisar slides, criar, editar e salvar.
+- [ ] Operar Word, Excel, navegador, explorador de arquivos e outros programas compatíveis.
+- [ ] Localizar, abrir, organizar e salvar arquivos conforme instrução.
+- [ ] Diagnosticar mensagens de erro visíveis e executar correções autorizadas.
+- [ ] Confirmar antes de ações sensíveis ou destrutivas (excluir, enviar, publicar, comprar, instalar ou alterar configurações críticas).
+- [ ] Indicador visível de compartilhamento/controle ativo e comando imediato para pausar/desconectar.
+- [ ] Testes reais em Windows; registrar limitações por sistema operacional e aplicativo.
+
+### 8.2 JARVIS Mobile Control (Android)
+- [ ] Visualização/espelhamento da tela do celular mediante autorização do usuário.
+- [ ] Interpretar aplicativos, textos, botões e telas exibidas.
+- [ ] Tocar, rolar, digitar e navegar em aplicativos compatíveis por mecanismo autorizado do Android.
+- [ ] Abrir e alternar aplicativos e executar tarefas solicitadas.
+- [ ] Tratar telas protegidas, permissões especiais e aplicativos que bloqueiam captura/automação.
+- [ ] Indicador visível de sessão ativa, controles para pausar/parar e registro das ações.
+- [ ] Testes em aparelhos reais e documentação das limitações do Android.
+
+### 8.3 Integração e segurança do controle
+- [ ] Comandos de voz para controlar computador e celular.
+- [ ] Contexto compartilhado entre tela, aplicativo ativo e pedido do usuário.
+- [ ] Pareamento seguro dos dispositivos, autenticação e revogação de acesso.
+- [ ] Acesso somente durante sessão autorizada; sem vigilância secreta ou controle oculto.
+- [ ] Confirmação humana para ações de alto impacto e possibilidade de cancelar a execução.
+- [ ] Logs transparentes e configuráveis, sem armazenar conteúdo de tela desnecessariamente.
+
+### 8.4 iOS
+- [ ] Avaliar e implementar funções compatíveis com as APIs e restrições do iOS.
+- [ ] Documentar claramente funções que o iOS não permite controlar ou automatizar.
 
 ## 9. Distribuição
 - [ ] APK debug gerado e instalado/testado em Android.
