@@ -8,6 +8,7 @@ from __future__ import annotations
 import io
 import os
 import secrets
+import subprocess
 from pathlib import Path
 from typing import Literal
 
@@ -29,6 +30,9 @@ class PointAction(BaseModel):
     x: int = Field(ge=0)
     y: int = Field(ge=0)
     button: Literal["left", "right", "middle"] = "left"
+
+class LaunchAction(BaseModel):
+    app: Literal["notepad", "calculator", "explorer"]
 
 class ScrollAction(BaseModel):
     clicks: int = Field(ge=-20, le=20)
@@ -98,6 +102,20 @@ def hotkey(action: HotkeyAction, x_jarvis_token: str | None = Header(default=Non
         raise HTTPException(status_code=422, detail="Hotkey contains a key not in the allowlist.")
     pyautogui.hotkey(*keys)
     return {"ok": True, "action": "hotkey", "keys": keys}
+
+@app.post("/open-app")
+def open_app(action: LaunchAction, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    commands = {
+        "notepad": ["notepad.exe"],
+        "calculator": ["calc.exe"],
+        "explorer": ["explorer.exe"],
+    }
+    try:
+        subprocess.Popen(commands[action.app], shell=False)
+    except OSError as error:
+        raise HTTPException(status_code=500, detail=f"Could not open {action.app}: {error}") from error
+    return {"ok": True, "action": "open-app", "app": action.app}
 
 @app.post("/scroll")
 def scroll(action: ScrollAction, x_jarvis_token: str | None = Header(default=None)):
