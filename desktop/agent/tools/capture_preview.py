@@ -101,7 +101,15 @@ def main() -> int:
             def shot(name: str, note: str = "") -> None:
                 started = time.time()
                 path = out / f"{name}.png"
-                page.screenshot(path=str(path), animations="allow")
+                # Software rendering on CI runners can be slow: allow 90 s and one retry.
+                for attempt in (1, 2):
+                    try:
+                        page.screenshot(path=str(path), animations="allow", timeout=90_000)
+                        break
+                    except Exception as error:
+                        if attempt == 2:
+                            raise
+                        print(f"{path.name}: screenshot retry after {str(error).splitlines()[0]}", flush=True)
                 state = page.get_attribute("#hud", "data-state")
                 shots.append(path)
                 report.append(f"{path.name}: state after shot={state} ({time.time() - started:.1f} s) {note}".strip())
