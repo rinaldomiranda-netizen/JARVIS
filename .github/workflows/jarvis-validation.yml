@@ -72,13 +72,77 @@ jobs:
       - name: Run API tests
         working-directory: desktop/agent
         run: python -m pytest -q
+      - name: Record PowerShell execution policy before launcher test
+        shell: pwsh
+        run: Get-ExecutionPolicy -List | Format-Table -HideTableHeaders | Out-String | Set-Content -Encoding utf8 "$env:RUNNER_TEMP\policy-before.txt"
       - name: Build Windows executable
         working-directory: desktop/agent
-        run: pyinstaller --noconfirm --clean --onefile --name JARVIS-Desktop --add-data "dashboard.html;." main.py
-      - name: Upload Windows executable
+        run: pyinstaller --noconfirm --clean --onefile --name JARVIS-Desktop --add-data "dashboard.html;." --collect-submodules uvicorn main.py
+      - name: Assemble and zip Windows package
+        shell: pwsh
+        working-directory: desktop/agent
+        run: |
+          $package = "dist/JARVIS-Desktop-Windows"
+          New-Item -ItemType Directory -Force -Path $package | Out-Null
+          Copy-Item dist/JARVIS-Desktop.exe, Iniciar-JARVIS.cmd, Iniciar-JARVIS.ps1, LEIA-ME.txt -Destination $package
+          Compress-Archive -Path "$package/*" -DestinationPath dist/JARVIS-Desktop-Windows.zip -Force
+          $extracted = Join-Path $env:RUNNER_TEMP "JARVIS-Desktop-Windows"
+          Expand-Archive -Path dist/JARVIS-Desktop-Windows.zip -DestinationPath $extracted -Force
+          $names = (Get-ChildItem $extracted -File).Name | Sort-Object
+          Write-Host "ZIP contents: $($names -join ', ')"
+          $expected = @("Iniciar-JARVIS.cmd", "Iniciar-JARVIS.ps1", "JARVIS-Desktop.exe", "LEIA-ME.txt")
+          if (Compare-Object $names $expected) { throw "Unexpected ZIP contents" }
+          Get-FileHash "$extracted/*" -Algorithm SHA256 | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+      - name: Self-test launcher and executable from extracted ZIP
+        shell: cmd
+        timeout-minutes: 5
+        run: call "%RUNNER_TEMP%\JARVIS-Desktop-Windows\Iniciar-JARVIS.cmd" -AutoTeste -SemNavegador
+      - name: Verify execution policy was not changed
+        shell: pwsh
+        run: |
+          $before = Get-Content "$env:RUNNER_TEMP\policy-before.txt" -Raw
+          $after = Get-ExecutionPolicy -List | Format-Table -HideTableHeaders | Out-String
+          Write-Host $after
+          if ($before.Trim() -ne $after.Trim()) { throw "PowerShell execution policy changed" }
+          Write-Host "Execution policy unchanged."
+      - name: Capture dashboard preview
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP "JARVIS-Desktop-Windows\JARVIS-Desktop.exe"
+          $bytes = New-Object byte[] 32
+          [System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+          $token = -join ($bytes | ForEach-Object { $_.ToString("x2") })
+          $psi = [System.Diagnostics.ProcessStartInfo]::new($exe)
+          $psi.UseShellExecute = $false
+          $psi.Environment["JARVIS_CONTROL_TOKEN"] = $token
+          $psi.Environment["JARVIS_DESKTOP_PORT"] = "8790"
+          $proc = [System.Diagnostics.Process]::Start($psi)
+          $ready = $false
+          for ($i = 0; $i -lt 120 -and -not $ready; $i++) {
+            try { $ready = (Invoke-RestMethod http://127.0.0.1:8790/status -NoProxy -TimeoutSec 2).name -eq "JARVIS Desktop Control" } catch { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $ready) { throw "Agent did not start" }
+          New-Item -ItemType Directory -Force -Path preview | Out-Null
+          $chrome = @("C:\Program Files\Google\Chrome\Application\chrome.exe", "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          foreach ($size in @("1440,1900", "420,2600")) {
+            $name = if ($size -like "1440*") { "painel-computador.png" } else { "painel-celular.png" }
+            & $chrome --headless=new --disable-gpu --hide-scrollbars --no-first-run "--window-size=$size" "--screenshot=$PWD\preview\$name" http://127.0.0.1:8790/ | Out-Null
+          }
+          Invoke-RestMethod -Method Post http://127.0.0.1:8790/shutdown -Headers @{ "X-Jarvis-Token" = $token } -NoProxy | Out-Null
+          if (-not $proc.WaitForExit(20000)) { Stop-Process -Id $proc.Id -Force }
+          Get-ChildItem preview
+      - name: Upload dashboard preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-desktop-dashboard-preview
+          path: preview/*.png
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload Windows package
         uses: actions/upload-artifact@v4
         with:
           name: jarvis-desktop-windows
-          path: desktop/agent/dist/JARVIS-Desktop.exe
+          path: ${{ runner.temp }}/JARVIS-Desktop-Windows/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30

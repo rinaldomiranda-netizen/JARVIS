@@ -1,69 +1,116 @@
-# JARVIS Desktop Control — protótipo inicial
+# JARVIS Desktop Control (Windows)
 
-Este módulo inicia a implementação real do controle do computador Windows.
+Agente local que permite controlar o computador Windows por um painel no navegador, com autenticação por token e sem acesso pela rede.
 
-## O que já está implementado no código
+## Instalar e usar (pacote pronto)
 
-- API local para consultar o estado do agente.
-- Captura da tela principal em JPEG.
-- Clique esquerdo/direito/meio com validação de coordenadas.
-- Digitação de texto.
-- Atalhos de teclado por lista permitida.
-- Movimento do ponteiro e rolagem vertical.
-- Abertura autenticada de Bloco de Notas, Calculadora e Explorador de Arquivos por lista permitida.
-- Abertura de endereços HTTP/HTTPS no navegador padrão, rejeitando outros esquemas.
-- Listagem autenticada de até 200 itens na pasta do usuário; bloqueia caminhos fora dela e não lê conteúdo dos arquivos.
-- Abertura de pastas e documentos comuns a partir da lista, limitada à pasta do usuário e a extensões permitidas; executáveis e scripts são recusados.
-- Painel web local em `/` com captura de tela, modo clique/mover, digitação, atalhos, rolagem, abertura de aplicativos e URLs; todos os controles ficam bloqueados até autenticação.
-- Autenticação por token e limite de escuta em `127.0.0.1` (não expõe controle pela rede).
-- Failsafe do PyAutoGUI: mover o ponteiro ao canto superior esquerdo interrompe ações PyAutoGUI.
+1. Baixe o artefato **`jarvis-desktop-windows`** da execução mais recente do workflow **JARVIS validation** (aba *Actions* do repositório). O arquivo baixado é o ZIP do pacote.
+2. Extraia todos os arquivos para uma pasta fixa (por exemplo, `Documentos\JARVIS`).
+3. Clique duas vezes em **`Iniciar-JARVIS.cmd`**.
+4. A janela do JARVIS mostra o **token desta execução** e o painel abre sozinho no navegador.
+5. Cole o token em *Acesso protegido* e clique em **Conectar sessão**.
 
-## Instalação no Windows
+Na janela do JARVIS: **A** reabre o painel, **T** mostra o token de novo e **Q** encerra o JARVIS com segurança.
 
-Requer Python 3.11 ou superior para execução pelo código-fonte. Também será publicado um executável Windows `JARVIS-Desktop.exe` como artefato do workflow após a validação da etapa de empacotamento.
+Conteúdo do pacote:
+
+| Arquivo | Função |
+|---|---|
+| `JARVIS-Desktop.exe` | Agente empacotado com PyInstaller (não precisa de Python instalado). |
+| `Iniciar-JARVIS.cmd` | Inicia com dois cliques. Usa `-ExecutionPolicy Bypass` só nesta execução do PowerShell. |
+| `Iniciar-JARVIS.ps1` | Gera o token, inicia o agente, espera ficar pronto, confirma a autenticação, abre o painel e encerra com segurança. |
+| `LEIA-ME.txt` | Instruções de instalação e uso em português. |
+
+## Inicializador (`Iniciar-JARVIS.cmd` / `.ps1`)
+
+- Localiza `JARVIS-Desktop.exe` na própria pasta.
+- Gera um token de **256 bits** com o gerador criptográfico do Windows (`RandomNumberGenerator`), exibido como 64 caracteres hexadecimais.
+- Entrega o token **somente no bloco de ambiente do processo do JARVIS** (`ProcessStartInfo.EnvironmentVariables`). Ele não é gravado em arquivo, no executável nem nas variáveis do usuário/máquina, e nem fica no ambiente do próprio inicializador.
+- Se a porta 8765 estiver ocupada, usa a próxima livre (até 8789).
+- Aguarda `GET /status`, confirma o token com `GET /session` e abre `http://127.0.0.1:<porta>/` no navegador padrão. O token **não** vai na URL.
+- Ao pressionar **Q** (ou ao desligar pelo painel), chama `POST /shutdown`, espera o encerramento e, se necessário, encerra a árvore de processos. Depois descarta o token e limpa as variáveis.
+- `Ctrl+C` não derruba o JARVIS por engano (é usado para copiar o token); a janela avisa para usar **Q**.
+- Não altera a política de execução do PowerShell de forma permanente.
+- Parâmetros: `-SemNavegador` (não abre o navegador), `-Porta <n>` (porta preferida) e `-AutoTeste` (verificação automática usada na CI; não exibe o token).
+
+## Painel (`dashboard.html`)
+
+- Visual tecnológico do JARVIS, com temas **Escuro** (padrão), **Médio** e **Claro** e nome da empresa no cabeçalho (seção *Aparência*; só essas preferências ficam salvas no navegador).
+- Indicadores de **serviço** (online/offline, verificado a cada 5 s), **autenticação** e **failsafe**.
+- Token mantido apenas na memória da aba; nunca vai para `localStorage`, `sessionStorage` ou cookies.
+- Captura de tela **somente sob solicitação** (opção de recapturar após cada ação).
+- Mouse: clique, duplo clique, clique direito e mover ponteiro clicando na imagem ou por coordenadas X/Y.
+- Teclado: digitação de texto com acentos e `ç`, teclas de navegação e atalhos da lista permitida.
+- Rolagem com intensidade ajustável.
+- Abertura de programas permitidos: Bloco de Notas, Calculadora, Explorador, Paint, Word, Excel e PowerPoint.
+- Navegação pela pasta do usuário (entrar em pastas, pasta acima, abrir no Explorador) e abertura de documentos permitidos; tipos bloqueados aparecem desabilitados.
+- Abertura de endereços http/https no navegador padrão.
+- Registro das ações da sessão.
+- **Encerrar sessão** (apaga o token da página) e **Desligar JARVIS** (desliga o agente).
+
+## Rotas da API
+
+Todas, exceto `/` e `/status`, exigem o cabeçalho `X-Jarvis-Token`.
+
+- `GET /` — painel (com cabeçalhos de segurança: CSP, `X-Frame-Options: DENY`, `no-store`).
+- `GET /status` — estado básico, sem dados da tela e sem o token.
+- `GET /session` — confirma o token e informa o tamanho da tela e as listas permitidas.
+- `GET /screen` — captura da tela principal em JPEG.
+- `POST /click` — clique (`button`: left/right/middle; `clicks`: 1 ou 2).
+- `POST /move` — mover ponteiro.
+- `POST /type` — digitar texto (Unicode via `SendInput` no Windows).
+- `POST /hotkey` — atalhos da lista permitida.
+- `POST /scroll` — rolagem vertical limitada (−20 a 20).
+- `POST /open-app` — programas da lista permitida (sem shell).
+- `POST /open-url` — somente http/https.
+- `POST /list-dir` — lista até 200 itens dentro da pasta do usuário, sem ler conteúdo.
+- `POST /open-item` — abre pastas e documentos permitidos dentro da pasta do usuário.
+- `POST /shutdown` — desliga o agente.
+
+## Segurança
+
+- Servidor vinculado somente a `127.0.0.1`; requisições com outro `Host` são recusadas (proteção contra *DNS rebinding*).
+- Autenticação por token em todas as ações, comparação em tempo constante (`secrets.compare_digest`).
+- O agente não inicia sem token.
+- Listas permitidas de programas, teclas e extensões de arquivo.
+- Bloqueio de caminhos fora da pasta do usuário (inclusive `..`, caminhos absolutos e links que apontem para fora).
+- Executáveis, scripts e atalhos (`.exe`, `.bat`, `.cmd`, `.ps1`, `.vbs`, `.js`, `.lnk`, `.msi` etc.) não podem ser abertos.
+- Nenhuma rota executa comandos de terminal.
+- Failsafe do PyAutoGUI: levar o ponteiro ao canto superior esquerdo interrompe as ações (também verificado a cada caractere digitado).
+- Sem acesso remoto pela rede local nesta etapa.
+
+## Executar pelo código-fonte (desenvolvimento)
+
+Requer Python 3.11 ou superior.
 
 ```powershell
 cd desktop/agent
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-$env:JARVIS_CONTROL_TOKEN = "defina-um-token-local-forte"
-py main.py
+python -m pytest -q
+pyinstaller --noconfirm --clean --onefile --name JARVIS-Desktop --add-data "dashboard.html;." --collect-submodules uvicorn main.py
 ```
 
-O painel ficará em `http://127.0.0.1:8765` e a API em `http://127.0.0.1:8765`. O token deve ser mantido apenas na máquina do proprietário.
+Para testar o pacote, copie `dist\JARVIS-Desktop.exe` para a pasta `desktop/agent` (ao lado do `Iniciar-JARVIS.cmd`) e execute o `.cmd`.
 
-### Executável Windows
+## Validação automática (GitHub Actions)
 
-O workflow `JARVIS validation` empacota o agente em `JARVIS-Desktop.exe` usando PyInstaller e publica o arquivo como artefato `jarvis-desktop-windows`. Para usar, defina `JARVIS_CONTROL_TOKEN` no ambiente antes de iniciar o executável. O agente continua restrito a `127.0.0.1`; não habilite acesso remoto sem uma camada de pareamento e autenticação segura.
+O job **Windows desktop agent tests** do workflow `JARVIS validation`:
 
-## Rotas
+1. compila os fontes Python;
+2. executa os testes automatizados da API (autenticação válida e inválida, bloqueio de caminhos externos, listas permitidas, failsafe, desligamento);
+3. gera `JARVIS-Desktop.exe` com PyInstaller;
+4. monta e compacta o pacote, extrai o ZIP e confere o conteúdo;
+5. roda `Iniciar-JARVIS.cmd -AutoTeste -SemNavegador` a partir do ZIP extraído (inicia o executável real, testa token correto/errado, bloqueios e desligamento seguro);
+6. confirma que a política de execução do PowerShell não mudou;
+7. gera prévias do painel (`jarvis-desktop-dashboard-preview`) e publica o pacote como artefato `jarvis-desktop-windows`.
 
-- `GET /` — painel web local; exige token para executar ações.
-- `GET /status` — estado básico, sem dados da tela.
-- `GET /screen` — captura da tela; exige cabeçalho `X-Jarvis-Token`.
-- `POST /click` — clique em coordenadas; exige token.
-- `POST /list-dir` — lista pastas/arquivos dentro da pasta do usuário, sem retornar conteúdo e bloqueando saída dessa pasta.
-- `POST /open-item` — abre pastas e formatos de documento/imagem/áudio/vídeo permitidos; bloqueia executáveis, scripts e caminhos externos.
-- `POST /open-url` — abre URLs HTTP/HTTPS no navegador padrão; outros esquemas são recusados.
-- `POST /open-app` — abre somente Bloco de Notas, Calculadora ou Explorador de Arquivos por lista permitida; não usa shell.
-- `POST /scroll` — rolagem vertical limitada; exige token.
-- `POST /move` — mover ponteiro; exige token.
-- `POST /type` — digitar texto; exige token.
-- `POST /hotkey` — atalhos permitidos; exige token.
+## Limitações conhecidas
 
-Exemplo de chamada autenticada:
-
-```powershell
-$headers = @{ "X-Jarvis-Token" = $env:JARVIS_CONTROL_TOKEN }
-Invoke-RestMethod http://127.0.0.1:8765/status
-Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8765/click -Headers $headers -ContentType "application/json" -Body '{"x":500,"y":300,"button":"left"}'
-```
-
-## Limitações e segurança
-
-Este é um primeiro agente local, não o JARVIS completo. Ainda não há interpretação visual por IA, integração por voz, descoberta semântica de botões, execução de fluxos no PowerPoint, pareamento com Android ou instalador. As ações não são executadas automaticamente sem chamadas autenticadas. O serviço não aceita comandos de shell nem fica acessível pela rede local. Não use durante tarefas críticas; confirme visualmente ações sensíveis.
-
-## Estado de validação
-
-No commit `ea7e2d06c103db2b2ffdc37208c154e187c321d6`, o runner Windows do GitHub Actions compilou os fontes e executou os testes automatizados da API com sucesso. O workflow também executa o empacotamento PyInstaller e publica o executável como artefato; essa etapa precisa passar antes de considerar o instalador pronto. Ainda é necessário validar interação real com tela, mouse e teclado em uma máquina Windows física.
+- Ainda não houve teste físico em um computador Windows com uso interativo (tela, mouse e teclado reais); a CI roda em máquina virtual sem usuário.
+- O executável não tem assinatura digital; o SmartScreen ou o antivírus podem exibir aviso na primeira execução.
+- Política de grupo que proíba scripts do PowerShell impede o inicializador.
+- Captura apenas o monitor principal.
+- Sem interpretação visual por IA, comandos de voz, pareamento com o Android ou instalador com atalho no menu Iniciar.
+- O artefato do GitHub Actions expira em 30 dias e exige login no GitHub para baixar.

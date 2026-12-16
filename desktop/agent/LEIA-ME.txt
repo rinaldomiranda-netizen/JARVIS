@@ -1,0 +1,92 @@
+﻿JARVIS DESKTOP PARA WINDOWS — LEIA-ME
+=====================================
+
+O que é
+-------
+O JARVIS Desktop permite controlar este computador por um painel no navegador:
+capturar a tela quando você pedir, clicar, mover o ponteiro, digitar (com acentos),
+usar atalhos, rolar, abrir programas permitidos, navegar pela sua pasta de usuário,
+abrir documentos permitidos e abrir sites. Tudo fica registrado no painel.
+
+O JARVIS funciona somente neste computador (endereço 127.0.0.1). Ele não fica
+acessível pela rede, pelo Wi-Fi nem pela internet.
+
+
+Conteúdo do pacote
+------------------
+  JARVIS-Desktop.exe   O programa do JARVIS.
+  Iniciar-JARVIS.cmd   Clique duas vezes aqui para iniciar.
+  Iniciar-JARVIS.ps1   Usado pelo Iniciar-JARVIS.cmd (não precisa abrir).
+  LEIA-ME.txt          Este arquivo.
+
+
+Instalação
+----------
+1. Baixe o ZIP e extraia TODOS os arquivos para uma pasta fixa,
+   por exemplo: Documentos\JARVIS
+   (não execute de dentro do ZIP).
+2. Opcional: clique com o botão direito em Iniciar-JARVIS.cmd >
+   Mostrar mais opções > Enviar para > Área de trabalho (criar atalho).
+
+Não é preciso instalar Python nem mudar configurações do Windows.
+
+
+Como usar
+---------
+1. Clique duas vezes em Iniciar-JARVIS.cmd.
+2. Uma janela preta do JARVIS abre e mostra o TOKEN DESTA EXECUÇÃO
+   (um código longo, em amarelo). O painel abre sozinho no navegador.
+3. Copie o token: selecione o código com o mouse e pressione Enter
+   (ou clique com o botão direito).
+4. No painel, cole o token em "Acesso protegido" e clique em "Conectar sessão".
+5. Pronto: os controles são liberados.
+
+Na janela do JARVIS:
+  A = abrir o painel de novo
+  T = mostrar o token de novo
+  Q = encerrar o JARVIS com segurança
+
+No painel:
+  "Encerrar sessão" apaga o token da página (o JARVIS continua ligado).
+  "Desligar JARVIS" desliga o programa.
+
+Mantenha a janela do JARVIS aberta enquanto usar o painel. Fechar a janela
+também desliga o JARVIS.
+
+
+Segurança
+---------
+- Um token novo de 256 bits é criado a cada vez que o JARVIS é iniciado.
+  Ele não é salvo em arquivo, no programa nem nas configurações do Windows,
+  e deixa de valer quando o JARVIS é encerrado.
+- Não compartilhe o token com ninguém.
+- Só abre os programas da lista (Bloco de Notas, Calculadora, Explorador,
+  Paint, Word, Excel e PowerPoint) e só usa os atalhos da lista.
+- Só acessa pastas dentro da sua pasta de usuário. Programas, scripts e
+  atalhos (.exe, .bat, .cmd, .ps1, .vbs, .lnk etc.) não podem ser abertos.
+- Não executa comandos do terminal.
+- Failsafe: leve o ponteiro do mouse até o canto superior esquerdo da tela
+  para interromper as ações do JARVIS.
+
+
+Possíveis avisos do Windows
+---------------------------
+- O executável ainda não tem assinatura digital. Na primeira vez, o Windows
+  (SmartScreen) ou o antivírus pode mostrar um aviso. Confira que o arquivo veio
+  do repositório oficial do JARVIS antes de permitir.
+- Se a empresa bloquear scripts do PowerShell por política de grupo,
+  o Iniciar-JARVIS.cmd não consegue rodar; nesse caso fale com o responsável
+  pela TI.
+- Se a porta 8765 estiver ocupada, o JARVIS usa a próxima porta livre e
+  mostra o endereço na janela.
+
+
+Problemas comuns
+----------------
+- "Token inválido": o token muda a cada inicialização. Copie o token que está
+  na janela aberta agora (tecla T mostra de novo).
+- "Serviço: offline" no painel: a janela do JARVIS foi fechada. Inicie de novo.
+- Word, Excel ou PowerPoint não abrem: o programa não está instalado neste
+  computador.
+- "Failsafe acionado": o ponteiro está no canto superior esquerdo. Mova o mouse
+  para outro lugar e tente de novo.
