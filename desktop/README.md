@@ -9,7 +9,8 @@ Este módulo inicia a implementação real do controle do computador Windows.
 - Clique esquerdo/direito/meio com validação de coordenadas.
 - Digitação de texto.
 - Atalhos de teclado por lista permitida.
-- Movimento do ponteiro e rolagem vertical.\n- Painel web local em `/` com captura de tela, clique por coordenadas, digitação, atalhos e rolagem; todos os controles chamam a API autenticada.
+- Movimento do ponteiro e rolagem vertical.
+- Abertura autenticada de Bloco de Notas, Calculadora e Explorador de Arquivos por lista permitida.\n- Painel web local em `/` com captura de tela, clique por coordenadas, digitação, atalhos e rolagem; todos os controles chamam a API autenticada.
 - Autenticação por token e limite de escuta em `127.0.0.1` (não expõe controle pela rede).
 - Failsafe do PyAutoGUI: mover o ponteiro ao canto superior esquerdo interrompe ações PyAutoGUI.
 
