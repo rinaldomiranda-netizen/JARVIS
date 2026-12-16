@@ -70,7 +70,9 @@ class AccessibilityControlTest {
         val home = TestSupport.homePackage()
         assertNotNull(home)
 
+        TestSupport.dismissSystemErrorDialogs()
         assertTrue(onMain { service.goHome() })
+        TestSupport.dismissSystemErrorDialogs()
         assertTrue("não foi para a tela inicial", device.wait(Until.hasObject(By.pkg(home!!).depth(0)), 10_000))
 
         val settings = TestSupport.execute(VoiceCommand.OPEN_SETTINGS)
@@ -125,8 +127,11 @@ class AccessibilityControlTest {
     @Test
     fun tocaDigitaLeRolaEProtegeSenha() {
         ActivityScenario.launch(FixtureActivity::class.java).use { scenario ->
-            assertTrue(device.wait(Until.hasObject(By.text("Incrementar")), 10_000))
+            TestSupport.dismissSystemErrorDialogs()
+            if (!device.wait(Until.hasObject(By.text("Incrementar")), 20_000)) TestSupport.dumpHierarchy("fixture")
+            assertTrue("a tela de teste não apareceu", device.hasObject(By.text("Incrementar")))
             device.waitForIdle()
+            TestSupport.dismissSystemErrorDialogs()
 
             // Leitura da tela: botões e campos aparecem; o conteúdo da senha nunca.
             val reading = onMain { service.readScreen() }

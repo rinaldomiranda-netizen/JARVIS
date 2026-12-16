@@ -739,17 +739,22 @@ private fun CameraPreviewPanel(onFrame: () -> Unit, onTextDetected: (String) -> 
                 val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
                 analysis.setAnalyzer(analysisExecutor) { imageProxy ->
                     main.execute { if (!disposed) onFrame() }
-                    val mediaImage = imageProxy.image
                     val now = System.currentTimeMillis()
-                    if (mediaImage == null || disposed || ocrBusy.get() || now - lastOcr.get() < 1000) {
+                    if (disposed || ocrBusy.get() || now - lastOcr.get() < 1000) {
                         imageProxy.close()
                     } else {
-                        ocrBusy.set(true)
-                        lastOcr.set(now)
-                        val input = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
-                        textRecognizer.process(input)
-                            .addOnSuccessListener { result -> if (!disposed) onTextDetected(result.text.trim()) }
-                            .addOnCompleteListener { ocrBusy.set(false); imageProxy.close() }
+                        // Copia o quadro e libera a câmera na hora: a prévia e a análise seguem
+                        // enquanto o OCR local trabalha. A cópia fica só na memória.
+                        val rotation = imageProxy.imageInfo.rotationDegrees
+                        val bitmap = runCatching { imageProxy.toBitmap() }.getOrNull()
+                        imageProxy.close()
+                        if (bitmap != null) {
+                            ocrBusy.set(true)
+                            lastOcr.set(now)
+                            textRecognizer.process(InputImage.fromBitmap(bitmap, rotation))
+                                .addOnSuccessListener { result -> if (!disposed) onTextDetected(result.text.trim()) }
+                                .addOnCompleteListener { ocrBusy.set(false); bitmap.recycle() }
+                        }
                     }
                 }
                 p.unbindAll()

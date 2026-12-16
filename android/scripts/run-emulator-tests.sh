@@ -15,6 +15,10 @@ adb wait-for-device
 adb shell getprop ro.build.version.release > "$OUT/android-version.txt"
 adb shell wm size > "$OUT/screen-size.txt"
 adb shell wm density >> "$OUT/screen-size.txt"
+# Ambiente de teste: o emulador do GitHub é lento ao ligar e o Android pode mostrar
+# "app não está respondendo" para apps do sistema (ex.: Pixel Launcher). Esses avisos não são do JARVIS.
+adb shell settings put global hide_error_dialogs 1
+sleep 20
 adb shell rm -rf /data/local/tmp/jarvis
 adb shell mkdir -p /data/local/tmp/jarvis
 
