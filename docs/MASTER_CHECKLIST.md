@@ -7,9 +7,11 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [x] Projeto separado de Alpha, Mensageiro, RMD e demais sistemas.
 - [x] Requisitos, arquitetura, segurança, decisões e roadmap documentados.
 - [x] Estrutura inicial Android nativa em Kotlin/Jetpack Compose criada.
-- [ ] Gradle wrapper oficial adicionado e build Android compilado.
+- [ ] Gradle wrapper oficial adicionado.
+- [ ] Build Android compilado e validado.
 - [ ] Testes automatizados executados em ambiente Android.
-- [ ] CI de build/test configurada e aprovada.
+- [x] Workflow CI de build/test criado em `.github/workflows/android.yml`.
+- [ ] Execução CI aprovada com build e testes verdes.
 - [ ] Política de licença definida após auditoria das dependências e referências open source.
 
 ## 2. Aplicativo Android
