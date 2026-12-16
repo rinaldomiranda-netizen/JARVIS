@@ -222,7 +222,7 @@ private fun JarvisApp() {
                 TechSectionTitle("01", "VOZ E COMANDOS", "VOICE INTERFACE")
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B2D))) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Assistente por voz — comandos locais básicos")
+                        Text("Assistente por voz — comandos locais e abertura segura de aplicativos")
                         Text(voiceFeedback, style = MaterialTheme.typography.bodySmall)
                         Button(enabled = sessionActive, onClick = {
                             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -231,7 +231,7 @@ private fun JarvisApp() {
                                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
-                                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Diga: voltar, início, recentes ou rolar para cima.")
+                                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Diga: voltar, início, recentes, rolar ou abrir configurações, mapas, navegador ou calculadora.")
                                 }
                                 try { voiceLauncher.launch(intent) } catch (_: Exception) {
                                     voiceFeedback = "Reconhecimento de voz indisponível neste aparelho."
@@ -358,7 +358,7 @@ private fun JarvisApp() {
                     }
                 }
                 TechSectionTitle("06", "MÓDULOS DO JARVIS", "SYSTEM COMPONENTS")
-                ModuleStatus("Voz e comandos", "Parcial — comandos locais pt-BR e resposta por voz; conversa contextual pendente")
+                ModuleStatus("Voz e comandos", "Parcial — comandos locais pt-BR, abertura de aplicativos permitidos e resposta por voz; conversa contextual pendente")
                 ModuleStatus("Visão computacional", "Parcial — prévia CameraX e OCR local; semáforos, faixas e obstáculos ainda pendentes")
                 ModuleStatus("GPS e navegação", "Parcial — posição atual e abertura no mapa; navegação turn-by-turn pendente")
                 ModuleStatus("Trânsito em tempo real", "Planejado — depende de provedor externo")
