@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import br.com.jarvis.assistant.TestSupport.context
 import br.com.jarvis.assistant.TestSupport.screenshot
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -64,18 +65,21 @@ class MainScreenTest {
 
     @Test
     fun comandosDigitadosRespondemDeVerdade() {
-        fun run(text: String): String {
+        fun run(text: String, expected: String) {
             rule.onNodeWithTag("input_command").performScrollTo().performTextClearance()
             rule.onNodeWithTag("input_command").performTextInput(text)
             rule.onNodeWithTag("btn_command_run").performScrollTo().performClick()
-            rule.waitForIdle()
-            return rule.tagText("txt_command_result")
+            // A resposta chega pelo mesmo caminho da voz; esperamos o texto real aparecer.
+            val ok = runCatching { rule.waitUntil(8_000) { rule.tagText("txt_command_result").contains(expected) } }.isSuccess
+            assertTrue("\"$text\" respondeu: ${rule.tagText("txt_command_result")}", ok)
         }
+        rule.runOnUiThread { JarvisSession.end(context) }
+        rule.waitForIdle()
         // Sem sessão, ações de controle ficam bloqueadas.
-        assertTrue(run("voltar").contains("Inicie uma sessão"))
+        run("voltar", "Inicie uma sessão")
         // Ajuda e comando desconhecido sempre respondem.
-        assertTrue(run("ajuda").contains("Comandos disponíveis"))
-        assertTrue(run("fazer café").contains("Não reconheci"))
+        run("ajuda", "Comandos disponíveis")
+        run("fazer café", "Não reconheci")
         screenshot("13_comando_digitado")
     }
 
