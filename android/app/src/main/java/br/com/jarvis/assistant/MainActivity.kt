@@ -2,6 +2,8 @@ package br.com.jarvis.assistant
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.provider.Settings
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -107,6 +109,16 @@ private fun JarvisApp() {
                             Text(name)
                             Text(if (granted) "Autorizado" else "Não autorizado", color = if (granted) Color(0xFF54D6C8) else Color(0xFFFFC36B))
                         }
+                    }
+                }
+                Text("CONTROLE DO CELULAR", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Acessibilidade — controle autorizado")
+                        Text("Para permitir toques, rolagem, navegação e digitação em aplicativos compatíveis, o proprietário precisa ativar manualmente o serviço do JARVIS nas configurações do Android. O serviço não é ativado sozinho.")
+                        Button(onClick = {
+                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        }) { Text("Abrir configurações de acessibilidade") }
                     }
                 }
                 Text("MÓDULOS DO JARVIS", style = MaterialTheme.typography.titleMedium, color = Color.White)
