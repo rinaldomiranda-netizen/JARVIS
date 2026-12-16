@@ -1,572 +1,173 @@
 <!doctype html>
 <html lang="pt-BR" data-theme="escuro">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>JARVIS • Desktop Control</title>
-<style>
-:root{
-  --bg:#030812;--bg2:#06122a;--panel:rgba(10,26,52,.72);--panel-solid:#0a1a34;--line:rgba(80,200,255,.22);
-  --line-strong:rgba(80,220,255,.55);--text:#e6f6ff;--muted:#8fb3cc;--accent:#33d6ff;--accent2:#1f7bff;
-  --ok:#3dffa8;--warn:#ffc94d;--bad:#ff5c7a;--glow:0 0 18px rgba(51,214,255,.35);--input:#041026;
-  --grid:rgba(51,214,255,.06);
-}
-[data-theme="medio"]{
-  --bg:#141c2b;--bg2:#1c2840;--panel:rgba(32,46,72,.82);--panel-solid:#223150;--line:rgba(130,200,255,.25);
-  --line-strong:rgba(130,215,255,.6);--text:#eef5ff;--muted:#a9bdd6;--input:#17233a;--grid:rgba(130,200,255,.05);
-}
-[data-theme="claro"]{
-  --bg:#eaf3fb;--bg2:#d9e8f6;--panel:rgba(255,255,255,.86);--panel-solid:#ffffff;--line:rgba(20,110,180,.22);
-  --line-strong:rgba(0,140,220,.55);--text:#0b2238;--muted:#4b6680;--accent:#0092d6;--accent2:#0058c8;
-  --ok:#0a9e5e;--warn:#b07800;--bad:#d42c4c;--glow:0 0 14px rgba(0,146,214,.22);--input:#f4f9ff;--grid:rgba(0,120,200,.06);
-}
-*{box-sizing:border-box}
-html,body{margin:0;min-height:100%}
-body{
-  font-family:"Segoe UI",Inter,system-ui,Arial,sans-serif;color:var(--text);
-  background:
-    radial-gradient(1200px 600px at 85% -10%,rgba(31,123,255,.25),transparent 60%),
-    radial-gradient(900px 500px at -10% 110%,rgba(51,214,255,.14),transparent 60%),
-    linear-gradient(var(--grid) 1px,transparent 1px) 0 0/32px 32px,
-    linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/32px 32px,
-    linear-gradient(180deg,var(--bg),var(--bg2));
-  background-attachment:fixed;
-}
-/* ---------- header ---------- */
-header{
-  position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
-  padding:14px 24px;border-bottom:1px solid var(--line);
-  background:linear-gradient(180deg,var(--panel-solid),transparent 180%);backdrop-filter:blur(10px);
-}
-.reactor{width:46px;height:46px;border-radius:50%;position:relative;flex:none;
-  background:radial-gradient(circle,#fff 0 12%,var(--accent) 22%,transparent 46%);box-shadow:var(--glow),inset 0 0 12px var(--accent)}
-.reactor::before,.reactor::after{content:"";position:absolute;inset:3px;border-radius:50%;border:2px dashed var(--accent);opacity:.8;animation:spin 9s linear infinite}
-.reactor::after{inset:9px;border-style:solid;border-color:var(--accent) transparent var(--accent) transparent;animation-duration:3s;animation-direction:reverse}
-@keyframes spin{to{transform:rotate(360deg)}}
-.brand h1{margin:0;font-size:20px;letter-spacing:.18em;font-weight:700}
-.brand h1 span{color:var(--accent);text-shadow:var(--glow)}
-.brand p{margin:3px 0 0;color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
-.chips{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
-.chip{display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;font-size:12px;
-  border:1px solid var(--line);background:rgba(0,0,0,.12);letter-spacing:.04em}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
-.chip.ok .dot{background:var(--ok);box-shadow:0 0 10px var(--ok)}
-.chip.bad .dot{background:var(--bad);box-shadow:0 0 10px var(--bad)}
-.chip.warn .dot{background:var(--warn);box-shadow:0 0 10px var(--warn)}
-/* ---------- layout ---------- */
-main{max-width:1440px;margin:0 auto;padding:20px;display:grid;gap:18px;
-  grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);align-items:start}
-.col{display:grid;gap:18px;min-width:0}
-.panel{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;
-  backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(0,0,0,.25)}
-.panel::before{content:"";position:absolute;top:-1px;left:22px;width:70px;height:2px;background:var(--accent);box-shadow:var(--glow);border-radius:2px}
-.panel h2{margin:0 0 12px;font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);display:flex;align-items:center;gap:10px}
-.panel h2 small{color:var(--muted);letter-spacing:.04em;text-transform:none;font-weight:400;margin-left:auto}
-.muted{color:var(--muted);font-size:12.5px;line-height:1.45}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.row+.row{margin-top:8px}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-label{font-size:12px;color:var(--muted);letter-spacing:.05em}
-input,textarea,select{font:inherit;color:var(--text);background:var(--input);border:1px solid var(--line);
-  border-radius:10px;padding:10px 12px;outline:none;transition:border-color .2s,box-shadow .2s;min-width:0}
-input:focus,textarea:focus,select:focus{border-color:var(--line-strong);box-shadow:var(--glow)}
-input.grow,textarea{width:100%;flex:1}
-textarea{resize:vertical;min-height:84px}
-/* ---------- buttons ---------- */
-button{font:inherit;font-size:13px;color:var(--text);cursor:pointer;position:relative;overflow:hidden;
-  padding:10px 14px;border-radius:10px;border:1px solid var(--line-strong);
-  background:linear-gradient(180deg,rgba(51,214,255,.16),rgba(31,123,255,.10));
-  transition:transform .12s,box-shadow .2s,background .2s,border-color .2s;letter-spacing:.03em}
-button::after{content:"";position:absolute;top:0;left:-120%;width:60%;height:100%;
-  background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);transition:left .45s}
-button:hover:not(:disabled){box-shadow:var(--glow);border-color:var(--accent);transform:translateY(-1px)}
-button:hover:not(:disabled)::after{left:130%}
-button:active:not(:disabled){transform:translateY(1px) scale(.98)}
-button:disabled{opacity:.38;cursor:not-allowed}
-button.primary{background:linear-gradient(135deg,var(--accent2),var(--accent));color:#021022;font-weight:700;border-color:transparent}
-[data-theme="claro"] button.primary{color:#fff}
-button.danger{border-color:rgba(255,92,122,.6);background:linear-gradient(180deg,rgba(255,92,122,.22),rgba(255,92,122,.08))}
-button.danger:hover:not(:disabled){box-shadow:0 0 16px rgba(255,92,122,.45);border-color:var(--bad)}
-button.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent),var(--glow)}
-/* ---------- screen ---------- */
-.screenbox{position:relative;border-radius:12px;border:1px solid var(--line-strong);overflow:hidden;
-  background:repeating-linear-gradient(0deg,rgba(51,214,255,.04) 0 2px,transparent 2px 4px),#020611;min-height:260px;
-  display:flex;align-items:center;justify-content:center}
-.screenbox img{display:block;width:100%;height:auto;cursor:crosshair}
-.screenbox img:not([src]){display:none}
-.screenbox .empty{color:var(--muted);font-size:13px;padding:40px;text-align:center}
-.screenbox img[src]+.empty{display:none}
-.corner{position:absolute;width:16px;height:16px;border:2px solid var(--accent);pointer-events:none}
-.c1{top:6px;left:6px;border-right:0;border-bottom:0}.c2{top:6px;right:6px;border-left:0;border-bottom:0}
-.c3{bottom:6px;left:6px;border-right:0;border-top:0}.c4{bottom:6px;right:6px;border-left:0;border-top:0}
-.coords{font-family:Consolas,monospace;font-size:12px;color:var(--accent)}
-.state{margin:0 0 12px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);font-size:13px;background:rgba(0,0,0,.14)}
-.state.ok{border-color:rgba(61,255,168,.45)}.state.bad{border-color:rgba(255,92,122,.55)}
-/* ---------- files ---------- */
-.crumb{font-family:Consolas,monospace;font-size:12px;color:var(--accent);word-break:break-all;margin:8px 0}
-.files{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px}
-.files button{display:flex;width:100%;text-align:left;gap:10px;margin:3px 0;border-color:transparent;background:transparent;padding:8px 10px}
-.files button:hover:not(:disabled){background:rgba(51,214,255,.08)}
-.files .ico{width:20px;flex:none;text-align:center;color:var(--accent)}
-.files .empty{color:var(--muted);font-size:12.5px;padding:8px}
-/* ---------- log ---------- */
-.log{max-height:240px;overflow:auto;font-family:Consolas,monospace;font-size:12px;line-height:1.6;color:var(--muted);
-  border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:rgba(0,0,0,.12)}
-.log .ok{color:var(--ok)}.log .bad{color:var(--bad)}.log .info{color:var(--accent)}
-.sep{height:1px;background:var(--line);margin:14px 0}
-@media (max-width:1050px){main{grid-template-columns:1fr}}
-@media (max-width:560px){main{padding:12px}.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.chips{margin-left:0}}
-@media (prefers-reduced-motion:reduce){.reactor::before,.reactor::after{animation:none}button::after{display:none}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>JARVIS</title>
+  <link rel="stylesheet" href="/ui/css/hud.css">
+  <script type="module" src="/ui/js/app.js"></script>
 </head>
 <body>
-<header>
-  <div class="reactor" aria-hidden="true"></div>
-  <div class="brand">
-    <h1>JARVIS <span>DESKTOP</span></h1>
-    <p id="companyLine">RMD • Controle local do computador</p>
+  <!-- Ambiente: brilho, piso em perspectiva, partículas e moldura -->
+  <div class="atmos" aria-hidden="true">
+    <div class="atmos-glow"></div>
+    <div class="atmos-floor"></div>
+    <canvas id="particles" class="atmos-particles"></canvas>
+    <div class="atmos-scan"></div>
+    <div class="atmos-vignette"></div>
   </div>
-  <div class="chips" aria-live="polite">
-    <div class="chip" id="chipService"><span class="dot"></span><span id="txtService">Serviço: verificando</span></div>
-    <div class="chip bad" id="chipAuth"><span class="dot"></span><span id="txtAuth">Autenticação: bloqueado</span></div>
-    <div class="chip ok"><span class="dot"></span><span>Failsafe ativo</span></div>
-  </div>
-</header>
+  <svg class="frame" aria-hidden="true" viewBox="0 0 1000 600" preserveAspectRatio="none">
+    <path d="M6 70 V6 H140 M860 6 H994 V70 M994 530 V594 H860 M140 594 H6 V530"/>
+  </svg>
 
-<main>
-<div class="col">
-  <!-- Screen and mouse -->
-  <section class="panel">
-    <h2>Tela e mouse <small class="coords" id="coords">x: — y: —</small></h2>
-    <div class="state" id="state">Desconectado. Cole o token exibido na janela do JARVIS e clique em Conectar sessão.</div>
-    <div class="row">
-      <button id="refresh" class="primary" data-auth>Capturar tela</button>
-      <select id="mouseMode" data-auth aria-label="Ação ao clicar na imagem">
-        <option value="click">Modo: clique</option>
-        <option value="double">Modo: duplo clique</option>
-        <option value="right">Modo: clique direito</option>
-        <option value="move">Modo: mover ponteiro</option>
-      </select>
-      <label class="row" style="gap:6px"><input type="checkbox" id="autoRecapture" data-auth> Recapturar após cada ação</label>
-    </div>
-    <div class="row" style="margin:12px 0">
-      <div class="screenbox" style="width:100%">
-        <img id="screen" alt="Captura da tela do computador">
-        <div class="empty">A captura aparece aqui somente quando você pede.<br>Clique na imagem para agir naquele ponto da tela.</div>
-        <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
+  <main id="hud" class="hud" data-auth="no" data-state="standby">
+    <!-- Faixa superior -->
+    <header class="topline">
+      <div class="ident">
+        <span class="ident-mark" aria-hidden="true"></span>
+        <div>
+          <div class="ident-name">J.A.R.V.I.S</div>
+          <div class="ident-sub"><span id="company-tag">RMD</span> · núcleo desktop <span id="version">v0.3</span></div>
+        </div>
+      </div>
+      <div class="statebar">
+        <div class="statebar-label">ESTADO</div>
+        <ol class="statebar-steps" id="state-steps">
+          <li data-s="standby">STANDBY</li>
+          <li data-s="listening">LISTENING</li>
+          <li data-s="thinking">THINKING</li>
+          <li data-s="speaking">SPEAKING</li>
+          <li data-s="executing">EXECUTING</li>
+          <li data-s="alert">ALERT</li>
+        </ol>
+      </div>
+      <div class="chrono">
+        <div>
+          <div class="chrono-time" id="clock">--:--:--</div>
+          <div class="chrono-date" id="date">--</div>
+        </div>
+        <button class="glyph-btn" id="btn-fullscreen" type="button" title="Tela cheia (F11)" aria-label="Alternar tela cheia">
+          <svg viewBox="0 0 24 24"><path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Painel esquerdo: módulos e conectividade -->
+    <aside class="side side-left">
+      <section class="holo" data-code="SYS-01">
+        <h2 class="holo-title">SUBSISTEMAS</h2>
+        <ul class="subsys" id="subsystems"></ul>
+      </section>
+      <section class="holo holo-radar" data-code="NET-02">
+        <h2 class="holo-title">VARREDURA DE REDE</h2>
+        <canvas id="radar" class="radar" width="260" height="260"></canvas>
+        <div class="radar-legend"><span>canal local 127.0.0.1</span><span id="radar-latency">-- ms</span></div>
+      </section>
+    </aside>
+
+    <!-- Núcleo central -->
+    <section class="core-zone" aria-label="Núcleo do JARVIS">
+      <div class="reactor-wrap" id="reactor-wrap">
+        <canvas id="reactor-energy" class="reactor-energy"></canvas>
+        <div class="gyro" aria-hidden="true">
+          <div class="gyro-ring gyro-a"><i></i></div>
+          <div class="gyro-ring gyro-b"><i></i></div>
+          <div class="gyro-ring gyro-c"><i></i></div>
+        </div>
+        <svg id="reactor" class="reactor" viewBox="0 0 1000 1000" aria-hidden="true"></svg>
+        <div class="core-readout" aria-live="polite">
+          <div class="core-state" id="core-state">STANDBY</div>
+          <div class="core-sub" id="core-sub">inicializando</div>
+        </div>
+        <nav class="orbit" id="orbit" aria-label="Módulos do JARVIS"></nav>
+      </div>
+
+      <!-- Acesso: fica visível até a sessão ser autorizada -->
+      <form class="access" id="access" autocomplete="off">
+        <div class="access-title">AUTORIZAÇÃO DA SESSÃO</div>
+        <div class="access-row">
+          <label class="access-field">
+            <span>CHAVE DE ACESSO</span>
+            <input id="token" type="password" spellcheck="false" autocomplete="off" aria-describedby="access-help">
+          </label>
+          <button class="hbtn hbtn-prime" type="submit" id="btn-connect">AUTORIZAR</button>
+        </div>
+        <p class="access-help" id="access-help">Copie a chave mostrada na janela do Iniciar-JARVIS. Ela vale só para esta execução e não fica salva.</p>
+      </form>
+    </section>
+
+    <!-- Painel direito: sistema, tarefas, atividade e alertas -->
+    <aside class="side side-right">
+      <section class="holo" data-code="TEL-03">
+        <h2 class="holo-title">TELEMETRIA DO SISTEMA</h2>
+        <div class="gauges">
+          <div class="gauge" id="g-cpu"><svg viewBox="0 0 120 120"></svg><b>--</b><span>CPU</span></div>
+          <div class="gauge" id="g-mem"><svg viewBox="0 0 120 120"></svg><b>--</b><span>MEMÓRIA</span></div>
+          <div class="gauge" id="g-disk"><svg viewBox="0 0 120 120"></svg><b>--</b><span>DISCO</span></div>
+        </div>
+        <canvas id="cores" class="cores" width="300" height="30"></canvas>
+        <div class="netline">
+          <div><span>REDE ↓</span><b id="net-down">--</b></div>
+          <div><span>REDE ↑</span><b id="net-up">--</b></div>
+          <div><span>SISTEMA ATIVO</span><b id="uptime">--</b></div>
+        </div>
+        <canvas id="netspark" class="spark" width="300" height="44"></canvas>
+      </section>
+      <section class="holo" data-code="OPS-04">
+        <h2 class="holo-title">TAREFAS EM EXECUÇÃO</h2>
+        <ul class="tasks" id="tasks"></ul>
+      </section>
+      <section class="holo holo-grow" data-code="LOG-05">
+        <h2 class="holo-title">ATIVIDADE RECENTE</h2>
+        <ol class="activity" id="activity"></ol>
+      </section>
+      <section class="holo" data-code="DGN-06">
+        <h2 class="holo-title">ALERTAS E DIAGNÓSTICO</h2>
+        <ul class="alerts" id="alerts"></ul>
+      </section>
+    </aside>
+
+    <!-- Console de comunicação -->
+    <footer class="comms">
+      <div class="comms-transcript" id="transcript" aria-live="polite"></div>
+      <div class="comms-row">
+        <button class="mic" id="btn-mic" type="button" aria-pressed="false" title="Microfone: mostra a forma de onda da sua voz">
+          <svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+        <canvas id="wave" class="wave" width="640" height="52"></canvas>
+        <form class="cmd" id="cmd-form" autocomplete="off">
+          <span class="cmd-prompt" aria-hidden="true">›</span>
+          <input id="cmd" type="text" spellcheck="false" maxlength="2000" placeholder="Digite um comando: abrir calculadora, capturar tela, ajuda…" aria-label="Comando para o JARVIS">
+          <button class="hbtn" type="submit">ENVIAR</button>
+        </form>
+      </div>
+      <div class="comms-foot">
+        <span id="mic-status">MICROFONE DESLIGADO</span>
+        <span>TRANSCRIÇÃO DE VOZ: NÃO DISPONÍVEL NESTA VERSÃO</span>
+        <span>COMANDOS DIRETOS · NENHUMA IA CONECTADA</span>
+      </div>
+    </footer>
+
+    <!-- Janelas holográficas dos módulos -->
+    <div class="windows" id="windows"></div>
+  </main>
+
+  <!-- Sequência de inicialização -->
+  <div class="boot" id="boot">
+    <ol class="boot-log" id="boot-log"></ol>
+  </div>
+
+  <!-- Confirmação de ações sensíveis -->
+  <div class="confirm" id="confirm" hidden>
+    <div class="confirm-box holo" data-code="CNF-00" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h2 class="holo-title" id="confirm-title">CONFIRMAR</h2>
+      <p id="confirm-text"></p>
+      <div class="confirm-actions">
+        <button class="hbtn" type="button" id="confirm-no">CANCELAR</button>
+        <button class="hbtn hbtn-danger" type="button" id="confirm-yes">CONFIRMAR</button>
       </div>
     </div>
-    <div class="row">
-      <label for="mx">X</label><input id="mx" type="number" min="0" style="width:96px" data-auth>
-      <label for="my">Y</label><input id="my" type="number" min="0" style="width:96px" data-auth>
-      <button id="moveXY" data-auth>Mover para X/Y</button>
-      <button id="clickXY" data-auth>Clicar em X/Y</button>
-    </div>
-    <p class="muted">Segurança: levar o ponteiro ao canto superior esquerdo da tela interrompe as ações do JARVIS (failsafe).</p>
-  </section>
-
-  <!-- Keyboard -->
-  <section class="panel">
-    <h2>Teclado</h2>
-    <textarea id="typing" placeholder="Texto para digitar no computador (acentos e ç são aceitos)" data-auth></textarea>
-    <div class="row" style="margin-top:8px"><button id="type" class="primary" data-auth>Digitar texto</button><span class="muted">O texto é digitado onde o cursor estiver no computador.</span></div>
-    <div class="sep"></div>
-    <div class="grid4">
-      <button data-keys="enter" data-auth>Enter</button><button data-keys="tab" data-auth>Tab</button>
-      <button data-keys="esc" data-auth>Esc</button><button data-keys="backspace" data-auth>Apagar ←</button>
-      <button data-keys="delete" data-auth>Delete</button><button data-keys="space" data-auth>Espaço</button>
-      <button data-keys="home" data-auth>Home</button><button data-keys="end" data-auth>End</button>
-      <button data-keys="up" data-auth>↑</button><button data-keys="down" data-auth>↓</button>
-      <button data-keys="left" data-auth>←</button><button data-keys="right" data-auth>→</button>
-      <button data-keys="pageup" data-auth>Page Up</button><button data-keys="pagedown" data-auth>Page Down</button>
-      <button data-keys="f2" data-auth>F2</button><button data-keys="f5" data-auth>F5</button>
-    </div>
-  </section>
-
-  <!-- Shortcuts and scroll -->
-  <section class="panel">
-    <h2>Atalhos e rolagem</h2>
-    <div class="grid4">
-      <button data-keys="ctrl,c" data-auth>Copiar</button><button data-keys="ctrl,v" data-auth>Colar</button>
-      <button data-keys="ctrl,x" data-auth>Recortar</button><button data-keys="ctrl,a" data-auth>Selecionar tudo</button>
-      <button data-keys="ctrl,z" data-auth>Desfazer</button><button data-keys="ctrl,y" data-auth>Refazer</button>
-      <button data-keys="ctrl,s" data-auth>Salvar</button><button data-keys="ctrl,f" data-auth>Localizar</button>
-      <button data-keys="alt,tab" data-auth>Alternar janela</button><button data-keys="win" data-auth>Menu Iniciar</button>
-      <button data-keys="win,d" data-auth>Área de trabalho</button><button data-keys="win,e" data-auth>Explorador (Win+E)</button>
-      <button data-keys="ctrl,t" data-auth>Nova aba</button><button data-keys="ctrl,n" data-auth>Nova janela</button>
-      <button data-keys="ctrl,p" data-auth>Imprimir</button><button data-keys="f11" data-auth>Tela cheia</button>
-    </div>
-    <div class="sep"></div>
-    <div class="row">
-      <button id="up" data-auth>Rolar ↑</button><button id="down" data-auth>Rolar ↓</button>
-      <label for="scrollAmount">Intensidade</label><input id="scrollAmount" type="range" min="1" max="20" value="5" data-auth>
-      <span class="coords" id="scrollValue">5</span>
-    </div>
-  </section>
-</div>
-
-<div class="col">
-  <!-- Access -->
-  <section class="panel">
-    <h2>Acesso protegido</h2>
-    <label for="token">Token desta execução</label>
-    <div class="row" style="margin-top:6px">
-      <input id="token" class="grow" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole aqui o token mostrado na janela do JARVIS">
-    </div>
-    <div class="row" style="margin-top:8px">
-      <button id="connect" class="primary">Conectar sessão</button>
-      <button id="disconnect" data-auth>Encerrar sessão</button>
-      <button id="shutdown" class="danger" data-auth>Desligar JARVIS</button>
-    </div>
-    <p class="muted">O token fica só na memória desta aba e some ao encerrar a sessão ou fechar a página. Ele muda a cada vez que o JARVIS é iniciado. Nunca compartilhe esse código.</p>
-  </section>
-
-  <!-- Programs -->
-  <section class="panel">
-    <h2>Abrir programas</h2>
-    <div class="grid2">
-      <button data-app="notepad" data-auth>Bloco de Notas</button><button data-app="calculator" data-auth>Calculadora</button>
-      <button data-app="explorer" data-auth>Explorador de Arquivos</button><button data-app="paint" data-auth>Paint</button>
-      <button data-app="word" data-auth>Word</button><button data-app="excel" data-auth>Excel</button>
-      <button data-app="powerpoint" data-auth>PowerPoint</button>
-    </div>
-    <p class="muted">Só programas desta lista podem ser abertos. Word, Excel e PowerPoint precisam estar instalados.</p>
-  </section>
-
-  <!-- Files -->
-  <section class="panel">
-    <h2>Arquivos do usuário</h2>
-    <div class="row">
-      <input id="dirpath" class="grow" value="." placeholder="Pasta dentro da sua pasta de usuário (ex.: Documents)" data-auth>
-      <button id="listFiles" data-auth>Listar arquivos</button>
-    </div>
-    <div class="row">
-      <button id="dirHome" data-auth>Pasta do usuário</button>
-      <button id="dirUp" data-auth>Pasta acima</button>
-      <button id="dirOpen" data-auth>Abrir no Explorador</button>
-    </div>
-    <div class="crumb" id="crumb">Nenhuma pasta consultada.</div>
-    <div class="files" id="files"><div class="empty">Clique em Listar arquivos para ver suas pastas.</div></div>
-    <p class="muted">Clique numa pasta para entrar nela ou num documento para abri-lo. Programas e scripts aparecem bloqueados e não podem ser abertos.</p>
-  </section>
-
-  <!-- Browser -->
-  <section class="panel">
-    <h2>Navegador</h2>
-    <div class="row">
-      <input id="url" class="grow" placeholder="Endereço do site (ex.: google.com.br)" data-auth>
-      <button id="openUrl" data-auth>Abrir endereço</button>
-    </div>
-  </section>
-
-  <!-- Log -->
-  <section class="panel">
-    <h2>Registro desta sessão <small><button id="clearLog" style="padding:4px 10px">Limpar</button></small></h2>
-    <div class="log" id="log"><div>Nenhuma ação executada.</div></div>
-  </section>
-
-  <!-- Appearance -->
-  <section class="panel">
-    <h2>Aparência</h2>
-    <div class="grid2">
-      <div><label for="theme">Tema</label><br>
-        <select id="theme" style="width:100%;margin-top:6px">
-          <option value="escuro">Escuro (padrão JARVIS)</option>
-          <option value="medio">Médio</option>
-          <option value="claro">Claro</option>
-        </select></div>
-      <div><label for="company">Nome da empresa no cabeçalho</label><br>
-        <input id="company" style="width:100%;margin-top:6px" maxlength="60" placeholder="RMD"></div>
-    </div>
-  </section>
-</div>
-</main>
-
-<script>
-(() => {
-'use strict';
-const $ = id => document.getElementById(id);
-let token = '';           // kept in memory only, never written to browser storage
-let session = null;       // screen size and allowlists returned by /session
-let currentDir = '.';
-let parentDir = null;
-let serviceOnline = false;
-
-// ---------- appearance (no secrets stored here) ----------
-const DISPLAY_KEY = 'jarvis.display';
-function loadDisplay(){
-  let prefs = {theme:'escuro', company:'RMD'};
-  try { prefs = Object.assign(prefs, JSON.parse(localStorage.getItem(DISPLAY_KEY) || '{}')); } catch (_) {}
-  return prefs;
-}
-function applyDisplay(prefs){
-  document.documentElement.dataset.theme = ['escuro','medio','claro'].includes(prefs.theme) ? prefs.theme : 'escuro';
-  const name = (prefs.company || '').trim() || 'RMD';
-  $('companyLine').textContent = name + ' • Controle local do computador';
-  $('theme').value = document.documentElement.dataset.theme;
-  $('company').value = prefs.company || '';
-}
-function saveDisplay(){
-  const prefs = {theme:$('theme').value, company:$('company').value.slice(0,60)};
-  try { localStorage.setItem('jarvis.display', JSON.stringify(prefs)); } catch (_) {}
-  applyDisplay(prefs);
-}
-applyDisplay(loadDisplay());
-$('theme').onchange = saveDisplay;
-$('company').oninput = saveDisplay;
-
-// ---------- status helpers ----------
-function log(message, kind){
-  const box = $('log');
-  if (box.dataset.started !== '1') { box.replaceChildren(); box.dataset.started = '1'; }
-  const line = document.createElement('div');
-  line.className = kind || '';
-  line.textContent = new Date().toLocaleTimeString('pt-BR') + ' • ' + message;
-  box.prepend(line);
-}
-function setState(message, kind){
-  const el = $('state');
-  el.textContent = message;
-  el.className = 'state ' + (kind || '');
-}
-function setChip(id, textId, cls, text){
-  $(id).className = 'chip ' + cls;
-  $(textId).textContent = text;
-}
-function setAuthenticated(value){
-  document.querySelectorAll('[data-auth]').forEach(el => { el.disabled = !value; });
-  $('connect').disabled = value;
-  $('token').disabled = value;
-  setChip('chipAuth', 'txtAuth', value ? 'ok' : 'bad', value ? 'Autenticação: autorizado' : 'Autenticação: bloqueado');
-}
-setAuthenticated(false);
-
-function forgetSession(message){
-  token = '';
-  session = null;
-  $('token').value = '';
-  setAuthenticated(false);
-  const old = $('screen').src;
-  $('screen').removeAttribute('src');
-  if (old && old.startsWith('blob:')) URL.revokeObjectURL(old);
-  if (message) setState(message, 'bad');
-}
-
-// ---------- API ----------
-async function api(path, method, body){
-  const headers = {'X-Jarvis-Token': token};
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
-  let response;
-  try {
-    response = await fetch(path, {method: method || 'GET', headers, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', credentials: 'omit'});
-  } catch (_) {
-    markService(false);
-    throw new Error('O JARVIS não respondeu. Verifique se a janela do JARVIS continua aberta.');
-  }
-  if (!response.ok) {
-    let detail = 'Erro ' + response.status;
-    try { const data = await response.json(); if (data && data.detail) detail = typeof data.detail === 'string' ? data.detail : 'Dados inválidos.'; } catch (_) {}
-    if (response.status === 401 || response.status === 503) {
-      forgetSession('Sessão bloqueada: ' + detail);
-    }
-    throw new Error(detail);
-  }
-  return response;
-}
-
-async function act(path, body, label){
-  try {
-    await api(path, 'POST', body);
-    log(label, 'ok');
-    setState(label + '.', 'ok');
-    if ($('autoRecapture').checked && path !== '/shutdown') setTimeout(capture, 450);
-    return true;
-  } catch (error) {
-    setState('Ação não executada: ' + error.message, 'bad');
-    log(label + ' — falhou: ' + error.message, 'bad');
-    return false;
-  }
-}
-
-// ---------- service heartbeat ----------
-function markService(online){
-  serviceOnline = online;
-  setChip('chipService', 'txtService', online ? 'ok' : 'bad', online ? 'Serviço: online' : 'Serviço: offline');
-}
-async function heartbeat(){
-  try {
-    const r = await fetch('/status', {cache:'no-store', credentials:'omit'});
-    const data = await r.json();
-    markService(r.ok && data.name === 'JARVIS Desktop Control');
-  } catch (_) {
-    markService(false);
-    if (token) forgetSession('O JARVIS foi desligado ou a janela foi fechada.');
-  }
-}
-heartbeat();
-setInterval(heartbeat, 5000);
-
-// ---------- session ----------
-async function connect(){
-  const typed = $('token').value.trim();
-  if (!typed) { setState('Cole o token antes de conectar.', 'bad'); return; }
-  token = typed;
-  try {
-    const r = await api('/session');
-    session = await r.json();
-    $('token').value = '';
-    setAuthenticated(true);
-    setState('Sessão autorizada. A tela só é capturada quando você pede.', 'ok');
-    log('Sessão autorizada (tela ' + session.screen.width + '×' + session.screen.height + ').', 'info');
-    await capture();
-    await listDir('.');
-  } catch (error) {
-    token = '';
-    setAuthenticated(false);
-    setState('Falha na conexão: ' + error.message, 'bad');
-    log('Falha de autenticação/conexão: ' + error.message, 'bad');
-  }
-}
-$('connect').onclick = connect;
-$('token').addEventListener('keydown', e => { if (e.key === 'Enter') connect(); });
-$('disconnect').onclick = () => { forgetSession(); setState('Sessão encerrada. O token foi apagado desta página.', ''); log('Sessão encerrada pelo usuário.', 'info'); };
-$('shutdown').onclick = async () => {
-  if (!confirm('Desligar o JARVIS neste computador? Para usar de novo será preciso abrir o Iniciar-JARVIS.')) return;
-  const ok = await act('/shutdown', undefined, 'Desligamento do JARVIS solicitado');
-  if (ok) { forgetSession(); setState('JARVIS desligado. Você já pode fechar esta aba.', ''); }
-};
-
-// ---------- screen ----------
-async function capture(){
-  try {
-    const r = await api('/screen');
-    const blob = await r.blob();
-    const img = $('screen');
-    const old = img.src;
-    img.src = URL.createObjectURL(blob);
-    if (old && old.startsWith('blob:')) URL.revokeObjectURL(old);
-    log('Tela capturada.', 'info');
-  } catch (error) {
-    setState('Captura não executada: ' + error.message, 'bad');
-    log('Captura falhou: ' + error.message, 'bad');
-  }
-}
-$('refresh').onclick = capture;
-
-function imagePoint(event){
-  const img = event.currentTarget;
-  const rect = img.getBoundingClientRect();
-  const width = session ? session.screen.width : img.naturalWidth;
-  const height = session ? session.screen.height : img.naturalHeight;
-  const x = Math.min(width - 1, Math.max(0, Math.round((event.clientX - rect.left) * width / rect.width)));
-  const y = Math.min(height - 1, Math.max(0, Math.round((event.clientY - rect.top) * height / rect.height)));
-  return {x, y};
-}
-$('screen').addEventListener('mousemove', e => { const p = imagePoint(e); $('coords').textContent = 'x: ' + p.x + '  y: ' + p.y; });
-$('screen').addEventListener('click', e => {
-  if (!token) return;
-  const p = imagePoint(e);
-  $('mx').value = p.x; $('my').value = p.y;
-  pointerAction($('mouseMode').value, p.x, p.y);
-});
-$('screen').addEventListener('contextmenu', e => e.preventDefault());
-
-function pointerAction(mode, x, y){
-  if (mode === 'move') return act('/move', {x, y}, 'Ponteiro movido para ' + x + ',' + y);
-  if (mode === 'double') return act('/click', {x, y, button:'left', clicks:2}, 'Duplo clique em ' + x + ',' + y);
-  if (mode === 'right') return act('/click', {x, y, button:'right'}, 'Clique direito em ' + x + ',' + y);
-  return act('/click', {x, y, button:'left'}, 'Clique em ' + x + ',' + y);
-}
-function typedPoint(){
-  const x = parseInt($('mx').value, 10), y = parseInt($('my').value, 10);
-  if (Number.isNaN(x) || Number.isNaN(y) || x < 0 || y < 0) { setState('Informe X e Y válidos.', 'bad'); return null; }
-  return {x, y};
-}
-$('moveXY').onclick = () => { const p = typedPoint(); if (p) pointerAction('move', p.x, p.y); };
-$('clickXY').onclick = () => { const p = typedPoint(); if (p) pointerAction($('mouseMode').value === 'move' ? 'click' : $('mouseMode').value, p.x, p.y); };
-
-// ---------- keyboard ----------
-$('type').onclick = () => {
-  const text = $('typing').value;
-  if (!text) { setState('Escreva o texto que deseja digitar.', 'bad'); return; }
-  act('/type', {text}, 'Digitação de ' + text.length + ' caracteres');
-};
-document.querySelectorAll('[data-keys]').forEach(button => {
-  button.onclick = () => act('/hotkey', {keys: button.dataset.keys.split(',')}, 'Tecla/atalho ' + button.textContent.trim());
-});
-$('scrollAmount').oninput = () => { $('scrollValue').textContent = $('scrollAmount').value; };
-$('up').onclick = () => { const n = parseInt($('scrollAmount').value, 10); act('/scroll', {clicks: n}, 'Rolagem para cima (' + n + ')'); };
-$('down').onclick = () => { const n = parseInt($('scrollAmount').value, 10); act('/scroll', {clicks: -n}, 'Rolagem para baixo (' + n + ')'); };
-
-// ---------- programs ----------
-document.querySelectorAll('[data-app]').forEach(button => {
-  button.onclick = () => act('/open-app', {app: button.dataset.app}, 'Abertura de ' + button.textContent.trim());
-});
-
-// ---------- files ----------
-function joinPath(base, name){ return base === '.' ? name : base + '/' + name; }
-async function listDir(path){
-  try {
-    const r = await api('/list-dir', 'POST', {path: path || '.'});
-    const data = await r.json();
-    currentDir = data.path; parentDir = data.parent;
-    $('dirpath').value = data.path;
-    $('crumb').textContent = 'Pasta do usuário' + (data.path === '.' ? '' : ' › ' + data.path.split('/').join(' › '));
-    $('dirUp').disabled = parentDir === null;
-    const box = $('files');
-    box.replaceChildren();
-    if (!data.entries.length) {
-      const empty = document.createElement('div'); empty.className = 'empty'; empty.textContent = 'Pasta vazia.'; box.append(empty);
-    }
-    data.entries.forEach(entry => {
-      const b = document.createElement('button');
-      const ico = document.createElement('span'); ico.className = 'ico';
-      ico.textContent = entry.kind === 'folder' ? '▣' : (entry.openable ? '◧' : '⊘');
-      const name = document.createElement('span'); name.textContent = entry.name;
-      b.append(ico, name);
-      const target = joinPath(data.path, entry.name);
-      if (entry.kind === 'folder') {
-        b.title = 'Entrar na pasta';
-        b.onclick = () => listDir(target);
-      } else if (entry.openable) {
-        b.title = 'Abrir documento';
-        b.onclick = () => act('/open-item', {path: target}, 'Abertura de ' + entry.name);
-      } else {
-        b.disabled = true;
-        b.title = 'Tipo de arquivo bloqueado por segurança';
-      }
-      box.append(b);
-    });
-    log('Pasta listada: ' + (data.path === '.' ? 'pasta do usuário' : data.path) + ' (' + data.entries.length + ' itens).', 'info');
-  } catch (error) {
-    setState('Listagem não executada: ' + error.message, 'bad');
-    log('Listagem falhou: ' + error.message, 'bad');
-  }
-}
-$('listFiles').onclick = () => listDir($('dirpath').value.trim() || '.');
-$('dirpath').addEventListener('keydown', e => { if (e.key === 'Enter') listDir($('dirpath').value.trim() || '.'); });
-$('dirHome').onclick = () => listDir('.');
-$('dirUp').onclick = () => { if (parentDir !== null) listDir(parentDir); };
-$('dirOpen').onclick = () => act('/open-item', {path: currentDir || '.'}, 'Pasta aberta no Explorador');
-
-// ---------- browser ----------
-function openUrl(){
-  let url = $('url').value.trim();
-  if (!url) { setState('Digite o endereço do site.', 'bad'); return; }
-  if (!/^https?:\/\//i.test(url)) {
-    if (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(url)) { setState('Só endereços http ou https podem ser abertos.', 'bad'); return; }
-    url = 'https://' + url;
-  }
-  act('/open-url', {url}, 'Abertura no navegador: ' + url);
-}
-$('openUrl').onclick = openUrl;
-$('url').addEventListener('keydown', e => { if (e.key === 'Enter') openUrl(); });
-
-$('clearLog').onclick = () => { const box = $('log'); box.replaceChildren(); box.dataset.started = '1'; };
-window.addEventListener('pagehide', () => { token = ''; });
-})();
-</script>
+  </div>
 </body>
 </html>

@@ -3,10 +3,13 @@
 
 O que é
 -------
-O JARVIS Desktop permite controlar este computador por um painel no navegador:
-capturar a tela quando você pedir, clicar, mover o ponteiro, digitar (com acentos),
-usar atalhos, rolar, abrir programas permitidos, navegar pela sua pasta de usuário,
-abrir documentos permitidos e abrir sites. Tudo fica registrado no painel.
+O JARVIS Desktop é uma central visual em tela cheia para controlar este
+computador: um núcleo holográfico no centro, subsistemas à esquerda, telemetria
+real (processador, memória, disco e rede) à direita e um console de comandos
+embaixo. Ele captura a tela quando você pede, clica, move o ponteiro, digita
+(com acentos), usa atalhos, rola, abre programas permitidos, navega pela sua
+pasta de usuário, abre documentos permitidos e abre sites. Tudo fica registrado
+em "Atividade recente".
 
 O JARVIS funciona somente neste computador (endereço 127.0.0.1). Ele não fica
 acessível pela rede, pelo Wi-Fi nem pela internet.
@@ -34,32 +37,59 @@ Não é preciso instalar Python nem mudar configurações do Windows.
 Como usar
 ---------
 1. Clique duas vezes em Iniciar-JARVIS.cmd.
-2. Uma janela preta do JARVIS abre e mostra o TOKEN DESTA EXECUÇÃO
-   (um código longo, em amarelo). O painel abre sozinho no navegador.
-3. Copie o token: selecione o código com o mouse e pressione Enter
+2. Uma janela preta do JARVIS abre e mostra a CHAVE DESTA EXECUÇÃO
+   (um código longo, em amarelo). A interface abre sozinha numa janela
+   própria do Microsoft Edge (sem barra de endereço). Se o Edge e o Chrome
+   não forem encontrados, ela abre no navegador padrão.
+3. Copie a chave: selecione o código com o mouse e pressione Enter
    (ou clique com o botão direito).
-4. No painel, cole o token em "Acesso protegido" e clique em "Conectar sessão".
-5. Pronto: os controles são liberados.
+4. Na interface, cole a chave em "CHAVE DE ACESSO" e clique em AUTORIZAR.
+   A interface entra em tela cheia (F11 ou o botão no canto superior direito
+   alterna a tela cheia).
+5. Pronto: os módulos aparecem em volta do núcleo.
+
+Módulos em volta do núcleo (abrem só quando você clica):
+  VISÃO      captura a tela; clique na imagem para clicar, dar duplo clique,
+             clique direito ou mover o ponteiro naquele ponto.
+  CONTROLE   digitar texto, teclas, atalhos e rolagem.
+  ARQUIVOS   navegar pela sua pasta de usuário e abrir documentos.
+  PROGRAMAS  abrir os programas permitidos.
+  WEB        abrir um endereço ou pesquisar na web.
+  SESSÃO     tela cheia, encerrar sessão e desligar o JARVIS.
+  AJUSTES    tema (escuro, médio, claro), nome da empresa, voz de resposta
+             e animações reduzidas.
+
+Console de comandos (embaixo): escreva e pressione Enter. Exemplos:
+  abrir calculadora · capturar tela · digitar Bom dia
+  pesquisar previsão do tempo · abrir youtube.com · copiar · colar
+  rolar para baixo 5 · abrir documentos · ajuda
+Atalho: a tecla / leva direto ao campo de comando; Esc fecha um módulo.
+
+Estados do núcleo: STANDBY (em espera), LISTENING (microfone ligado),
+THINKING (consultando), SPEAKING (voz de resposta), EXECUTING (agindo no
+computador) e ALERT (erro ou trava acionada). Cada estado muda a cor e o
+movimento do núcleo.
+
+O que ainda NÃO existe nesta versão (aparece como indisponível na tela):
+  - transcrição de voz: o microfone só mostra a onda sonora, nada é gravado;
+  - inteligência artificial: os comandos são entendidos por regras fixas;
+  - câmera e memória.
 
 Na janela do JARVIS:
-  A = abrir o painel de novo
-  T = mostrar o token de novo
+  A = abrir a interface de novo
+  T = mostrar a chave de novo
   Q = encerrar o JARVIS com segurança
 
-No painel:
-  "Encerrar sessão" apaga o token da página (o JARVIS continua ligado).
-  "Desligar JARVIS" desliga o programa.
-
-Mantenha a janela do JARVIS aberta enquanto usar o painel. Fechar a janela
+Mantenha a janela do JARVIS aberta enquanto usar a interface. Fechar a janela
 também desliga o JARVIS.
 
 
 Segurança
 ---------
-- Um token novo de 256 bits é criado a cada vez que o JARVIS é iniciado.
-  Ele não é salvo em arquivo, no programa nem nas configurações do Windows,
-  e deixa de valer quando o JARVIS é encerrado.
-- Não compartilhe o token com ninguém.
+- Uma chave nova de 256 bits é criado a cada vez que o JARVIS é iniciado.
+  Ela não é salva em arquivo, no programa, no navegador nem nas configurações
+  do Windows, e deixa de valer quando o JARVIS é encerrado.
+- Não compartilhe a chave com ninguém.
 - Só abre os programas da lista (Bloco de Notas, Calculadora, Explorador,
   Paint, Word, Excel e PowerPoint) e só usa os atalhos da lista.
 - Só acessa pastas dentro da sua pasta de usuário. Programas, scripts e
@@ -83,10 +113,20 @@ Possíveis avisos do Windows
 
 Problemas comuns
 ----------------
-- "Token inválido": o token muda a cada inicialização. Copie o token que está
+- "Chave incorreta": a chave muda a cada inicialização. Copie a chave que está
   na janela aberta agora (tecla T mostra de novo).
-- "Serviço: offline" no painel: a janela do JARVIS foi fechada. Inicie de novo.
+- Alerta "agente sem resposta": a janela do JARVIS foi fechada. Inicie de novo.
+- Microfone negado: libere o microfone para a página 127.0.0.1 no navegador.
+  Ele serve só para mostrar a onda sonora.
 - Word, Excel ou PowerPoint não abrem: o programa não está instalado neste
   computador.
-- "Failsafe acionado": o ponteiro está no canto superior esquerdo. Mova o mouse
+- "Trava de segurança acionada": o ponteiro está no canto superior esquerdo. Mova o mouse
   para outro lugar e tente de novo.
+
+
+Fontes e licenças
+-----------------
+A interface usa as fontes Orbitron, Rajdhani e Share Tech Mono, distribuídas
+pela SIL Open Font License 1.1 (os textos das licenças ficam dentro do
+programa). O desenho do núcleo e dos painéis é próprio; nenhuma imagem,
+som ou marca de filmes foi usada.

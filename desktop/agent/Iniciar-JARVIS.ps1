@@ -176,7 +176,7 @@ function Clear-JarvisAmbiente {
 
 function Show-Token {
     Write-Host ''
-    Write-Linha '  TOKEN DESTA EXECUÇÃO (copie e cole no painel):' 'Cyan'
+    Write-Linha '  CHAVE DESTA EXECUÇÃO (cole no campo CHAVE DE ACESSO da interface):' 'Cyan'
     Write-Host ''
     Write-Host ('  ' + $script:Token) -ForegroundColor Yellow
     Write-Host ''
@@ -186,8 +186,32 @@ function Show-Token {
 }
 
 function Show-Menu {
-    Write-Linha '  Teclas:  [A] abrir o painel   [T] mostrar o token   [Q] encerrar o JARVIS' 'Cyan'
+    Write-Linha '  Teclas:  [A] abrir a interface   [T] mostrar o token   [Q] encerrar o JARVIS' 'Cyan'
     Write-Host ''
+}
+
+function Open-JarvisJanela {
+    # Abre a interface numa janela própria, sem barra de endereço (modo aplicativo do Edge ou do Chrome).
+    # Se nenhum dos dois for encontrado, usa o navegador padrão.
+    $url = "$($script:BaseUrl)/"
+    $candidatos = @(
+        (Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'),
+        (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\Application\msedge.exe'),
+        (Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'),
+        (Join-Path ${env:ProgramFiles(x86)} 'Google\Chrome\Application\chrome.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Google\Chrome\Application\chrome.exe')
+    )
+    foreach ($navegador in $candidatos) {
+        if ($navegador -and (Test-Path -LiteralPath $navegador -PathType Leaf)) {
+            try {
+                Start-Process -FilePath $navegador -ArgumentList @("--app=$url", '--start-maximized', '--new-window') | Out-Null
+                return 'janela'
+            } catch { }
+        }
+    }
+    Start-Process $url
+    return 'navegador'
 }
 
 function Invoke-AutoTeste {
@@ -202,6 +226,10 @@ function Invoke-AutoTeste {
     Confere 'Status não revela o token' (-not $status.Content.Contains($script:Token))
     Confere 'Servidor ouvindo em 127.0.0.1' (($status.Content | ConvertFrom-Json).host -eq '127.0.0.1')
     Confere 'Painel abre (GET /)' ((Get-CodigoHttp -Caminho '/') -eq 200)
+    Confere 'Arquivos da interface são servidos (GET /ui/js/app.js)' ((Get-CodigoHttp -Caminho '/ui/js/app.js') -eq 200)
+    Confere 'Arquivo fora da interface é bloqueado (404)' ((Get-CodigoHttp -Caminho '/ui/../main.py') -eq 404)
+    Confere 'Telemetria sem token é recusada (401)' ((Get-CodigoHttp -Caminho '/telemetry') -eq 401)
+    Confere 'Telemetria com token responde' ((Get-CodigoHttp -Caminho '/telemetry' -ComToken $script:Token) -eq 200)
     Confere 'Token correto é aceito' ((Get-CodigoHttp -Caminho '/session' -ComToken $script:Token) -eq 200)
     Confere 'Token errado é recusado (401)' ((Get-CodigoHttp -Caminho '/session' -ComToken ('0' * 64)) -eq 401)
     Confere 'Sem token é recusado (401)' ((Get-CodigoHttp -Caminho '/session') -eq 401)
@@ -265,8 +293,8 @@ try {
     } else {
         Show-Token
         if (-not $SemNavegador) {
-            Start-Process "$($script:BaseUrl)/"
-            Write-Linha '  Painel aberto no navegador.' 'Green'
+            if ((Open-JarvisJanela) -eq 'janela') { Write-Linha '  Interface aberta em janela própria.' 'Green' }
+            else { Write-Linha '  Interface aberta no navegador padrão.' 'Green' }
         } else {
             Write-Linha "  Abra o painel em: $($script:BaseUrl)/" 'Green'
         }
@@ -286,7 +314,7 @@ try {
                     $tecla = [Console]::ReadKey($true)
                     $ctrl = ($tecla.Modifiers -band [ConsoleModifiers]::Control) -ne 0
                     if ($tecla.Key -eq [ConsoleKey]::Q) { break }
-                    elseif ($tecla.Key -eq [ConsoleKey]::A) { Start-Process "$($script:BaseUrl)/"; Write-Linha '  Painel aberto novamente.' 'Gray' }
+                    elseif ($tecla.Key -eq [ConsoleKey]::A) { [void](Open-JarvisJanela); Write-Linha '  Interface aberta novamente.' 'Gray' }
                     elseif ($tecla.Key -eq [ConsoleKey]::T) { Show-Token }
                     elseif ($ctrl -and $tecla.Key -eq [ConsoleKey]::C) { Write-Linha '  Para encerrar o JARVIS, pressione Q.' 'Yellow' }
                 }

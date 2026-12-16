@@ -72,12 +72,19 @@ jobs:
       - name: Run API tests
         working-directory: desktop/agent
         run: python -m pytest -q
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run interface command tests
+        working-directory: desktop/agent
+        run: node --test ui_tests/commands.test.mjs
       - name: Record PowerShell execution policy before launcher test
         shell: pwsh
         run: Get-ExecutionPolicy -List | Format-Table -HideTableHeaders | Out-String | Set-Content -Encoding utf8 "$env:RUNNER_TEMP\policy-before.txt"
       - name: Build Windows executable
         working-directory: desktop/agent
-        run: pyinstaller --noconfirm --clean --onefile --name JARVIS-Desktop --add-data "dashboard.html;." --collect-submodules uvicorn main.py
+        run: pyinstaller --noconfirm --clean --onefile --name JARVIS-Desktop --add-data "dashboard.html;." --add-data "ui;ui" --collect-submodules uvicorn --hidden-import psutil main.py
       - name: Assemble and zip Windows package
         shell: pwsh
         working-directory: desktop/agent
@@ -105,38 +112,20 @@ jobs:
           Write-Host $after
           if ($before.Trim() -ne $after.Trim()) { throw "PowerShell execution policy changed" }
           Write-Host "Execution policy unchanged."
-      - name: Capture dashboard preview
-        shell: pwsh
-        timeout-minutes: 5
+      - name: Capture interface preview (1920x1080)
+        working-directory: desktop/agent
+        timeout-minutes: 8
         run: |
-          $exe = Join-Path $env:RUNNER_TEMP "JARVIS-Desktop-Windows\JARVIS-Desktop.exe"
-          $bytes = New-Object byte[] 32
-          [System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
-          $token = -join ($bytes | ForEach-Object { $_.ToString("x2") })
-          $psi = [System.Diagnostics.ProcessStartInfo]::new($exe)
-          $psi.UseShellExecute = $false
-          $psi.Environment["JARVIS_CONTROL_TOKEN"] = $token
-          $psi.Environment["JARVIS_DESKTOP_PORT"] = "8790"
-          $proc = [System.Diagnostics.Process]::Start($psi)
-          $ready = $false
-          for ($i = 0; $i -lt 120 -and -not $ready; $i++) {
-            try { $ready = (Invoke-RestMethod http://127.0.0.1:8790/status -NoProxy -TimeoutSec 2).name -eq "JARVIS Desktop Control" } catch { Start-Sleep -Milliseconds 500 }
-          }
-          if (-not $ready) { throw "Agent did not start" }
-          New-Item -ItemType Directory -Force -Path preview | Out-Null
-          $chrome = @("C:\Program Files\Google\Chrome\Application\chrome.exe", "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
-          foreach ($size in @("1440,1900", "420,2600")) {
-            $name = if ($size -like "1440*") { "painel-computador.png" } else { "painel-celular.png" }
-            & $chrome --headless=new --disable-gpu --hide-scrollbars --no-first-run "--window-size=$size" "--screenshot=$PWD\preview\$name" http://127.0.0.1:8790/ | Out-Null
-          }
-          Invoke-RestMethod -Method Post http://127.0.0.1:8790/shutdown -Headers @{ "X-Jarvis-Token" = $token } -NoProxy | Out-Null
-          if (-not $proc.WaitForExit(20000)) { Stop-Process -Id $proc.Id -Force }
-          Get-ChildItem preview
+          python -m pip install "playwright>=1.47,<2" "pillow>=10,<12"
+          python tools/capture_preview.py --exe "${{ runner.temp }}\JARVIS-Desktop-Windows\JARVIS-Desktop.exe" --out "${{ github.workspace }}\preview" --port 8790 --log-thumbs
       - name: Upload dashboard preview
         uses: actions/upload-artifact@v4
         with:
           name: jarvis-desktop-dashboard-preview
-          path: preview/*.png
+          path: |
+            preview/*.png
+            preview/*.webm
+            preview/preview-report.txt
           if-no-files-found: warn
           retention-days: 14
       - name: Upload Windows package

@@ -19,6 +19,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 import mss
+import psutil
 import pyautogui
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
@@ -26,7 +27,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 APP_NAME = "JARVIS Desktop Control"
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.3.0"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("JARVIS_DESKTOP_PORT", "8765"))
 TOKEN = os.getenv("JARVIS_CONTROL_TOKEN", "")
@@ -35,6 +36,17 @@ MIN_RECOMMENDED_TOKEN_LENGTH = 32
 # When packaged by PyInstaller (--onefile), bundled data lives in sys._MEIPASS.
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 DASHBOARD_FILE = BASE_DIR / "dashboard.html"
+UI_DIR = BASE_DIR / "ui"
+# Only these file types are served from the interface folder.
+UI_MEDIA_TYPES = {
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".woff2": "font/woff2",
+    ".ttf": "font/ttf",
+    ".txt": "text/plain; charset=utf-8",
+}
+STARTED_AT = time.time()
 
 app = FastAPI(title=APP_NAME, version=APP_VERSION, docs_url=None, redoc_url=None, openapi_url=None)
 # Only answer requests addressed to this computer (protects against DNS rebinding).
@@ -116,10 +128,12 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Content-Security-Policy": (
-        "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; "
-        "script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; "
-        "base-uri 'none'; form-action 'none'"
+        "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; "
+        "script-src 'self'; font-src 'self'; media-src 'self' blob:; connect-src 'self'; "
+        "object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
     ),
+    # The microphone is only used locally to draw the voice waveform; nothing is recorded.
+    "Permissions-Policy": "microphone=(self), camera=(), geolocation=(), payment=(), usb=()",
 }
 
 
@@ -239,6 +253,19 @@ def dashboard():
     return FileResponse(DASHBOARD_FILE, media_type="text/html", headers=SECURITY_HEADERS)
 
 
+@app.get("/ui/{asset_path:path}")
+def interface_asset(asset_path: str):
+    """Serves the interface files (styles, scripts, fonts) bundled with the agent."""
+    root = UI_DIR.resolve()
+    candidate = (root / asset_path).resolve()
+    if root != candidate and root not in candidate.parents:
+        raise HTTPException(status_code=404, detail="Arquivo da interface não encontrado.")
+    media_type = UI_MEDIA_TYPES.get(candidate.suffix.lower())
+    if media_type is None or not candidate.is_file():
+        raise HTTPException(status_code=404, detail="Arquivo da interface não encontrado.")
+    return FileResponse(candidate, media_type=media_type, headers=SECURITY_HEADERS)
+
+
 @app.get("/status")
 def status():
     return {"name": APP_NAME, "version": APP_VERSION,
@@ -255,6 +282,35 @@ def session(x_jarvis_token: str | None = Header(default=None)):
     return {"ok": True, "version": APP_VERSION, "screen": {"width": width, "height": height},
             "apps": sorted([*DIRECT_APPS, *REGISTERED_APPS]), "keys": sorted(ALLOWED_KEYS),
             "open_extensions": sorted(ALLOWED_OPEN_EXTENSIONS)}
+
+
+def _disk_usage_percent(path: Path) -> float | None:
+    try:
+        return round(psutil.disk_usage(str(path)).percent, 1)
+    except OSError:
+        return None
+
+
+@app.get("/telemetry")
+def telemetry(x_jarvis_token: str | None = Header(default=None)):
+    """Real readings of this computer for the interface's system panel."""
+    authorize(x_jarvis_token)
+    memory = psutil.virtual_memory()
+    network = psutil.net_io_counters()
+    try:
+        cores = psutil.cpu_percent(interval=None, percpu=True)
+    except Exception:  # some sandboxes hide per-core counters
+        cores = []
+    return {
+        "time": time.time(),
+        "cpu": {"percent": psutil.cpu_percent(interval=None), "cores": cores,
+                "count": psutil.cpu_count(logical=True) or len(cores) or 1},
+        "memory": {"percent": round(memory.percent, 1), "used": memory.used, "total": memory.total},
+        "disk": {"percent": _disk_usage_percent(user_home())},
+        "network": {"sent": network.bytes_sent, "received": network.bytes_recv},
+        "uptime": {"system": max(0, int(time.time() - psutil.boot_time())),
+                   "agent": max(0, int(time.time() - STARTED_AT))},
+    }
 
 
 @app.get("/screen")

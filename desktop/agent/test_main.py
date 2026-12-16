@@ -54,17 +54,43 @@ def test_mouse_actions_require_authentication():
         main.TOKEN = old_token
 
 
+def interface_source():
+    """The dashboard page plus every script it loads from /ui/js."""
+    texts = [client().get("/").text]
+    for script in sorted((main.UI_DIR / "js").glob("*.js")):
+        response = client().get("/ui/js/" + script.name)
+        assert response.status_code == 200
+        texts.append(response.text)
+    return "\n".join(texts)
+
+
 def test_dashboard_is_served():
     response = client().get("/")
     assert response.status_code == 200
-    assert "JARVIS" in response.text
-    assert "connect" in response.text
-    assert "open-app" in response.text
-    assert "open-url" in response.text
-    assert "list-dir" in response.text
-    assert "open-item" in response.text
-    assert "Listar arquivos" in response.text
-    assert "Modo: clique" in response.text
+    html = response.text
+    assert "JARVIS" in html
+    assert '<script type="module" src="/ui/js/app.js">' in html
+    # The page has no inline script: the CSP blocks inline code.
+    assert html.count("<script") == 1
+    for state in ["STANDBY", "LISTENING", "THINKING", "SPEAKING", "EXECUTING", "ALERT"]:
+        assert state in html
+    assert "NÃO DISPONÍVEL" in html  # voice transcription is labelled as unavailable
+
+
+def test_interface_keeps_every_function():
+    source = interface_source()
+    for route in ["/session", "/screen", "/click", "/move", "/type", "/hotkey", "/scroll",
+                  "/open-app", "/open-url", "/list-dir", "/open-item", "/shutdown", "/telemetry"]:
+        assert "'" + route + "'" in source, route
+
+
+def test_interface_does_not_show_a_token_example():
+    html = client().get("/").text
+    field = html[html.index('id="token"'):]
+    field = field[:field.index(">")]
+    assert "placeholder" not in field
+    assert "value=" not in field
+    assert "1234" not in html
 
 
 def test_scroll_requires_authentication():
@@ -289,13 +315,69 @@ def test_dashboard_has_security_headers():
 
 
 def test_dashboard_never_persists_token():
-    html = client().get("/").text
-    # Only the display preferences (theme and company name) are saved in the browser.
-    assert html.count("localStorage.setItem(") == html.count("localStorage.setItem('jarvis.display'") == 1
-    assert "sessionStorage" not in html
-    assert "document.cookie" not in html
-    assert "/session" in html
-    assert "/shutdown" in html
+    source = interface_source()
+    # Only the display preferences (theme, company name, behaviour) are saved in the browser.
+    assert source.count("localStorage.setItem(") == source.count("localStorage.setItem('jarvis.display'") == 1
+    assert "sessionStorage" not in source
+    assert "document.cookie" not in source
+    assert "indexedDB" not in source
+
+
+def test_csp_blocks_inline_and_remote_scripts():
+    csp = client().get("/").headers["content-security-policy"]
+    script = [part for part in csp.split(";") if part.strip().startswith("script-src")][0]
+    assert script.strip() == "script-src 'self'"
+    assert "connect-src 'self'" in csp
+    assert "object-src 'none'" in csp
+
+
+def test_ui_assets_are_served_with_security_headers():
+    for path, media in [("/ui/css/hud.css", "text/css"), ("/ui/js/app.js", "text/javascript"),
+                        ("/ui/fonts/rajdhani-500.woff2", "font/woff2")]:
+        response = client().get(path)
+        assert response.status_code == 200, path
+        assert response.headers["content-type"].startswith(media)
+        assert response.headers["x-frame-options"] == "DENY"
+        assert "content-security-policy" in response.headers
+
+
+@pytest.mark.parametrize("path", ["/ui/../main.py", "/ui/%2e%2e/main.py", "/ui/js/../../main.py",
+                                  "/ui/..%2fmain.py", "/ui/js/missing.js", "/ui/fonts"])
+def test_ui_assets_block_traversal_and_missing_files(path):
+    assert client().get(path).status_code == 404
+
+
+def test_ui_assets_block_unknown_extensions(tmp_path, monkeypatch):
+    (tmp_path / "secret.py").write_text("x = 1")
+    (tmp_path / "ok.css").write_text("a{}")
+    monkeypatch.setattr(main, "UI_DIR", tmp_path)
+    assert client().get("/ui/secret.py").status_code == 404
+    assert client().get("/ui/ok.css").status_code == 200
+
+
+def test_ui_fonts_ship_with_their_licenses():
+    fonts = main.UI_DIR / "fonts"
+    for name in ["OFL-Orbitron.txt", "OFL-Rajdhani.txt", "OFL-ShareTechMono.txt"]:
+        assert "SIL OPEN FONT LICENSE" in (fonts / name).read_text(encoding="utf-8").upper()
+
+
+def test_telemetry_requires_authentication(configured):
+    assert client().get("/telemetry").status_code == 401
+    assert client().get("/telemetry", headers={"X-Jarvis-Token": "x" * 64}).status_code == 401
+
+
+def test_telemetry_returns_real_readings(configured):
+    response = client().get("/telemetry", headers=auth())
+    assert response.status_code == 200
+    data = response.json()
+    assert 0 <= data["cpu"]["percent"] <= 100
+    assert isinstance(data["cpu"]["cores"], list)
+    assert 0 <= data["memory"]["percent"] <= 100
+    assert data["memory"]["total"] > 0
+    assert data["network"]["sent"] >= 0 and data["network"]["received"] >= 0
+    assert data["uptime"]["agent"] >= 0
+    # nothing about screen content, files or the token
+    assert TOKEN not in response.text
 
 
 def test_dashboard_resolves_from_bundle_folder():
