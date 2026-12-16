@@ -28,3 +28,6 @@ A tela inicial e os controles locais estão implementados. Câmera, reconhecimen
 - Pedir permissões no contexto de uso.
 - Não executar câmera/microfone em segundo plano sem base legal/técnica e consentimento explícito.
 - Testar em aparelho físico além de emulador.
+
+## Registro de build
+A compilação automatizada é acompanhada pelo workflow Android do GitHub Actions; a versão debug só será distribuída após uma execução aprovada.
