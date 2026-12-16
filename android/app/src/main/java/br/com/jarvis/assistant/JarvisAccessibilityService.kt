@@ -30,7 +30,11 @@ class JarvisAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
-        if (instance === this) instance = null
+        if (instance === this) {
+            instance = null
+            monitoringEnabled = false
+            activeAppPackage.value = null
+        }
         super.onDestroy()
     }
 
