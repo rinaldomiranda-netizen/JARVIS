@@ -17,6 +17,7 @@
 <aside class="panel"><h2>Acesso protegido</h2><label class="muted" for="token">Token local de controle</label><input id="token" type="password" autocomplete="off" placeholder="Cole o token configurado no computador">
 <p class="muted small">O token fica apenas nesta aba enquanto a página estiver aberta. Nunca compartilhe esse código.</p>
 <h3>Abrir programas</h3><div class="grid"><button data-app="notepad">Bloco de Notas</button><button data-app="calculator">Calculadora</button><button data-app="explorer">Explorador</button></div>
+<h3>Navegador</h3><div class="row"><input id="url" placeholder="https://exemplo.com"><button id="openUrl">Abrir endereço</button></div>
 <h3>Teclado</h3><textarea id="typing" rows="3" placeholder="Texto para digitar no computador"></textarea><button id="type" disabled>Digitar texto</button>
 <h3>Atalhos rápidos</h3><div class="grid controls"><button data-keys="ctrl,s">Ctrl + S</button><button data-keys="ctrl,c">Ctrl + C</button><button data-keys="ctrl,v">Ctrl + V</button><button data-keys="alt,tab">Alt + Tab</button><button data-keys="win">Tecla Windows</button><button data-keys="esc">Esc</button></div>
 <h3>Roda do mouse</h3><div class="row"><button id="up" disabled>Rolar ↑</button><button id="down" disabled>Rolar ↓</button></div>
@@ -32,7 +33,7 @@ async function connect(){token=$('token').value.trim();if(!token){state('Informe
 function setEnabled(v){['refresh','disconnect','type','up','down'].forEach(id=>$(id).disabled=!v)}
 async function refresh(){try{const r=await api('/screen');const b=await r.blob();const old=$('screen').src;$('screen').src=URL.createObjectURL(b);if(old.startsWith('blob:'))URL.revokeObjectURL(old);log('Tela atualizada.')}catch(e){state(e.message);log(e.message)}}
 async function act(path,body,label){try{await api(path,'POST',body);log(label+' executado.')}catch(e){state('Ação não executada: '+e.message);log(e.message)}}
-$('connect').onclick=connect;$('refresh').onclick=refresh;$('disconnect').onclick=()=>{token='';$('token').value='';connected=false;setEnabled(false);$('screen').removeAttribute('src');state('Sessão desconectada.');log('Sessão encerrada pelo usuário.')};
+$('openUrl').onclick=()=>{const url=$('url').value.trim();if(url)act('/open-url',{url},'Abertura do navegador')};\n$('connect').onclick=connect;$('refresh').onclick=refresh;$('disconnect').onclick=()=>{token='';$('token').value='';connected=false;setEnabled(false);$('screen').removeAttribute('src');state('Sessão desconectada.');log('Sessão encerrada pelo usuário.')};
 $('screen').onclick=e=>{if(!connected)return;const r=e.target.getBoundingClientRect();const x=Math.round((e.clientX-r.left)*e.target.naturalWidth/r.width),y=Math.round((e.clientY-r.top)*e.target.naturalHeight/r.height);act('/click',{x,y,button:'left'},'Clique em '+x+','+y)};
 $('type').onclick=()=>{const text=$('typing').value;if(text)act('/type',{text},'Digitação de '+text.length+' caracteres')};
 document.querySelectorAll('[data-app]').forEach(b=>b.onclick=()=>act('/open-app',{app:b.dataset.app},'Abertura de '+b.dataset.app));\ndocument.querySelectorAll('[data-keys]').forEach(b=>b.onclick=()=>act('/hotkey',{keys:b.dataset.keys.split(',')},'Atalho '+b.dataset.keys));
