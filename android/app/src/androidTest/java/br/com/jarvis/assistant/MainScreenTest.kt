@@ -50,14 +50,14 @@ class MainScreenTest {
         rule.onNodeWithTag("txt_session_state").performScrollTo()
         assertTrue(rule.tagText("txt_session_state").contains("SESSÃO ENCERRADA"))
         rule.onNodeWithTag("btn_session_pause").assertIsNotEnabled()
-        rule.onNodeWithTag("btn_session_start").assertIsEnabled().performClick()
+        rule.onNodeWithTag("btn_session_start").performScrollTo().assertIsEnabled().performClick()
         rule.waitUntil(5_000) { rule.tagText("txt_session_state").contains("SESSÃO ATIVA") }
         screenshot("12_sessao_ativa")
-        rule.onNodeWithTag("btn_session_pause").performClick()
+        rule.onNodeWithTag("btn_session_pause").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.tagText("txt_session_state").contains("SESSÃO PAUSADA") }
-        rule.onNodeWithTag("btn_session_resume").performClick()
+        rule.onNodeWithTag("btn_session_resume").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.tagText("txt_session_state").contains("SESSÃO ATIVA") }
-        rule.onNodeWithTag("btn_session_end").performClick()
+        rule.onNodeWithTag("btn_session_end").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.tagText("txt_session_state").contains("SESSÃO ENCERRADA") }
         assertTrue(rule.tagText("txt_feedback").contains("apagados"))
     }

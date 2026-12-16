@@ -28,7 +28,7 @@ import java.util.regex.Pattern
 class PermissionDeniedTest {
     @get:Rule
     val rule = createAndroidComposeRule<MainActivity>()
-    private val device = UiDevice.getInstance(TestSupport.instrumentation)
+    private val device = TestSupport.device()
 
     @Test
     fun recursosSemPermissaoFicamBloqueadosEPedemAutorizacao() {
@@ -49,6 +49,7 @@ class PermissionDeniedTest {
         rule.onNodeWithTag("btn_camera_toggle").performScrollTo().performClick()
         val deny = device.wait(Until.findObject(By.text(Pattern.compile("(?i)^(don.t allow|deny|não permitir|negar)$"))), 10_000)
         screenshot("50_pedido_permissao_camera")
+        if (deny == null) TestSupport.dumpHierarchy("permissao")
         assertTrue("o pedido de permissão do Android não apareceu", deny != null)
         deny!!.click()
         rule.waitForIdle()

@@ -87,10 +87,11 @@ object LocationController {
                     if (location != null) publish(fromLocation(location, current = true), onDone)
                     else client.lastLocation
                         .addOnSuccessListener { last ->
-                            publish(last?.let { fromLocation(it, current = false) }
-                                ?: Status(Kind.NO_SIGNAL, "Sem sinal de localização no momento. Vá para um local aberto e tente novamente."), onDone)
+                            // Sem posição pelo Google Play Services: tenta direto o GPS do Android antes de desistir.
+                            if (last != null) publish(fromLocation(last, current = false), onDone)
+                            else requestFromPlatform(app, onDone)
                         }
-                        .addOnFailureListener { publish(Status(Kind.NO_SIGNAL, "Sem sinal de localização no momento."), onDone) }
+                        .addOnFailureListener { requestFromPlatform(app, onDone) }
                 }
                 .addOnFailureListener { requestFromPlatform(app, onDone) }
         } catch (_: SecurityException) {

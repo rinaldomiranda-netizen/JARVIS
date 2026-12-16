@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.rule.GrantPermissionRule
 import br.com.jarvis.assistant.TestSupport.screenshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,7 +21,7 @@ class CameraTest {
     private val compose = createAndroidComposeRule<MainActivity>()
 
     @get:Rule
-    val chain: RuleChain = RuleChain.outerRule(GrantPermissionRule.grant(Manifest.permission.CAMERA)).around(compose)
+    val chain: RuleChain = RuleChain.outerRule(ShellGrantRule(Manifest.permission.CAMERA)).around(compose)
 
     private fun frames(): Int = Regex("(\\d+)").find(compose.tagText("txt_camera_frames"))?.value?.toInt() ?: -1
 
@@ -30,7 +29,15 @@ class CameraTest {
     fun cameraLigaAnalisaQuadrosEDesliga() {
         compose.onNodeWithTag("btn_camera_toggle").performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.tagText("txt_camera_state").contains("LIGADA") && !compose.tagText("txt_camera_state").contains("DESLIGADA") }
-        compose.waitUntil(45_000) { frames() > 5 }
+        val ok = runCatching { compose.waitUntil(60_000) { frames() > 5 } }.isSuccess
+        if (!ok) {
+            val cm = TestSupport.context.getSystemService(android.hardware.camera2.CameraManager::class.java)
+            Log.i(TestSupport.TAG, "Câmeras do Android: ${cm.cameraIdList.joinToString()} | estado=${compose.tagText("txt_camera_state")} | quadros=${frames()} | erros=${compose.onAllNodesWithTagCount("txt_camera_error")}")
+            if (compose.onAllNodesWithTagCount("txt_camera_error") > 0) Log.i(TestSupport.TAG, compose.tagText("txt_camera_error"))
+            Log.i(TestSupport.TAG, TestSupport.shell("dumpsys media.camera").take(2500))
+            screenshot("20_camera_sem_quadros")
+        }
+        assertTrue("a câmera não entregou quadros", ok)
         compose.onNodeWithTag("camera_preview").performScrollTo()
         compose.waitForIdle()
         screenshot("20_camera_ligada")

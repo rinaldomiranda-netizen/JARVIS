@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicReference
 @RunWith(AndroidJUnit4::class)
 class AccessibilityControlTest {
     private lateinit var service: JarvisAccessibilityService
-    private val device: UiDevice = UiDevice.getInstance(TestSupport.instrumentation)
+    private val device: UiDevice = TestSupport.device()
 
     @Before
     fun setUp() {

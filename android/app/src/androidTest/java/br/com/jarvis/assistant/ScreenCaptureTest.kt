@@ -25,7 +25,7 @@ import java.util.regex.Pattern
 class ScreenCaptureTest {
     @get:Rule
     val rule = createAndroidComposeRule<MainActivity>()
-    private val device = UiDevice.getInstance(TestSupport.instrumentation)
+    private val device = TestSupport.device()
 
     @Before
     fun setUp() {
