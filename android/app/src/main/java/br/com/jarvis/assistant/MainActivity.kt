@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun JarvisApp() {
     val context = LocalContext.current
-    var sessionActive by remember { mutableStateOf(false) }
+    var sessionActive by JarvisAccessibilityService.sessionActive
     var cameraActive by remember { mutableStateOf(false) }
     var cameraText by remember { mutableStateOf("Aguardando texto visível na câmera.") }
     var locationText by remember { mutableStateOf("Localização ainda não consultada.") }
