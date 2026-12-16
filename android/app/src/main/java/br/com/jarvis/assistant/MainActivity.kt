@@ -239,6 +239,7 @@ private fun JarvisApp() {
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B2D))) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Assistente por voz — comandos locais e abertura segura de aplicativos")
+                        Text("Diga: voltar, início, recentes, rolar para cima/baixo, abrir configurações, mapas, navegador ou calculadora.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9CB8C9))
                         Text(voiceFeedback, style = MaterialTheme.typography.bodySmall)
                         Button(enabled = sessionActive, onClick = {
                             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
