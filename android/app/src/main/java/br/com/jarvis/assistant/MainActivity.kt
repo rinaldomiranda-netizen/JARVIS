@@ -70,6 +70,7 @@ private fun JarvisApp() {
             val command = spoken.lowercase(Locale("pt", "BR"))
             val service = JarvisAccessibilityService.instance
             val response = when {
+                !sessionActive -> "Inicie uma sessão do JARVIS antes de executar comandos."
                 service == null -> "Ative o controle de acessibilidade do JARVIS primeiro."
                 "voltar" in command -> if (service.goBack()) "Voltando." else "Não consegui voltar."
                 "início" in command || "tela inicial" in command -> if (service.goHome()) "Indo para o início." else "Não consegui abrir o início."
@@ -141,7 +142,7 @@ private fun JarvisApp() {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Assistente por voz — comandos locais básicos")
                         Text(voiceFeedback, style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = {
+                        Button(enabled = sessionActive, onClick = {
                             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                                 permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
                             } else {
@@ -183,11 +184,11 @@ private fun JarvisApp() {
                         OutlinedTextField(value = targetX, onValueChange = { targetX = it.filter(Char::isDigit).take(5) }, label = { Text("Coordenada X") }, singleLine = true)
                         OutlinedTextField(value = targetY, onValueChange = { targetY = it.filter(Char::isDigit).take(5) }, label = { Text("Coordenada Y") }, singleLine = true)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(enabled = accessibilityReady, onClick = {
+                            Button(enabled = accessibilityReady && sessionActive, onClick = {
                                 val ok = JarvisAccessibilityService.instance?.tap(targetX.toFloatOrNull() ?: 0f, targetY.toFloatOrNull() ?: 0f) == true
                                 controlFeedback = if (ok) "Toque enviado." else "Não foi possível executar o toque."
                             }) { Text("Tocar") }
-                            OutlinedButton(enabled = accessibilityReady, onClick = {
+                            OutlinedButton(enabled = accessibilityReady && sessionActive, onClick = {
                                 val ok = JarvisAccessibilityService.instance?.scroll(targetX.toFloatOrNull() ?: 0f, targetY.toFloatOrNull() ?: 0f, true) == true
                                 controlFeedback = if (ok) "Rolagem solicitada." else "Falha ao rolar."
                             }) { Text("Rolar para cima") }
@@ -204,7 +205,7 @@ private fun JarvisApp() {
                             }) { Text("Recentes") }
                         }
                         OutlinedTextField(value = textToType, onValueChange = { textToType = it.take(2000) }, label = { Text("Texto para digitar no campo ativo") }, minLines = 2)
-                        Button(enabled = accessibilityReady && textToType.isNotBlank(), onClick = {
+                        Button(enabled = accessibilityReady && sessionActive && textToType.isNotBlank(), onClick = {
                             controlFeedback = if (JarvisAccessibilityService.instance?.typeIntoFocusedField(textToType) == true) "Texto enviado." else "Selecione um campo editável primeiro."
                         }) { Text("Digitar no campo ativo") }
                     }
