@@ -47,7 +47,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,8 +77,8 @@ private fun JarvisApp() {
     var destinationText by remember { mutableStateOf("") }
     var statusMessage by remember { mutableStateOf("Pronto para iniciar. Permissões só serão solicitadas quando você tocar em ativar.") }
     var accessibilityReady by remember { mutableStateOf(false) }
-    var targetX by remember { mutableStateOf("500") }
-    var targetY by remember { mutableStateOf("500") }
+    var targetX by remember(context) { mutableStateOf((context.resources.displayMetrics.widthPixels / 2).toString()) }
+    var targetY by remember(context) { mutableStateOf((context.resources.displayMetrics.heightPixels / 2).toString()) }
     var textToType by remember { mutableStateOf("") }
     var controlFeedback by remember { mutableStateOf("Verifique se o serviço JARVIS está ativado nas configurações.") }
     var voiceFeedback by remember { mutableStateOf("Comandos de voz ainda não iniciados.") }
@@ -97,8 +96,8 @@ private fun JarvisApp() {
                 command == VoiceCommand.BACK -> if (service.goBack()) "Voltando." else "Não consegui voltar."
                 command == VoiceCommand.HOME -> if (service.goHome()) "Indo para o início." else "Não consegui abrir o início."
                 command == VoiceCommand.RECENTS -> if (service.openRecents()) "Abrindo aplicativos recentes." else "Não consegui abrir os recentes."
-                command == VoiceCommand.SCROLL_UP -> if (service.scroll(540f, 1200f, true)) "Rolando para cima." else "Não consegui rolar."
-                command == VoiceCommand.SCROLL_DOWN -> if (service.scroll(540f, 400f, false)) "Rolando para baixo." else "Não consegui rolar."
+                command == VoiceCommand.SCROLL_UP -> if (service.scroll(context.resources.displayMetrics.widthPixels / 2f, context.resources.displayMetrics.heightPixels * 0.72f, true)) "Rolando para cima." else "Não consegui rolar."
+                command == VoiceCommand.SCROLL_DOWN -> if (service.scroll(context.resources.displayMetrics.widthPixels / 2f, context.resources.displayMetrics.heightPixels * 0.28f, false)) "Rolando para baixo." else "Não consegui rolar."
                 else -> "Comando reconhecido: $spoken. Este comando ainda não está disponível."
             }
             voiceFeedback = "Você disse: $spoken. $response"
@@ -123,7 +122,7 @@ private fun JarvisApp() {
         permissionState["Localização"] =
             result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        statusMessage = "Permissões atualizadas. Os módulos de câmera, voz e navegação ainda estão em implementação."
+        statusMessage = "Permissões atualizadas. Voz, câmera com OCR e GPS já têm funções iniciais; os módulos avançados continuam em implementação."
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
@@ -276,6 +275,10 @@ private fun JarvisApp() {
                                 val ok = JarvisAccessibilityService.instance?.scroll(targetX.toFloatOrNull() ?: 0f, targetY.toFloatOrNull() ?: 0f, true) == true
                                 controlFeedback = if (ok) "Rolagem solicitada." else "Falha ao rolar."
                             }) { Text("Rolar para cima") }
+                            OutlinedButton(enabled = accessibilityReady && sessionActive, onClick = {
+                                val ok = JarvisAccessibilityService.instance?.scroll(targetX.toFloatOrNull() ?: 0f, targetY.toFloatOrNull() ?: 0f, false) == true
+                                controlFeedback = if (ok) "Rolagem para baixo solicitada." else "Falha ao rolar."
+                            }) { Text("Rolar para baixo") }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(enabled = accessibilityReady, onClick = {
