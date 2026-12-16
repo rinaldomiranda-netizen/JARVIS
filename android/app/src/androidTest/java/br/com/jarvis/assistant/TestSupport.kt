@@ -121,14 +121,29 @@ object TestSupport {
 
     fun foregroundPackage(): String? {
         // dumpsys é a fonte do próprio Android sobre a janela em foco.
-        val out = shell("dumpsys window displays")
-        val line = out.lines().firstOrNull { it.contains("mCurrentFocus") || it.contains("mFocusedApp") } ?: return null
+        val lines = shell("dumpsys window").lines()
+        val line = lines.firstOrNull { it.contains("mCurrentFocus=Window") && it.contains("/") }
+            ?: lines.firstOrNull { it.contains("mFocusedApp=") && it.contains("/") } ?: return null
         return Regex("([a-zA-Z0-9_]+(\\.[a-zA-Z0-9_]+)+)/").find(line)?.groupValues?.get(1)
     }
 
-    fun homePackage(): String? = context.packageManager
-        .resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
-        ?.activityInfo?.packageName
+    /** Tela inicial atual segundo o próprio Android (o shell enxerga todos os apps instalados). */
+    fun homePackage(): String? {
+        val out = shell("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
+        val component = out.lines().map { it.trim() }.lastOrNull { it.contains("/") }
+        Log.i(TAG, "Tela inicial do Android: $component")
+        return component?.substringBefore("/")
+    }
+
+    /** Espera a tela inicial ficar em primeiro plano, conferindo a janela em foco pelo dumpsys. */
+    fun waitForHome(home: String, timeoutMs: Long = 15_000): Boolean {
+        val ok = waitUntil(timeoutMs, 500) {
+            dismissSystemErrorDialogs()
+            foregroundPackage() == home
+        }
+        if (!ok) Log.i(TAG, "Em primeiro plano: ${foregroundPackage()} (esperado $home)")
+        return ok
+    }
 
     fun launchJarvis() {
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!

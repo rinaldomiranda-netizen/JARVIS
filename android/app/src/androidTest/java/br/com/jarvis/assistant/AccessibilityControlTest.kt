@@ -73,7 +73,7 @@ class AccessibilityControlTest {
         TestSupport.dismissSystemErrorDialogs()
         assertTrue(onMain { service.goHome() })
         TestSupport.dismissSystemErrorDialogs()
-        assertTrue("não foi para a tela inicial", device.wait(Until.hasObject(By.pkg(home!!).depth(0)), 10_000))
+        assertTrue("não foi para a tela inicial", TestSupport.waitForHome(home!!))
 
         val settings = TestSupport.execute(VoiceCommand.OPEN_SETTINGS)
         assertTrue(settings.message, settings.success)
@@ -99,7 +99,7 @@ class AccessibilityControlTest {
         SystemClockSleep.sleep(1500)
         screenshot("05_recentes")
         assertTrue(onMain { service.goHome() })
-        assertTrue(device.wait(Until.hasObject(By.pkg(home).depth(0)), 10_000))
+        assertTrue("não voltou para a tela inicial", TestSupport.waitForHome(home))
 
         // Abre o JARVIS e alterna de volta para as Configurações.
         TestSupport.launchJarvis()

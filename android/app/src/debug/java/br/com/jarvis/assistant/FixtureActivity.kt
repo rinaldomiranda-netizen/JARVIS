@@ -49,6 +49,7 @@ class FixtureActivity : Activity() {
         column.addView(counterText)
         incrementButton = Button(this).apply {
             text = "Incrementar"
+            isAllCaps = false
             setOnClickListener {
                 counter++
                 counterText.text = "Contador: $counter"
