@@ -9,7 +9,7 @@ Este módulo inicia a implementação real do controle do computador Windows.
 - Clique esquerdo/direito/meio com validação de coordenadas.
 - Digitação de texto.
 - Atalhos de teclado por lista permitida.
-- Movimento do ponteiro.
+- Movimento do ponteiro e rolagem vertical.\n- Painel web local em `/` com captura de tela, clique por coordenadas, digitação, atalhos e rolagem; todos os controles chamam a API autenticada.
 - Autenticação por token e limite de escuta em `127.0.0.1` (não expõe controle pela rede).
 - Failsafe do PyAutoGUI: mover o ponteiro ao canto superior esquerdo interrompe ações PyAutoGUI.
 
@@ -26,14 +26,14 @@ $env:JARVIS_CONTROL_TOKEN = "defina-um-token-local-forte"
 py main.py
 ```
 
-A API ficará em `http://127.0.0.1:8765`. O token deve ser mantido apenas na máquina do proprietário.
+O painel ficará em `http://127.0.0.1:8765` e a API em `http://127.0.0.1:8765`. O token deve ser mantido apenas na máquina do proprietário.
 
 ## Rotas
 
-- `GET /status` — estado básico, sem dados da tela.
+- `GET /` — painel web local; exige token para executar ações.\n- `GET /status` — estado básico, sem dados da tela.
 - `GET /screen` — captura da tela; exige cabeçalho `X-Jarvis-Token`.
 - `POST /click` — clique em coordenadas; exige token.
-- `POST /move` — mover ponteiro; exige token.
+- `POST /scroll` — rolagem vertical limitada; exige token.\n- `POST /move` — mover ponteiro; exige token.
 - `POST /type` — digitar texto; exige token.
 - `POST /hotkey` — atalhos permitidos; exige token.
 
@@ -47,8 +47,8 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8765/click -Headers $header
 
 ## Limitações e segurança
 
-Este é um primeiro agente local, não o JARVIS completo. Ainda não há interpretação visual por IA, interface de controle, integração por voz, descoberta semântica de botões, execução de fluxos no PowerPoint, pareamento com Android ou instalador. As ações não são executadas automaticamente sem chamadas autenticadas. O serviço não aceita comandos de shell nem fica acessível pela rede local. Não use durante tarefas críticas; confirme visualmente ações sensíveis.
+Este é um primeiro agente local, não o JARVIS completo. Ainda não há interpretação visual por IA, integração por voz, descoberta semântica de botões, execução de fluxos no PowerPoint, pareamento com Android ou instalador. As ações não são executadas automaticamente sem chamadas autenticadas. O serviço não aceita comandos de shell nem fica acessível pela rede local. Não use durante tarefas críticas; confirme visualmente ações sensíveis.
 
 ## Estado de validação
 
-Código adicionado ao repositório; ainda precisa de instalação e teste em uma máquina Windows real antes de ser considerado funcional/concluído.
+Código e painel adicionados ao repositório; o teste automatizado do GitHub Actions está falhando antes de criar qualquer job (`startup_failure`), portanto não há validação de execução. Ainda precisa de teste em uma máquina Windows real antes de ser considerado funcional/concluído.
