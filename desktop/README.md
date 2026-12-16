@@ -10,7 +10,9 @@ Este módulo inicia a implementação real do controle do computador Windows.
 - Digitação de texto.
 - Atalhos de teclado por lista permitida.
 - Movimento do ponteiro e rolagem vertical.
-- Abertura autenticada de Bloco de Notas, Calculadora e Explorador de Arquivos por lista permitida.\n- Abertura de endereços HTTP/HTTPS no navegador padrão, rejeitando outros esquemas.\n- Painel web local em `/` com captura de tela, clique por coordenadas, digitação, atalhos e rolagem; todos os controles chamam a API autenticada.
+- Abertura autenticada de Bloco de Notas, Calculadora e Explorador de Arquivos por lista permitida.
+- Abertura de endereços HTTP/HTTPS no navegador padrão, rejeitando outros esquemas.
+- Painel web local em `/` com captura de tela, modo clique/mover, digitação, atalhos, rolagem, abertura de aplicativos e URLs; todos os controles ficam bloqueados até autenticação.
 - Autenticação por token e limite de escuta em `127.0.0.1` (não expõe controle pela rede).
 - Failsafe do PyAutoGUI: mover o ponteiro ao canto superior esquerdo interrompe ações PyAutoGUI.
 
@@ -31,10 +33,14 @@ O painel ficará em `http://127.0.0.1:8765` e a API em `http://127.0.0.1:8765`. 
 
 ## Rotas
 
-- `GET /` — painel web local; exige token para executar ações.\n- `GET /status` — estado básico, sem dados da tela.
+- `GET /` — painel web local; exige token para executar ações.
+- `GET /status` — estado básico, sem dados da tela.
 - `GET /screen` — captura da tela; exige cabeçalho `X-Jarvis-Token`.
 - `POST /click` — clique em coordenadas; exige token.
-- `POST /open-url` — abre URLs HTTP/HTTPS no navegador padrão; outros esquemas são recusados.\n- `POST /open-app` — abre somente Bloco de Notas, Calculadora ou Explorador de Arquivos por lista permitida; não usa shell.\n- `POST /scroll` — rolagem vertical limitada; exige token.\n- `POST /open-app` — abre aplicativos Windows permitidos; exige token.\n- `POST /move` — mover ponteiro; exige token.
+- `POST /open-url` — abre URLs HTTP/HTTPS no navegador padrão; outros esquemas são recusados.
+- `POST /open-app` — abre somente Bloco de Notas, Calculadora ou Explorador de Arquivos por lista permitida; não usa shell.
+- `POST /scroll` — rolagem vertical limitada; exige token.
+- `POST /move` — mover ponteiro; exige token.
 - `POST /type` — digitar texto; exige token.
 - `POST /hotkey` — atalhos permitidos; exige token.
 
@@ -52,4 +58,4 @@ Este é um primeiro agente local, não o JARVIS completo. Ainda não há interpr
 
 ## Estado de validação
 
-Código e painel adicionados ao repositório; o teste automatizado do GitHub Actions está falhando antes de criar qualquer job (`startup_failure`), portanto não há validação de execução. Ainda precisa de teste em uma máquina Windows real antes de ser considerado funcional/concluído.
+Código e painel adicionados ao repositório. O workflow antigo associado ao erro `startup_failure` está deletado; o novo workflow `JARVIS validation` está ativo, mas ainda não há execução registrada. Nenhum teste foi confirmado. Ainda precisa de validação em CI e em uma máquina Windows real antes de ser considerado funcional/concluído.
