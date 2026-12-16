@@ -197,7 +197,15 @@ private fun JarvisApp() {
                 ).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                JarvisHero(active = sessionActive, status = if (sessionActive) "SISTEMA ONLINE" else "SISTEMA EM ESPERA")
+                JarvisHero(
+                    active = sessionActive,
+                    status = if (sessionActive) "SISTEMA ONLINE" else "SISTEMA EM ESPERA",
+                    voiceState = if (permissionState["Microfone"] == true) {
+                        if (sessionActive) "READY" else "STANDBY"
+                    } else "LOCKED",
+                    visionState = if (cameraActive && sessionActive) "ACTIVE" else if (permissionState["Câmera"] == true) "STANDBY" else "LOCKED",
+                    gpsState = if (latitude != null && longitude != null) "FIXED" else if (permissionState["Localização"] == true) "READY" else "LOCKED"
+                )
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B2D))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(if (sessionActive) "SESSÃO ATIVA" else "SESSÃO ENCERRADA", style = MaterialTheme.typography.titleLarge)
@@ -447,7 +455,7 @@ private fun TechSectionTitle(index: String, title: String, subtitle: String) {
 }
 
 @Composable
-private fun JarvisHero(active: Boolean, status: String) {
+private fun JarvisHero(active: Boolean, status: String, voiceState: String, visionState: String, gpsState: String) {
     Card(
         modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1B7794).copy(alpha = 0.55f), RoundedCornerShape(28.dp)),
         shape = RoundedCornerShape(28.dp),
@@ -477,9 +485,9 @@ private fun JarvisHero(active: Boolean, status: String) {
                     color = Color(0xFFA8C6D8), style = MaterialTheme.typography.bodySmall
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    HeroMetric("VOICE", "READY")
-                    HeroMetric("VISION", if (active) "STANDBY" else "OFF")
-                    HeroMetric("GPS", "LOCAL")
+                    HeroMetric("VOICE", voiceState)
+                    HeroMetric("VISION", visionState)
+                    HeroMetric("GPS", gpsState)
                 }
             }
         }
