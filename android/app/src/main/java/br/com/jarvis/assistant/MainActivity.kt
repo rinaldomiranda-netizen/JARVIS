@@ -280,14 +280,14 @@ private fun JarvisApp() {
                     }
                 }
                 Text("MÓDULOS DO JARVIS", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                ModuleStatus("Voz e comandos", "Planejado — integração ainda não implementada")
-                ModuleStatus("Visão computacional", "Planejado — câmera ainda não inicializa")
-                ModuleStatus("GPS e navegação", "Planejado — provedor de mapas pendente")
+                ModuleStatus("Voz e comandos", "Parcial — comandos locais pt-BR e resposta por voz; conversa contextual pendente")
+                ModuleStatus("Visão computacional", "Parcial — prévia CameraX local; interpretação por IA pendente")
+                ModuleStatus("GPS e navegação", "Parcial — posição atual e abertura no mapa; navegação turn-by-turn pendente")
                 ModuleStatus("Trânsito em tempo real", "Planejado — depende de provedor externo")
                 ModuleStatus("Contexto e inteligência", "Planejado — orquestrador ainda não implementado")
                 ModuleStatus("Seta direcional 3D", "Planejado — depende do motor de navegação")
                 Spacer(Modifier.height(8.dp))
-                Text("Privacidade: o app não transmite áudio, imagem ou localização nesta versão inicial.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                Text("Privacidade: prévia da câmera e consulta GPS são locais nesta etapa; nenhum áudio, imagem ou localização é enviado a um servidor.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
                 Text("Versão 0.1.0 • Base Android", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
             }
         }
