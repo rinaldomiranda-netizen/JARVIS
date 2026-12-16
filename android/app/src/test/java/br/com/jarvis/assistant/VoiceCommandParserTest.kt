@@ -21,6 +21,22 @@ class VoiceCommandParserTest {
         assertEquals(VoiceCommand.SCROLL_DOWN, VoiceCommandParser.parse("Rolar para baixo"))
     }
 
+    @Test fun parsesSettingsCommandWithAccents() {
+        assertEquals(VoiceCommand.OPEN_SETTINGS, VoiceCommandParser.parse("Abrir configurações"))
+    }
+
+    @Test fun parsesMapsCommand() {
+        assertEquals(VoiceCommand.OPEN_MAPS, VoiceCommandParser.parse("Abrir mapas"))
+    }
+
+    @Test fun parsesBrowserCommand() {
+        assertEquals(VoiceCommand.OPEN_BROWSER, VoiceCommandParser.parse("Abrir navegador"))
+    }
+
+    @Test fun parsesCalculatorCommand() {
+        assertEquals(VoiceCommand.OPEN_CALCULATOR, VoiceCommandParser.parse("Abrir calculadora"))
+    }
+
     @Test fun rejectsUnknownCommand() {
         assertEquals(VoiceCommand.UNKNOWN, VoiceCommandParser.parse("Abrir meu banco"))
     }
