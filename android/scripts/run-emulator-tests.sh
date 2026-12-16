@@ -33,6 +33,9 @@ sleep 4
 adb shell screencap -p /data/local/tmp/jarvis/00_app_aberto.png
 adb shell am force-stop "$PKG"
 
+echo "== Teste de injeção de GPS do emulador ==" | tee "$OUT/geo.txt"
+adb emu geo fix -38.5014 -12.9714 2>&1 | tee -a "$OUT/geo.txt"
+
 # Posição de teste injetada no GPS do emulador (centro de Salvador). Não é gerada pelo app.
 ( while true; do adb emu geo fix -38.5014 -12.9714 >/dev/null 2>&1; sleep 2; done ) &
 GEO_PID=$!
@@ -69,5 +72,8 @@ adb pull /data/local/tmp/jarvis/. "$OUT/screenshots/" >/dev/null 2>&1 || true
 adb logcat -d -s JarvisTest:I TestRunner:I AndroidRuntime:E > "$OUT/logcat-testes.txt" 2>&1 || true
 adb logcat -d -b crash > "$OUT/logcat-crash.txt" 2>&1 || true
 ls -1 "$OUT/screenshots" > "$OUT/screenshots.txt" 2>/dev/null || true
+echo "== Registro dos testes (logcat JarvisTest) =="
+grep -v "^---" "$OUT/logcat-testes.txt" | cut -c1-400 | tail -n 150
+cat "$OUT/screenshots.txt"
 cat "$OUT/summary.txt"
 exit $FAILED

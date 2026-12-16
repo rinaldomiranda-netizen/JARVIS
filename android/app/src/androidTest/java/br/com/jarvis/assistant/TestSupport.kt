@@ -1,5 +1,6 @@
 package br.com.jarvis.assistant
 
+import android.app.UiAutomation
 import android.content.Context
 import android.content.Intent
 import android.os.ParcelFileDescriptor
@@ -16,8 +17,30 @@ object TestSupport {
     val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     val context: Context get() = instrumentation.targetContext
 
+    /**
+     * Conexão de automação que NÃO desliga outros serviços de acessibilidade. Sem esta opção o
+     * próprio Android suspende o serviço do JARVIS enquanto o teste roda.
+     */
+    val automation: UiAutomation
+        get() = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+
+    fun device(): androidx.test.uiautomator.UiDevice {
+        androidx.test.uiautomator.Configurator.getInstance().uiAutomationFlags = UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES
+        return androidx.test.uiautomator.UiDevice.getInstance(instrumentation)
+    }
+
+    fun grant(vararg permissions: String) {
+        permissions.forEach { shell("pm grant ${context.packageName} $it") }
+    }
+
+    fun dumpHierarchy(label: String) {
+        val out = java.io.ByteArrayOutputStream()
+        runCatching { device().dumpWindowHierarchy(out) }
+        out.toString().chunked(3000).forEachIndexed { i, part -> Log.i(TAG, "UI[$label#$i] $part") }
+    }
+
     fun shell(command: String): String {
-        val pfd = instrumentation.uiAutomation.executeShellCommand(command)
+        val pfd = automation.executeShellCommand(command)
         return ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
     }
 
@@ -46,12 +69,14 @@ object TestSupport {
 
     /** Liga o serviço de acessibilidade como o proprietário faria nas configurações. */
     fun enableAccessibility(): JarvisAccessibilityService {
+        automation // garante a conexão que mantém os serviços de acessibilidade ligados
         JarvisAccessibilityService.instance?.let { return it }
         val component = "${context.packageName}/${JarvisAccessibilityService::class.java.name}"
         shell("settings put secure enabled_accessibility_services $component")
         shell("settings put secure accessibility_enabled 1")
-        check(waitUntil(30_000) { JarvisAccessibilityService.instance != null }) {
-            "O serviço de acessibilidade não conectou em 30 s."
+        if (!waitUntil(45_000) { JarvisAccessibilityService.instance != null }) {
+            Log.i(TAG, "Acessibilidade: " + shell("dumpsys accessibility").take(3000))
+            error("O serviço de acessibilidade não conectou em 45 s.")
         }
         return JarvisAccessibilityService.instance!!
     }
@@ -94,4 +119,15 @@ object TestSupport {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
     }
+}
+
+/** Concede permissões pelo shell antes da tela abrir, sem suspender o serviço de acessibilidade. */
+class ShellGrantRule(private vararg val permissions: String) : org.junit.rules.TestRule {
+    override fun apply(base: org.junit.runners.model.Statement, description: org.junit.runner.Description) =
+        object : org.junit.runners.model.Statement() {
+            override fun evaluate() {
+                TestSupport.grant(*permissions)
+                base.evaluate()
+            }
+        }
 }

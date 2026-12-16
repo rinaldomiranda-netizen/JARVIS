@@ -3,7 +3,6 @@ package br.com.jarvis.assistant
 import android.Manifest
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.rule.GrantPermissionRule
 import br.com.jarvis.assistant.TestSupport.context
 import br.com.jarvis.assistant.TestSupport.waitUntil
 import org.junit.After
@@ -20,7 +19,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class VoiceTest {
     @get:Rule
-    val perms: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.RECORD_AUDIO)
+    val perms = ShellGrantRule(Manifest.permission.RECORD_AUDIO)
 
     @After
     fun tearDown() {
