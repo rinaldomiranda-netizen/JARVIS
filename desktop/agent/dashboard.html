@@ -16,6 +16,7 @@
 </section>
 <aside class="panel"><h2>Acesso protegido</h2><label class="muted" for="token">Token local de controle</label><input id="token" type="password" autocomplete="off" placeholder="Cole o token configurado no computador">
 <p class="muted small">O token fica apenas nesta aba enquanto a página estiver aberta. Nunca compartilhe esse código.</p>
+<h3>Abrir programas</h3><div class="grid"><button data-app="notepad">Bloco de Notas</button><button data-app="calculator">Calculadora</button><button data-app="explorer">Explorador</button></div>
 <h3>Teclado</h3><textarea id="typing" rows="3" placeholder="Texto para digitar no computador"></textarea><button id="type" disabled>Digitar texto</button>
 <h3>Atalhos rápidos</h3><div class="grid controls"><button data-keys="ctrl,s">Ctrl + S</button><button data-keys="ctrl,c">Ctrl + C</button><button data-keys="ctrl,v">Ctrl + V</button><button data-keys="alt,tab">Alt + Tab</button><button data-keys="win">Tecla Windows</button><button data-keys="esc">Esc</button></div>
 <h3>Roda do mouse</h3><div class="row"><button id="up" disabled>Rolar ↑</button><button id="down" disabled>Rolar ↓</button></div>
@@ -34,6 +35,6 @@ async function act(path,body,label){try{await api(path,'POST',body);log(label+' 
 $('connect').onclick=connect;$('refresh').onclick=refresh;$('disconnect').onclick=()=>{token='';$('token').value='';connected=false;setEnabled(false);$('screen').removeAttribute('src');state('Sessão desconectada.');log('Sessão encerrada pelo usuário.')};
 $('screen').onclick=e=>{if(!connected)return;const r=e.target.getBoundingClientRect();const x=Math.round((e.clientX-r.left)*e.target.naturalWidth/r.width),y=Math.round((e.clientY-r.top)*e.target.naturalHeight/r.height);act('/click',{x,y,button:'left'},'Clique em '+x+','+y)};
 $('type').onclick=()=>{const text=$('typing').value;if(text)act('/type',{text},'Digitação de '+text.length+' caracteres')};
-document.querySelectorAll('[data-keys]').forEach(b=>b.onclick=()=>act('/hotkey',{keys:b.dataset.keys.split(',')},'Atalho '+b.dataset.keys));
+document.querySelectorAll('[data-app]').forEach(b=>b.onclick=()=>act('/open-app',{app:b.dataset.app},'Abertura de '+b.dataset.app));\ndocument.querySelectorAll('[data-keys]').forEach(b=>b.onclick=()=>act('/hotkey',{keys:b.dataset.keys.split(',')},'Atalho '+b.dataset.keys));
 $('up').onclick=()=>act('/scroll',{clicks:5},'Rolagem para cima');$('down').onclick=()=>act('/scroll',{clicks:-5},'Rolagem para baixo');
 </script></body></html>
