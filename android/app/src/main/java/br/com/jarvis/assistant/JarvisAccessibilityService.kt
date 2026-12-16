@@ -134,7 +134,14 @@ class JarvisAccessibilityService : AccessibilityService() {
      */
     fun readCurrentScreenText(maxChars: Int = 3000): String? {
         if (!monitoringEnabled || maxChars <= 0) return null
-        val root = rootInActiveWindow ?: return null
+        // Prefer the focused application window so the non-focusable JARVIS
+        // accessibility overlay does not become the source of the reading.
+        val appWindow = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused
+        } ?: windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }
+        val root = appWindow?.root ?: rootInActiveWindow ?: return null
         val output = StringBuilder()
         val seen = HashSet<String>()
         var visitedNodes = 0
