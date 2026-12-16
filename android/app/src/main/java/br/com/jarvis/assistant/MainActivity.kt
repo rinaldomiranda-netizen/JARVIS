@@ -175,8 +175,8 @@ private fun JarvisApp() {
                         }
                     }
                 }
-                Text("VOZ E COMANDOS", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                Card(modifier = Modifier.fillMaxWidth()) {
+                TechSectionTitle("01", "VOZ E COMANDOS", "VOICE INTERFACE")
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B2D))) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Assistente por voz — comandos locais básicos")
                         Text(voiceFeedback, style = MaterialTheme.typography.bodySmall)
@@ -196,8 +196,8 @@ private fun JarvisApp() {
                         }) { Text("Falar comando") }
                     }
                 }
-                Text("GPS E LOCALIZAÇÃO", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                Card(modifier = Modifier.fillMaxWidth()) {
+                TechSectionTitle("02", "GPS E LOCALIZAÇÃO", "POSITION / ROUTING")
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B2D))) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(locationText)
                         Button(enabled = sessionActive, onClick = {
@@ -238,8 +238,8 @@ private fun JarvisApp() {
                         Text("A navegação e o trânsito são fornecidos pelo Google Maps externo nesta etapa; o JARVIS ainda não calcula rotas internamente.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                Text("CÂMERA E VISÃO", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                Card(modifier = Modifier.fillMaxWidth()) {
+                TechSectionTitle("03", "CÂMERA E VISÃO", "COMPUTER VISION")
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B2D))) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(if (cameraActive) "CÂMERA ATIVA — PRÉVIA LOCAL" else "CÂMERA DESLIGADA")
                         Text("A prévia só funciona durante uma sessão ativa e após permissão explícita. A imagem não é enviada a servidor; nesta etapa, somente OCR local tenta ler textos visíveis. Isso não identifica sozinho semáforos, faixas ou riscos.")
@@ -257,17 +257,17 @@ private fun JarvisApp() {
                         }
                     }
                 }
-                Text("DIAGNÓSTICO DE PERMISSÕES", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                TechSectionTitle("04", "DIAGNÓSTICO DE PERMISSÕES", "SECURITY / ACCESS")
                 permissionState.forEach { (name, granted) ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B2D))) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(name)
                             Text(if (granted) "Autorizado" else "Não autorizado", color = if (granted) Color(0xFF54D6C8) else Color(0xFFFFC36B))
                         }
                     }
                 }
-                Text("CONTROLE DO CELULAR", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                Card(modifier = Modifier.fillMaxWidth()) {
+                TechSectionTitle("05", "CONTROLE DO CELULAR", "DEVICE CONTROL")
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B2D))) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Acessibilidade — controle autorizado")
                         Text("Para permitir toques, rolagem, navegação e digitação em aplicativos compatíveis, o proprietário precisa ativar manualmente o serviço do JARVIS nas configurações do Android. O serviço não é ativado sozinho.")
@@ -313,7 +313,7 @@ private fun JarvisApp() {
                         }) { Text("Digitar no campo ativo") }
                     }
                 }
-                Text("MÓDULOS DO JARVIS", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                TechSectionTitle("06", "MÓDULOS DO JARVIS", "SYSTEM COMPONENTS")
                 ModuleStatus("Voz e comandos", "Parcial — comandos locais pt-BR e resposta por voz; conversa contextual pendente")
                 ModuleStatus("Visão computacional", "Parcial — prévia CameraX e OCR local; semáforos, faixas e obstáculos ainda pendentes")
                 ModuleStatus("GPS e navegação", "Parcial — posição atual e abertura no mapa; navegação turn-by-turn pendente")
@@ -325,6 +325,18 @@ private fun JarvisApp() {
                 Text("Versão 0.1.0 • Base Android", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
             }
         }
+    }
+}
+
+@Composable
+private fun TechSectionTitle(index: String, title: String, subtitle: String) {
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(index, color = Color(0xFF42D9F5), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(title, color = Color(0xFFE4F7FF), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = Color(0xFF52758D), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+        }
+        Box(Modifier.width(38.dp).height(2.dp).background(Brush.horizontalGradient(listOf(Color(0xFF42D9F5), Color.Transparent))))
     }
 }
 
@@ -409,7 +421,7 @@ private fun HeroMetric(label: String, value: String) {
 
 @Composable
 private fun ModuleStatus(title: String, status: String) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B2D))) {
         Column(Modifier.padding(14.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(status, style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
