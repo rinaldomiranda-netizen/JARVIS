@@ -20,7 +20,7 @@ Este módulo inicia a implementação real do controle do computador Windows.
 
 ## Instalação no Windows
 
-Requer Python 3.11 ou superior.
+Requer Python 3.11 ou superior para execução pelo código-fonte. Também será publicado um executável Windows `JARVIS-Desktop.exe` como artefato do workflow após a validação da etapa de empacotamento.
 
 ```powershell
 cd desktop/agent
@@ -32,6 +32,10 @@ py main.py
 ```
 
 O painel ficará em `http://127.0.0.1:8765` e a API em `http://127.0.0.1:8765`. O token deve ser mantido apenas na máquina do proprietário.
+
+### Executável Windows
+
+O workflow `JARVIS validation` empacota o agente em `JARVIS-Desktop.exe` usando PyInstaller e publica o arquivo como artefato `jarvis-desktop-windows`. Para usar, defina `JARVIS_CONTROL_TOKEN` no ambiente antes de iniciar o executável. O agente continua restrito a `127.0.0.1`; não habilite acesso remoto sem uma camada de pareamento e autenticação segura.
 
 ## Rotas
 
@@ -62,4 +66,4 @@ Este é um primeiro agente local, não o JARVIS completo. Ainda não há interpr
 
 ## Estado de validação
 
-Código e painel adicionados ao repositório. O workflow antigo associado ao erro `startup_failure` está deletado; o novo workflow `JARVIS validation` está ativo, mas ainda não há execução registrada. Nenhum teste foi confirmado. Ainda precisa de validação em CI e em uma máquina Windows real antes de ser considerado funcional/concluído.
+No commit `ea7e2d06c103db2b2ffdc37208c154e187c321d6`, o runner Windows do GitHub Actions compilou os fontes e executou os testes automatizados da API com sucesso. O workflow também executa o empacotamento PyInstaller e publica o executável como artefato; essa etapa precisa passar antes de considerar o instalador pronto. Ainda é necessário validar interação real com tela, mouse e teclado em uma máquina Windows física.
