@@ -4,22 +4,13 @@ Agente local com uma interface imersiva em tela cheia para controlar o computado
 
 ## Instalar e usar (pacote pronto)
 
-1. Baixe o artefato **`jarvis-desktop-windows`** da execução mais recente do workflow **JARVIS validation** (aba *Actions* do repositório). O arquivo baixado é o ZIP do pacote.
-2. Extraia todos os arquivos para uma pasta fixa (por exemplo, `Documentos\JARVIS`).
-3. Clique duas vezes em **`Iniciar-JARVIS.cmd`**.
-4. A janela do JARVIS mostra a **chave desta execução** e a interface abre numa janela própria do Edge (modo aplicativo, sem barra de endereço; se não houver Edge nem Chrome, abre no navegador padrão).
-5. Cole a chave em **CHAVE DE ACESSO** e clique em **AUTORIZAR**. A interface entra em tela cheia.
+1. Baixe o artefato **`jarvis-desktop-windows`** da execução mais recente do workflow **JARVIS validation** (aba *Actions* do repositório). O arquivo baixado é um ZIP.
+2. Extraia todos os arquivos do ZIP para uma pasta temporária.
+3. Clique duas vezes em **`Instalar-JARVIS.cmd`**. A instalação é feita somente para o usuário atual em `%LOCALAPPDATA%\\Programs\\JARVIS`, sem pedir administrador.
+4. O instalador gera o ícone ARC, cria automaticamente o atalho **JARVIS** na Área de Trabalho e no Menu Iniciar e abre o aplicativo ao terminar.
+5. Nas próximas vezes, basta clicar duas vezes no ícone **JARVIS** da Área de Trabalho. A janela do JARVIS mostra a chave desta execução; cole-a em **CHAVE DE ACESSO** e clique em **AUTORIZAR**.
 
-Na janela do JARVIS: **A** reabre a interface, **T** mostra o token de novo e **Q** encerra o JARVIS com segurança.
-
-Conteúdo do pacote:
-
-| Arquivo | Função |
-|---|---|
-| `JARVIS-Desktop.exe` | Agente empacotado com PyInstaller (não precisa de Python instalado). |
-| `Iniciar-JARVIS.cmd` | Inicia com dois cliques. Usa `-ExecutionPolicy Bypass` só nesta execução do PowerShell. |
-| `Iniciar-JARVIS.ps1` | Gera o token, inicia o agente, espera ficar pronto, confirma a autenticação, abre a interface em janela própria e encerra com segurança. |
-| `LEIA-ME.txt` | Instruções de instalação e uso em português. |
+Na janela do JARVIS: **A** reabre a interface, **T** mostra a chave de novo e **Q** encerra o JARVIS com segurança. Para atualizar, encerre primeiro o JARVIS pela tecla **Q** e execute o novo instalador.
 
 ## Inicializador (`Iniciar-JARVIS.cmd` / `.ps1`)
 
@@ -130,5 +121,5 @@ O job **Windows desktop agent tests** do workflow `JARVIS validation`:
 - Captura apenas o monitor principal.
 - Sem transcrição de voz, IA, câmera ou memória: aparecem como indisponíveis na interface. Os comandos são interpretados por regras fixas.
 - A interface roda numa janela do Edge em modo aplicativo, não num programa nativo; sem Edge nem Chrome, abre no navegador padrão com barra de endereço.
-- Sem pareamento com o Android nem instalador com atalho no menu Iniciar.
+- Sem pareamento com o Android. O instalador cria atalhos por usuário, mas não registra um desinstalador no Windows.
 - O artefato do GitHub Actions expira em 30 dias e exige login no GitHub para baixar.

@@ -89,15 +89,35 @@ jobs:
         run: |
           $package = "dist/JARVIS-Desktop-Windows"
           New-Item -ItemType Directory -Force -Path $package | Out-Null
-          Copy-Item dist/JARVIS-Desktop.exe, Iniciar-JARVIS.cmd, Iniciar-JARVIS.ps1, LEIA-ME.txt -Destination $package
+          Copy-Item dist/JARVIS-Desktop.exe, Iniciar-JARVIS.cmd, Iniciar-JARVIS.ps1, Instalar-JARVIS.cmd, Instalar-JARVIS.ps1, LEIA-ME.txt -Destination $package
           Compress-Archive -Path "$package/*" -DestinationPath dist/JARVIS-Desktop-Windows.zip -Force
           $extracted = Join-Path $env:RUNNER_TEMP "JARVIS-Desktop-Windows"
           Expand-Archive -Path dist/JARVIS-Desktop-Windows.zip -DestinationPath $extracted -Force
           $names = (Get-ChildItem $extracted -File).Name | Sort-Object
           Write-Host "ZIP contents: $($names -join ', ')"
-          $expected = @("Iniciar-JARVIS.cmd", "Iniciar-JARVIS.ps1", "JARVIS-Desktop.exe", "LEIA-ME.txt")
+          $expected = @("Iniciar-JARVIS.cmd", "Iniciar-JARVIS.ps1", "Instalar-JARVIS.cmd", "Instalar-JARVIS.ps1", "JARVIS-Desktop.exe", "LEIA-ME.txt")
           if (Compare-Object $names $expected) { throw "Unexpected ZIP contents" }
           Get-FileHash "$extracted/*" -Algorithm SHA256 | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+      - name: Test user installer and desktop shortcuts
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "JARVIS-Install-Test"
+          $desktop = Join-Path $env:RUNNER_TEMP "JARVIS-Test-Desktop"
+          $startMenu = Join-Path $env:RUNNER_TEMP "JARVIS-Test-StartMenu"
+          & "$env:RUNNER_TEMP\JARVIS-Desktop-Windows\Instalar-JARVIS.ps1" -InstallRoot $root -DesktopFolder $desktop -StartMenuFolder $startMenu -NoLaunch
+          if (-not (Test-Path "$root\JARVIS-Desktop.exe")) { throw "Installed executable is missing" }
+          if (-not (Test-Path "$root\JARVIS.ico")) { throw "Generated JARVIS icon is missing" }
+          if ((Get-Item "$root\JARVIS.ico").Length -lt 100) { throw "Generated JARVIS icon is invalid" }
+          foreach ($shortcutPath in @("$desktop\JARVIS.lnk", "$startMenu\JARVIS.lnk")) {
+            if (-not (Test-Path $shortcutPath)) { throw "Shortcut missing: $shortcutPath" }
+            $shell = New-Object -ComObject WScript.Shell
+            $shortcut = $shell.CreateShortcut($shortcutPath)
+            if ($shortcut.TargetPath -ne "$root\Iniciar-JARVIS.cmd") { throw "Shortcut target is incorrect: $shortcutPath" }
+            if (-not (Test-Path $shortcut.IconLocation.Split(',')[0])) { throw "Shortcut icon is missing: $shortcutPath" }
+            [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcut)
+            [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell)
+          }
+          Write-Host "Installer copied the app and created valid desktop and Start Menu shortcuts."
       - name: Self-test launcher and executable from extracted ZIP
         shell: cmd
         timeout-minutes: 5

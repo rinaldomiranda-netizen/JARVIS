@@ -1,4 +1,4 @@
-﻿JARVIS DESKTOP PARA WINDOWS — LEIA-ME
+JARVIS DESKTOP PARA WINDOWS — LEIA-ME
 =====================================
 
 O que é
@@ -17,21 +17,28 @@ acessível pela rede, pelo Wi-Fi nem pela internet.
 
 Conteúdo do pacote
 ------------------
-  JARVIS-Desktop.exe   O programa do JARVIS.
-  Iniciar-JARVIS.cmd   Clique duas vezes aqui para iniciar.
-  Iniciar-JARVIS.ps1   Usado pelo Iniciar-JARVIS.cmd (não precisa abrir).
-  LEIA-ME.txt          Este arquivo.
+  JARVIS-Desktop.exe    O programa do JARVIS.
+  Instalar-JARVIS.cmd   Clique duas vezes para instalar e criar atalhos.
+  Instalar-JARVIS.ps1   Rotina de instalação (não precisa abrir).
+  Iniciar-JARVIS.cmd    Inicializador chamado pelo atalho da Área de Trabalho.
+  Iniciar-JARVIS.ps1    Inicializador seguro do agente.
+  LEIA-ME.txt           Este arquivo.
 
 
 Instalação
 ----------
-1. Baixe o ZIP e extraia TODOS os arquivos para uma pasta fixa,
-   por exemplo: Documentos\JARVIS
-   (não execute de dentro do ZIP).
-2. Opcional: clique com o botão direito em Iniciar-JARVIS.cmd >
-   Mostrar mais opções > Enviar para > Área de trabalho (criar atalho).
+1. Baixe o ZIP do artefato jarvis-desktop-windows e extraia TODOS os
+   arquivos para uma pasta temporária. Não execute dentro do ZIP.
+2. Clique duas vezes em Instalar-JARVIS.cmd.
+3. O JARVIS será instalado em %LOCALAPPDATA%\Programs\JARVIS.
+4. O instalador gera um ícone ARC e cria o atalho JARVIS na Área de
+   Trabalho e no Menu Iniciar.
+5. O JARVIS abre automaticamente quando a instalação termina.
 
-Não é preciso instalar Python nem mudar configurações do Windows.
+Para iniciar nas próximas vezes, clique duas vezes no ícone JARVIS da
+Área de Trabalho. Não é necessário Python nem acesso de administrador.
+Para atualizar, encerre o JARVIS pela tecla Q antes de executar o novo
+instalador. Nenhuma política permanente do Windows é alterada.
 
 
 Como usar
