@@ -175,7 +175,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         var visitedNodes = 0
 
         fun visit(node: AccessibilityNodeInfo?, depth: Int) {
-            if (node == null || depth > 12 || visitedNodes >= 160 || output.length >= maxChars) return
+            if (node == null || depth > 12 || visitedNodes >= 160 || output.length >= maxChars || !node.isVisibleToUser) return
             visitedNodes++
 
             // Skip sensitive/editable nodes and their descendants, not just their labels.
