@@ -9,6 +9,8 @@ import io
 import os
 import secrets
 import subprocess
+import webbrowser
+from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Literal
 
@@ -30,6 +32,9 @@ class PointAction(BaseModel):
     x: int = Field(ge=0)
     y: int = Field(ge=0)
     button: Literal["left", "right", "middle"] = "left"
+
+class UrlAction(BaseModel):
+    url: str = Field(min_length=8, max_length=2048)
 
 class LaunchAction(BaseModel):
     app: Literal["notepad", "calculator", "explorer"]
@@ -102,6 +107,17 @@ def hotkey(action: HotkeyAction, x_jarvis_token: str | None = Header(default=Non
         raise HTTPException(status_code=422, detail="Hotkey contains a key not in the allowlist.")
     pyautogui.hotkey(*keys)
     return {"ok": True, "action": "hotkey", "keys": keys}
+
+@app.post("/open-url")
+def open_url(action: UrlAction, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    parsed = urlsplit(action.url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise HTTPException(status_code=422, detail="Only valid http/https URLs are allowed.")
+    opened = webbrowser.open(action.url, new=2, autoraise=True)
+    if not opened:
+        raise HTTPException(status_code=500, detail="The default browser could not be opened.")
+    return {"ok": True, "action": "open-url", "host": parsed.hostname}
 
 @app.post("/open-app")
 def open_app(action: LaunchAction, x_jarvis_token: str | None = Header(default=None)):
