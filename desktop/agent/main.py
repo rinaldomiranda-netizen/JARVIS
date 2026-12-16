@@ -1,0 +1,104 @@
+"""JARVIS Desktop Control - local-only Windows prototype.
+
+This service deliberately binds to 127.0.0.1. It does not expose remote control
+on the network. Set JARVIS_CONTROL_TOKEN before starting it.
+"""
+from __future__ import annotations
+
+import io
+import os
+import secrets
+from typing import Literal
+
+import mss
+import pyautogui
+from fastapi import FastAPI, Header, HTTPException, Response
+from pydantic import BaseModel, Field
+
+HOST = "127.0.0.1"
+PORT = int(os.getenv("JARVIS_DESKTOP_PORT", "8765"))
+TOKEN = os.getenv("JARVIS_CONTROL_TOKEN", "")
+
+app = FastAPI(title="JARVIS Desktop Control", version="0.1.0")
+pyautogui.FAILSAFE = True
+pyautogui.PAUSE = 0.15
+
+class PointAction(BaseModel):
+    x: int = Field(ge=0)
+    y: int = Field(ge=0)
+    button: Literal["left", "right", "middle"] = "left"
+
+class TypeAction(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+class HotkeyAction(BaseModel):
+    keys: list[str] = Field(min_length=1, max_length=4)
+
+ALLOWED_KEYS = {
+    "enter", "tab", "esc", "space", "backspace", "delete",
+    "up", "down", "left", "right", "home", "end", "pageup", "pagedown",
+    "ctrl", "alt", "shift", "win", "c", "v", "x", "a", "s", "z", "y",
+    "f2", "f5"
+}
+
+def authorize(token: str | None) -> None:
+    if not TOKEN:
+        raise HTTPException(status_code=503, detail="Configure JARVIS_CONTROL_TOKEN before use.")
+    if not token or not secrets.compare_digest(token, TOKEN):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+@app.get("/status")
+def status():
+    return {"name": "JARVIS Desktop Control", "version": "0.1.0",
+            "host": HOST, "port": PORT, "authenticated": bool(TOKEN),
+            "failsafe": True, "scope": "local computer only"}
+
+@app.get("/screen")
+def screen(x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    with mss.mss() as capture:
+        monitor = capture.monitors[1]
+        shot = capture.grab(monitor)
+        from PIL import Image
+        image = Image.frombytes("RGB", shot.size, shot.rgb)
+        output = io.BytesIO()
+        image.save(output, format="JPEG", quality=80)
+    return Response(content=output.getvalue(), media_type="image/jpeg",
+                    headers={"Cache-Control": "no-store"})
+
+@app.post("/click")
+def click(action: PointAction, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    width, height = pyautogui.size()
+    if action.x >= width or action.y >= height:
+        raise HTTPException(status_code=422, detail="Coordinates are outside the screen.")
+    pyautogui.click(action.x, action.y, button=action.button)
+    return {"ok": True, "action": "click", "x": action.x, "y": action.y}
+
+@app.post("/type")
+def type_text(action: TypeAction, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    pyautogui.write(action.text, interval=0.01)
+    return {"ok": True, "action": "type", "characters": len(action.text)}
+
+@app.post("/hotkey")
+def hotkey(action: HotkeyAction, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    keys = [key.lower() for key in action.keys]
+    if any(key not in ALLOWED_KEYS for key in keys):
+        raise HTTPException(status_code=422, detail="Hotkey contains a key not in the allowlist.")
+    pyautogui.hotkey(*keys)
+    return {"ok": True, "action": "hotkey", "keys": keys}
+
+@app.post("/move")
+def move(action: PointAction, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    width, height = pyautogui.size()
+    if action.x >= width or action.y >= height:
+        raise HTTPException(status_code=422, detail="Coordinates are outside the screen.")
+    pyautogui.moveTo(action.x, action.y)
+    return {"ok": True, "action": "move", "x": action.x, "y": action.y}
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host=HOST, port=PORT, access_log=False)
