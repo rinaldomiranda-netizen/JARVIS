@@ -108,3 +108,39 @@ def test_open_url_uses_default_browser(monkeypatch):
         assert calls == ["https://example.com"]
     finally:
         main.TOKEN = old_token
+
+
+def test_list_dir_rejects_path_outside_home(monkeypatch, tmp_path):
+    old_token = main.TOKEN
+    try:
+        main.TOKEN = "test-token"
+        monkeypatch.setattr(main.Path, "home", lambda: tmp_path)
+        response = TestClient(main.app).post(
+            "/list-dir",
+            headers={"X-Jarvis-Token": "test-token"},
+            json={"path": "../"},
+        )
+        assert response.status_code == 403
+    finally:
+        main.TOKEN = old_token
+
+
+def test_list_dir_returns_entries_inside_home(monkeypatch, tmp_path):
+    old_token = main.TOKEN
+    try:
+        main.TOKEN = "test-token"
+        (tmp_path / "Documents").mkdir()
+        (tmp_path / "notes.txt").write_text("private content is not returned")
+        monkeypatch.setattr(main.Path, "home", lambda: tmp_path)
+        response = TestClient(main.app).post(
+            "/list-dir",
+            headers={"X-Jarvis-Token": "test-token"},
+            json={"path": "."},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert {"name": "Documents", "kind": "folder"} in data["entries"]
+        assert {"name": "notes.txt", "kind": "file"} in data["entries"]
+        assert "private content" not in response.text
+    finally:
+        main.TOKEN = old_token
