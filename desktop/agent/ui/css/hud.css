@@ -24,6 +24,7 @@
   --panel: rgba(18, 48, 70, .42); --panel2: rgba(10, 30, 46, .7);
   --floor: rgba(90, 210, 255, .16);
   --shadow: 0 0 22px rgba(70, 210, 255, .14);
+  --win-bg: rgba(10, 28, 44, .92);
 }
 [data-theme="claro"] {
   --bg0: #cfe3ec; --bg1: #e9f6fb; --bg2: #ffffff;
@@ -32,6 +33,7 @@
   --panel: rgba(255, 255, 255, .42); --panel2: rgba(255, 255, 255, .78);
   --floor: rgba(0, 110, 150, .16);
   --shadow: 0 0 18px rgba(0, 110, 160, .14);
+  --win-bg: rgba(236, 246, 250, .94);
 }
 
 /* cor do estado atual: muda reator, faixas e destaques */
@@ -227,6 +229,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .hud[data-auth="no"] .reactor-wrap { transform: translateY(-6%) scale(.92); }
 .hud.window-open .reactor-wrap { transform: scale(.82); filter: saturate(.8) brightness(.75); }
+.hud[data-auth].window-open .node { opacity: .12; pointer-events: none; }
 .reactor, .reactor-energy { position: absolute; inset: 0; width: 100%; height: 100%; }
 .reactor { color: rgb(var(--sc)); transition: color .7s; overflow: visible; }
 .reactor * { transition: stroke .7s, fill .7s; }
@@ -362,7 +365,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   100% { opacity: 1; transform: translate(-50%, -52%) perspective(1600px) rotateX(2deg); filter: none; }
 }
 @keyframes win-out { to { opacity: 0; transform: translate(-50%, -56%) perspective(1600px) rotateX(-10deg) scale(.96); filter: brightness(2) blur(2px); } }
-.win > .holo { display: flex; flex-direction: column; min-height: 0; max-height: inherit; padding: 16px 20px 18px; background: linear-gradient(160deg, var(--panel2), rgba(var(--c), .05) 55%, var(--panel2)); }
+.win > .holo { display: flex; flex-direction: column; min-height: 0; max-height: inherit; padding: 16px 20px 18px; background: linear-gradient(160deg, var(--panel2), rgba(var(--c), .05) 55%, var(--panel2)), var(--win-bg, rgba(4, 12, 22, .9)); }
 .win-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .win-head .holo-title { margin: 0; font-size: 14px; }
 .win-head .sub { font: 11px "Share Tech Mono", monospace; letter-spacing: .14em; color: var(--ink3); text-transform: uppercase; }

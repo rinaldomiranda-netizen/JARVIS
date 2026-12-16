@@ -95,7 +95,8 @@ def main() -> int:
             page = context.new_page()
             errors: list[str] = []
             page.on("pageerror", lambda error: errors.append(str(error)))
-            page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
+            console_errors: list[str] = []
+            page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
 
             def shot(name: str, note: str = "") -> None:
                 started = time.time()
@@ -211,7 +212,12 @@ def main() -> int:
                 print("Page errors:")
                 for error in errors:
                     print("  " + error)
-            (out / "preview-report.txt").write_text("\n".join(report + ["", "page errors: %d" % len(errors)] + errors),
+            if console_errors:
+                print("Console messages (expected refusals such as 422 are listed, not failures):")
+                for message in console_errors:
+                    print("  " + message)
+            (out / "preview-report.txt").write_text("\n".join(report + ["", "page errors: %d" % len(errors)] + errors
+                                                              + ["", "console errors: %d" % len(console_errors)] + console_errors),
                                                     encoding="utf-8")
             videos = list((out / "video").glob("*.webm"))
             if videos:

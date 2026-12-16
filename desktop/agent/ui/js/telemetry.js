@@ -64,13 +64,18 @@ export function createTelemetry(hud) {
     ctx.clearRect(0, 0, width, height);
     const list = cores && cores.length ? cores : [];
     if (!list.length) return;
-    const gap = 3, w = Math.max(2, (width - gap * (list.length - 1)) / list.length);
+    const gap = 4, w = Math.max(2, (width - gap * (list.length - 1)) / list.length);
+    const rgb = color(hud), segH = 3, segGap = 2, segments = Math.max(4, Math.floor(height / (segH + segGap)));
     list.forEach((value, i) => {
-      const h = Math.max(2, (height - 2) * value / 100);
-      ctx.fillStyle = `rgba(${color(hud)}, .14)`;
-      ctx.fillRect(i * (w + gap), 0, w, height);
-      ctx.fillStyle = value >= 90 ? 'rgba(255, 90, 110, .95)' : `rgba(${color(hud)}, .85)`;
-      ctx.fillRect(i * (w + gap), height - h, w, h);
+      const x = i * (w + gap), lit = Math.round(segments * value / 100);
+      for (let s = 0; s < segments; s++) {
+        const y = height - (s + 1) * (segH + segGap) + segGap;
+        const hot = s >= segments * .85;
+        ctx.fillStyle = s < lit
+          ? (hot ? 'rgba(255, 176, 90, .85)' : `rgba(${rgb}, ${.35 + .55 * s / segments})`)
+          : `rgba(${rgb}, .08)`;
+        ctx.fillRect(x, y, w, segH);
+      }
     });
   }
 
