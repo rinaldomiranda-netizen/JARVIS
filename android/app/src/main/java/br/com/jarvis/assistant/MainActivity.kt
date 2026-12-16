@@ -358,7 +358,7 @@ private fun JarvisApp() {
                         Text("APLICATIVO EM PRIMEIRO PLANO", style = MaterialTheme.typography.labelMedium, color = Color(0xFF6FCDEB))
                         Text(activeAppLabel, style = MaterialTheme.typography.bodyMedium)
                         Text("Somente o nome do pacote do aplicativo ativo é observado automaticamente. A leitura ocorre apenas quando você toca em LER TELA na etiqueta flutuante; campos editáveis e senhas são excluídos, e o conteúdo não é salvo nem enviado.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
-                        Text("Durante a sessão, uma pequena etiqueta flutuante JARVIS aparece sobre outros aplicativos. Toque nela para ler o texto visível do aplicativo em uso; depois volte ao JARVIS para consultar o resultado.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                        Text("Depois de ativar o serviço de acessibilidade, uma etiqueta flutuante JARVIS aparece sobre outros aplicativos durante a sessão. Toque em LER TELA para capturar o texto acessível e em PAUSAR para encerrar imediatamente. Volte ao JARVIS para consultar o resultado.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
                         Text(JarvisAccessibilityService.screenReadResult.value, style = MaterialTheme.typography.bodySmall, color = Color(0xFFD5EAF5))
 
                         Text("Para permitir toques, rolagem, navegação e digitação em aplicativos compatíveis, o proprietário precisa ativar manualmente o serviço do JARVIS nas configurações do Android. O serviço não é ativado sozinho.")
