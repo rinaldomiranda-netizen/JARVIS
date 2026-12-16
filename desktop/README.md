@@ -12,6 +12,7 @@ Este módulo inicia a implementação real do controle do computador Windows.
 - Movimento do ponteiro e rolagem vertical.
 - Abertura autenticada de Bloco de Notas, Calculadora e Explorador de Arquivos por lista permitida.
 - Abertura de endereços HTTP/HTTPS no navegador padrão, rejeitando outros esquemas.
+- Listagem autenticada de até 200 itens na pasta do usuário; bloqueia caminhos fora dela e não lê conteúdo dos arquivos.
 - Painel web local em `/` com captura de tela, modo clique/mover, digitação, atalhos, rolagem, abertura de aplicativos e URLs; todos os controles ficam bloqueados até autenticação.
 - Autenticação por token e limite de escuta em `127.0.0.1` (não expõe controle pela rede).
 - Failsafe do PyAutoGUI: mover o ponteiro ao canto superior esquerdo interrompe ações PyAutoGUI.
@@ -37,6 +38,7 @@ O painel ficará em `http://127.0.0.1:8765` e a API em `http://127.0.0.1:8765`. 
 - `GET /status` — estado básico, sem dados da tela.
 - `GET /screen` — captura da tela; exige cabeçalho `X-Jarvis-Token`.
 - `POST /click` — clique em coordenadas; exige token.
+- `POST /list-dir` — lista pastas/arquivos dentro da pasta do usuário, sem retornar conteúdo e bloqueando saída dessa pasta.
 - `POST /open-url` — abre URLs HTTP/HTTPS no navegador padrão; outros esquemas são recusados.
 - `POST /open-app` — abre somente Bloco de Notas, Calculadora ou Explorador de Arquivos por lista permitida; não usa shell.
 - `POST /scroll` — rolagem vertical limitada; exige token.
