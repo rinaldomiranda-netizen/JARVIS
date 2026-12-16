@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -50,6 +51,11 @@ private fun JarvisApp() {
     val context = LocalContext.current
     var sessionActive by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf("Pronto para iniciar. Permissões só serão solicitadas quando você tocar em ativar.") }
+    var accessibilityReady by remember { mutableStateOf(false) }
+    var targetX by remember { mutableStateOf("500") }
+    var targetY by remember { mutableStateOf("500") }
+    var textToType by remember { mutableStateOf("") }
+    var controlFeedback by remember { mutableStateOf("Verifique se o serviço JARVIS está ativado nas configurações.") }
     val permissionState = remember { mutableStateMapOf(
         "Câmera" to (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED),
         "Microfone" to (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED),
