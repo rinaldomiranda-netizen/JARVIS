@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Somente na versão debug: tela de teste usada pelos testes de instrumentação no emulador. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".FixtureActivity"
+            android:exported="false"
+            android:label="JARVIS teste"
+            android:windowSoftInputMode="stateHidden|adjustNothing" />
+    </application>
+</manifest>

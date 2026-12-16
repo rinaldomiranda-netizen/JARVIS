@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="jarvis_accessibility_description">Permite ao JARVIS executar toques, rolagem, navegação e digitação somente durante uma sessão autorizada pelo usuário.</string>
+    <string name="jarvis_accessibility_description">Permite ao JARVIS ler a tela atual, voltar, ir para o início, abrir recentes, tocar, rolar e digitar somente durante uma sessão iniciada por você. Um controle flutuante fica visível enquanto a sessão está ativa, com botões para pausar e encerrar. O JARVIS não lê campos de senha e não envia nada para a internet.</string>
 </resources>

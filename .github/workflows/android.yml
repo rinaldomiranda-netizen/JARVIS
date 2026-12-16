@@ -6,14 +6,27 @@ on:
     paths:
       - "android/**"
       - ".github/workflows/android.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Compilar APK e testes unitários
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,20 +47,114 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;36.0.0"
           yes | sdkmanager --licenses
 
-      - name: Download Gradle 9.6.0
-        run: |
-          curl --fail --location --retry 3 https://services.gradle.org/distributions/gradle-9.6.0-bin.zip --output /tmp/gradle.zip
-          unzip -q /tmp/gradle.zip -d /tmp
-          echo "/tmp/gradle-9.6.0/bin" >> "$GITHUB_PATH"
+      - name: Set up Gradle (valida o Gradle Wrapper)
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Compile debug APK
-        working-directory: android
-        run: gradle --no-daemon assembleDebug testDebugUnitTest
+      - name: Compilar APK, testes unitários e APK de testes
+        run: ./gradlew --no-daemon --stacktrace assembleDebug testDebugUnitTest assembleDebugAndroidTest
+
+      - name: SHA-256 do APK
+        run: |
+          cd app/build/outputs/apk/debug
+          sha256sum app-debug.apk | tee app-debug.apk.sha256
+          {
+            echo "### APK debug do JARVIS"
+            echo ""
+            echo "SHA-256: \`$(cut -d' ' -f1 app-debug.apk.sha256)\`"
+            echo ""
+            echo "Tamanho: $(stat -c %s app-debug.apk) bytes"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: jarvis-android-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/debug/app-debug.apk.sha256
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+
+      - name: Upload APK de testes
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-android-test-apk
+          path: android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload relatório dos testes unitários
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-android-unit-tests
+          path: android/app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 30
+
+  emulator:
+    name: Emulador (${{ matrix.name }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: telefone
+            profile: pixel_6
+            suite: full
+          - name: tela-pequena
+            profile: small_phone
+            suite: ui
+          - name: tablet
+            profile: pixel_tablet
+            suite: ui
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Baixar APK
+        uses: actions/download-artifact@v4
+        with:
+          name: jarvis-android-debug
+          path: android/app/build/outputs/apk/debug
+
+      - name: Baixar APK de testes
+        uses: actions/download-artifact@v4
+        with:
+          name: jarvis-android-test-apk
+          path: android/app/build/outputs/apk/androidTest/debug
+
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Rodar testes no emulador Android 14
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save -camera-back emulated -camera-front emulated
+          working-directory: android
+          script: bash scripts/run-emulator-tests.sh build/emulator-results ${{ matrix.suite }}
+
+      - name: Resumo
+        if: always()
+        run: |
+          echo "### Emulador ${{ matrix.name }} (${{ matrix.profile }})" >> "$GITHUB_STEP_SUMMARY"
+          cat android/build/emulator-results/summary.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "Sem resumo" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload resultados e prints do emulador
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-android-emulator-${{ matrix.name }}
+          path: android/build/emulator-results/
+          if-no-files-found: warn
+          retention-days: 30
