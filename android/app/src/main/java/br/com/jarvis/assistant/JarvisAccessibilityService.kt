@@ -7,8 +7,10 @@ import android.graphics.PixelFormat
 import android.graphics.Color as AndroidColor
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
+import android.widget.LinearLayout
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -19,7 +21,7 @@ import androidx.compose.runtime.mutableStateOf
  * this accessibility service in Android Settings.
  */
 class JarvisAccessibilityService : AccessibilityService() {
-    private var readOverlay: TextView? = null
+    private var readOverlay: View? = null
     private var windowManager: WindowManager? = null
 
     override fun onServiceConnected() {
@@ -44,6 +46,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         if (instance === this) {
             instance = null
             monitoringEnabled = false
+            sessionActive.value = false
             activeAppPackage.value = null
             screenReadResult.value = "Sessão de leitura encerrada."
         }
@@ -75,23 +78,48 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     private fun showReadOverlay() {
         if (readOverlay != null) return
-        val label = TextView(this).apply {
-            text = "JARVIS  ·  LER TELA"
-            textSize = 12f
-            setTextColor(AndroidColor.rgb(224, 249, 255))
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply {
                 setColor(AndroidColor.rgb(7, 30, 48))
                 cornerRadius = dp(18).toFloat()
                 setStroke(dp(1), AndroidColor.rgb(48, 196, 225))
             }
-            contentDescription = "JARVIS: tocar para ler o texto visível do aplicativo atual"
+            setPadding(dp(5), dp(4), dp(5), dp(4))
+        }
+
+        val readButton = TextView(this).apply {
+            text = "LER TELA"
+            textSize = 12f
+            setTextColor(AndroidColor.rgb(224, 249, 255))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            contentDescription = "JARVIS: ler texto visível do aplicativo atual"
             setOnClickListener {
                 val result = readCurrentScreenText()
                 screenReadResult.value = result ?: "Nenhum texto acessível foi encontrado. O aplicativo pode bloquear a leitura."
-                text = if (result.isNullOrBlank()) "JARVIS  ·  SEM TEXTO" else "JARVIS  ·  CAPTURADO"
+                text = if (result.isNullOrBlank()) "SEM TEXTO" else "CAPTURADO"
             }
         }
+        val pauseButton = TextView(this).apply {
+            text = "PAUSAR"
+            textSize = 12f
+            setTextColor(AndroidColor.rgb(255, 224, 224))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            contentDescription = "JARVIS: encerrar sessão e ocultar o controle flutuante"
+            background = GradientDrawable().apply {
+                setColor(AndroidColor.rgb(92, 34, 48))
+                cornerRadius = dp(14).toFloat()
+            }
+            setOnClickListener {
+                Companion.setSessionMonitoring(false)
+                screenReadResult.value = "Sessão encerrada pelo controle flutuante."
+            }
+        }
+        panel.addView(readButton)
+        panel.addView(pauseButton)
+
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -107,8 +135,8 @@ class JarvisAccessibilityService : AccessibilityService() {
         }
         try {
             windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-            windowManager?.addView(label, params)
-            readOverlay = label
+            windowManager?.addView(panel, params)
+            readOverlay = panel
         } catch (_: Exception) {
             readOverlay = null
         }
@@ -191,10 +219,12 @@ class JarvisAccessibilityService : AccessibilityService() {
             private set
 
         @Volatile var monitoringEnabled: Boolean = false
+        val sessionActive = mutableStateOf(false)
         val activeAppPackage = mutableStateOf<String?>(null)
         val screenReadResult = mutableStateOf("A leitura da tela ainda não foi solicitada.")
 
         fun setSessionMonitoring(enabled: Boolean) {
+            sessionActive.value = enabled
             monitoringEnabled = enabled
             if (!enabled) {
                 activeAppPackage.value = null
