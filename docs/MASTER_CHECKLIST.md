@@ -99,7 +99,7 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 
 ### 8.2 JARVIS Mobile Control (Android)
 
-**Evidência parcial adicional (`c8185b8`, `3b12305`, `36154e5`):** durante uma sessão iniciada pelo usuário e com o serviço de acessibilidade manualmente habilitado, o serviço identifica somente o pacote do aplicativo em primeiro plano e mostra seu rótulo no painel. O identificador fica em memória, não é persistido nem enviado; monitoramento é desativado ao encerrar a sessão ou quando o serviço é destruído. Ainda não interpreta conteúdo/telas nem executa fluxos contextuais entre aplicativos.
+**Evidência parcial adicional (`c8185b8`, `3b12305`, `36154e5`):** durante uma sessão iniciada pelo usuário e com o serviço de acessibilidade manualmente habilitado, o serviço identifica somente o pacote do aplicativo em primeiro plano e mostra seu rótulo no painel. O identificador fica em memória, não é persistido nem enviado; monitoramento é desativado ao encerrar a sessão ou quando o serviço é destruído. Foi acrescentada leitura de texto da tela somente sob comando explícito, por meio da árvore de acessibilidade, limitada a 160 nós/3.000 caracteres e excluindo nós editáveis/senha e seus descendentes (`2de3548`, `35667a3`, `7e5d261`). O texto é exibido temporariamente no app, sem persistência ou envio. Ainda não interpreta visualmente ícones/imagens, não executa fluxos contextuais entre aplicativos e não foi validado em aparelho real.
 - [ ] Visualização/espelhamento da tela do celular mediante autorização do usuário.
 - [ ] Interpretar aplicativos, textos, botões e telas exibidas.
 - [ ] Tocar, rolar, digitar e navegar em aplicativos compatíveis por mecanismo autorizado do Android.
