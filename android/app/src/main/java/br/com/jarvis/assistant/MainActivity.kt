@@ -302,7 +302,7 @@ private fun JarvisApp() {
                 ModuleStatus("Contexto e inteligência", "Planejado — orquestrador ainda não implementado")
                 ModuleStatus("Seta direcional 3D", "Planejado — depende do motor de navegação")
                 Spacer(Modifier.height(8.dp))
-                Text("Privacidade: prévia da câmera e consulta GPS são locais nesta etapa; nenhum áudio, imagem ou localização é enviado a um servidor.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                Text("Privacidade: câmera e GPS são processados localmente nesta etapa. O reconhecimento de fala é delegado ao serviço configurado no Android e pode depender da política desse provedor.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
                 Text("Versão 0.1.0 • Base Android", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
             }
         }
