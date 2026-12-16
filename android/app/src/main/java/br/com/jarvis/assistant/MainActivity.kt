@@ -10,6 +10,11 @@ import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import java.util.Locale
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.util.concurrent.Executors
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -66,6 +71,7 @@ private fun JarvisApp() {
     val context = LocalContext.current
     var sessionActive by remember { mutableStateOf(false) }
     var cameraActive by remember { mutableStateOf(false) }
+    var cameraText by remember { mutableStateOf("Aguardando texto visível na câmera.") }
     var locationText by remember { mutableStateOf("Localização ainda não consultada.") }
     var latitude by remember { mutableStateOf<Double?>(null) }
     var longitude by remember { mutableStateOf<Double?>(null) }
@@ -223,7 +229,9 @@ private fun JarvisApp() {
                             }
                         }) { Text(if (cameraActive) "Desligar câmera" else "Ativar prévia da câmera") }
                         if (cameraActive && sessionActive) {
-                            CameraPreviewPanel()
+                            CameraPreviewPanel(onTextDetected = { text -> cameraText = if (text.isBlank()) "Nenhum texto legível detectado." else text.take(500) })
+                            Text("LEITURA DE TEXTO NA CÂMERA", style = MaterialTheme.typography.labelMedium)
+                            Text(cameraText, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -306,7 +314,7 @@ private fun ModuleStatus(title: String, status: String) {
 
 
 @Composable
-private fun CameraPreviewPanel() {
+private fun CameraPreviewPanel(onTextDetected: (String) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewView = remember { PreviewView(context).apply {
@@ -316,6 +324,8 @@ private fun CameraPreviewPanel() {
     DisposableEffect(lifecycleOwner, previewView) {
         var provider: ProcessCameraProvider? = null
         var disposed = false
+        val analysisExecutor = Executors.newSingleThreadExecutor()
+        val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
             if (!disposed) {
@@ -323,9 +333,23 @@ private fun CameraPreviewPanel() {
                 val preview = Preview.Builder().build().also {
                     it.surfaceProvider = previewView.surfaceProvider
                 }
+                val analysis = ImageAnalysis.Builder()
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build()
+                analysis.setAnalyzer(analysisExecutor) { imageProxy ->
+                    val mediaImage = imageProxy.image
+                    if (mediaImage == null) {
+                        imageProxy.close()
+                    } else {
+                        val input = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
+                        textRecognizer.process(input)
+                            .addOnSuccessListener { result -> onTextDetected(result.text) }
+                            .addOnCompleteListener { imageProxy.close() }
+                    }
+                }
                 try {
                     provider?.unbindAll()
-                    provider?.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview)
+                    provider?.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
                 } catch (_: Exception) {
                     provider?.unbindAll()
                 }
@@ -334,6 +358,8 @@ private fun CameraPreviewPanel() {
         onDispose {
             disposed = true
             provider?.unbindAll()
+            textRecognizer.close()
+            analysisExecutor.shutdown()
         }
     }
     AndroidView(factory = { previewView }, modifier = Modifier.fillMaxWidth().height(240.dp))
