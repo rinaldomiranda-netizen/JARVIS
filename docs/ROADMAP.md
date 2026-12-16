@@ -1,44 +1,37 @@
-# Plano de desenvolvimento
+# JARVIS — Roadmap
 
 ## Fase 0 — Fundação
-- [x] Criar repositório privado independente.
-- [x] Registrar escopo, requisitos, arquitetura e princípios de segurança.
-- [ ] Definir licença e política de contribuição.
-- [ ] Auditar bibliotecas open source candidatas e suas licenças.
+- [x] Repositório privado e documentação inicial.
+- [x] Estrutura Android Kotlin/Compose criada.
+- [x] Workflow de CI para build e testes criado.
+- [ ] Build e testes aprovados em execução automatizada.
+- [ ] Política de licença definida após auditoria de dependências e referências open source.
 
-## Fase 1 — Aplicativo Android mínimo
-- [ ] Criar projeto Gradle Kotlin/Compose compilável.
-- [ ] Tela inicial e navegação funcional.
-- [ ] Estados reais de permissões e diagnóstico.
-- [ ] Testes unitários e build automatizado.
+## Fase 1 — Aplicativo Android funcional
+- [x] Tela inicial, sessão local e diagnóstico básico de permissões.
+- [ ] Wrapper Gradle oficial e compilação verificada.
+- [ ] Teste em dispositivo real e ajustes de acessibilidade.
+- [ ] Tratamento completo de negação permanente e retorno às configurações.
 
 ## Fase 2 — Voz
-- [ ] Avaliar STT/TTS e funcionamento offline.
-- [ ] Implementar ativação explícita, feedback e cancelamento.
-- [ ] Testar ruído, latência e acessibilidade.
+- [ ] Reconhecimento de fala e síntese de voz.
+- [ ] Comandos hands-free com controles explícitos.
 
-## Fase 3 — Localização e navegação
-- [ ] Avaliar provedores e custos para o Brasil.
-- [ ] Implementar localização com consentimento.
-- [ ] Integrar instruções de rota e recálculo.
-- [ ] Testar em percurso controlado, com motorista não interagindo com o aparelho.
+## Fase 3 — Navegação
+- [ ] GPS, mapas, rotas e instruções turn-by-turn.
+- [ ] Trânsito em tempo real via provedor.
+- [ ] Seta direcional 3D complementar.
 
 ## Fase 4 — Visão
-- [ ] Avaliar modelos e desempenho no dispositivo.
-- [ ] Implementar sessão de câmera com permissões e indicadores.
-- [ ] Medir FPS, latência, temperatura e bateria.
-- [ ] Testar detecções e falsos positivos em ambiente controlado.
+- [ ] CameraX e análise visual de placas, semáforos, faixas, cruzamentos e obstáculos.
+- [ ] Sessão contínua somente nos limites de permissões e políticas Android.
 
-## Fase 5 — Contexto e orientação
-- [ ] Combinar eventos de voz, visão, GPS e rota.
-- [ ] Aplicar regras de confiança e segurança.
-- [ ] Implementar orientação visual/3D complementar.
-- [ ] Testar cenários de falha e dados contraditórios.
+## Fase 5 — Contexto
+- [ ] Orquestração de voz, visão, localização, rota e conversa.
+- [ ] Memória configurável e testes integrados.
 
-## Fase 6 — Backend e expansão
-- [ ] Decidir se backend é realmente necessário.
-- [ ] Projetar autenticação, sincronização e retenção mínima.
-- [ ] Preparar abstrações para iOS.
-- [ ] Auditoria de segurança e testes de campo.
-
-**Critério de conclusão:** cada item só será marcado como concluído após implementação e evidência de teste.
+## Fase 6 — Segurança e distribuição
+- [ ] Auditoria de segurança, privacidade e licenças.
+- [ ] APK release assinado e testado.
+- [ ] Cliente de computador e pacote instalável.
+- [ ] Cliente iOS.
