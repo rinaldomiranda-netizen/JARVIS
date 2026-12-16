@@ -418,7 +418,7 @@ private fun JarvisApp() {
 private fun launchVoiceApp(context: android.content.Context, command: VoiceCommand): String {
     val intent = when (command) {
         VoiceCommand.OPEN_SETTINGS -> Intent(Settings.ACTION_SETTINGS)
-        VoiceCommand.OPEN_MAPS -> Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=mapa"))
+        VoiceCommand.OPEN_MAPS -> Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"))
         VoiceCommand.OPEN_BROWSER -> Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"))
         VoiceCommand.OPEN_CALCULATOR -> Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.APP_CALCULATOR")
         else -> return "Esse aplicativo não está na lista de comandos disponíveis."
