@@ -37,6 +37,9 @@ def test_dashboard_is_served():
     assert response.status_code == 200
     assert "JARVIS" in response.text
     assert "connect" in response.text
+    assert "open-app" in response.text
+    assert "open-url" in response.text
+    assert "Modo: clique" in response.text
 
 
 def test_scroll_requires_authentication():
