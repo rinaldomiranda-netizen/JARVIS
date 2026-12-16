@@ -61,6 +61,10 @@ class JarvisAccessibilityService : AccessibilityService() {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         if (JarvisSession.state.value == SessionState.INACTIVE) return
         val pkg = event.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return
+        // Só conta a janela que o usuário está usando de fato. Painéis que outros apps desenham por
+        // cima da tela inicial (ex.: o feed do Google) não viram o "app em primeiro plano".
+        val activePkg = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+        if (activePkg != null && activePkg != pkg) return
         val launchable = launchableCache.getOrPut(pkg) { AppCatalog.isLaunchable(this, pkg) }
         if (launchable) JarvisSession.onForegroundApp(pkg)
     }
