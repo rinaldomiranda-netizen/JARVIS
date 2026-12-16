@@ -28,6 +28,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,10 +37,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -54,8 +60,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
@@ -126,19 +137,22 @@ private fun JarvisApp() {
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = Color(0xFF54D6C8),
-        secondary = Color(0xFF8AA9FF),
-        background = Color(0xFF08111F),
-        surface = Color(0xFF111E30)
+        primary = Color(0xFF42D9F5),
+        secondary = Color(0xFF658BFF),
+        background = Color(0xFF050B16),
+        surface = Color(0xFF0D1929),
+        surfaceVariant = Color(0xFF13243A),
+        onSurface = Color(0xFFEAF7FF)
     )) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF08111F)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF050B16)) {
             Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                modifier = Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(Color(0xFF081629), Color(0xFF050B16), Color(0xFF07101D)))
+                ).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("JARVIS", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF54D6C8))
-                Text("Assistente pessoal inteligente", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                Card(modifier = Modifier.fillMaxWidth()) {
+                JarvisHero(active = sessionActive, status = if (sessionActive) "SISTEMA ONLINE" else "SISTEMA EM ESPERA")
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B2D))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(if (sessionActive) "SESSÃO ATIVA" else "SESSÃO ENCERRADA", style = MaterialTheme.typography.titleLarge)
                         Text(statusMessage)
@@ -309,6 +323,85 @@ private fun JarvisApp() {
                 Text("Versão 0.1.0 • Base Android", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
             }
         }
+    }
+}
+
+@Composable
+private fun JarvisHero(active: Boolean, status: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1B7794).copy(alpha = 0.55f), RoundedCornerShape(28.dp)),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF08192B))
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth()
+                .background(Brush.linearGradient(listOf(Color(0xFF102D49), Color(0xFF071321), Color(0xFF0B2034))))
+                .padding(20.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("J.A.R.V.I.S.", color = Color(0xFFE7FAFF), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("INTELLIGENT ASSISTANT", color = Color(0xFF6FCDEB), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text("v0.1.0", color = Color(0xFF6E91A8), style = MaterialTheme.typography.labelSmall)
+                }
+                JarvisEnergyCore(active = active)
+                Text(status, color = if (active) Color(0xFF62F2D0) else Color(0xFF82B8D4), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    if (active) "Pronto para receber comandos" else "Inteligência pessoal • Voz • Visão • Controle",
+                    color = Color(0xFFA8C6D8), style = MaterialTheme.typography.bodySmall
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    HeroMetric("VOICE", "READY")
+                    HeroMetric("VISION", if (active) "STANDBY" else "OFF")
+                    HeroMetric("GPS", "LOCAL")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun JarvisEnergyCore(active: Boolean) {
+    Box(Modifier.size(156.dp), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = this.center
+            val base = size.minDimension / 2f
+            drawCircle(Color(0xFF0B4967).copy(alpha = 0.18f), radius = base * 0.94f)
+            drawCircle(Color(0xFF2BD9F4).copy(alpha = 0.18f), radius = base * 0.82f, style = Stroke(width = 2.dp.toPx()))
+            drawCircle(Color(0xFF2BD9F4).copy(alpha = 0.65f), radius = base * 0.68f, style = Stroke(width = 1.4.dp.toPx()))
+            drawCircle(Color(0xFF6E9EFF).copy(alpha = 0.5f), radius = base * 0.52f, style = Stroke(width = 5.dp.toPx()))
+            drawCircle(Color(0xFF31DDF5).copy(alpha = if (active) 0.20f else 0.10f), radius = base * 0.38f)
+            drawCircle(Color(0xFF75F3FF).copy(alpha = 0.95f), radius = base * 0.20f)
+            drawCircle(Color.White.copy(alpha = 0.85f), radius = base * 0.07f)
+            for (i in 0 until 36) {
+                rotate(i * 10f, pivot = center) {
+                    drawLine(
+                        Color(0xFF65DFF8).copy(alpha = if (i % 3 == 0) 0.9f else 0.28f),
+                        start = androidx.compose.ui.geometry.Offset(center.x, center.y - base * 0.89f),
+                        end = androidx.compose.ui.geometry.Offset(center.x, center.y - base * if (i % 3 == 0) 0.78f else 0.84f),
+                        strokeWidth = if (i % 3 == 0) 2.dp.toPx() else 1.dp.toPx()
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroMetric(label: String, value: String) {
+    Column(
+        modifier = Modifier.weight(1f).background(Color(0xFF10263A), RoundedCornerShape(12.dp)).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(label, color = Color(0xFF719BB4), style = MaterialTheme.typography.labelSmall)
+        Text(value, color = Color(0xFFD9F7FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
     }
 }
 
