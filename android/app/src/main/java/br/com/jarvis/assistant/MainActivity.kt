@@ -86,6 +86,7 @@ private fun JarvisApp() {
     var sessionActive by remember { mutableStateOf(false) }
     var cameraActive by remember { mutableStateOf(false) }
     var cameraText by remember { mutableStateOf("Aguardando texto visível na câmera.") }
+    var screenText by remember { mutableStateOf("A leitura da tela ainda não foi solicitada.") }
     var locationText by remember { mutableStateOf("Localização ainda não consultada.") }
     var latitude by remember { mutableStateOf<Double?>(null) }
     var longitude by remember { mutableStateOf<Double?>(null) }
@@ -355,7 +356,14 @@ private fun JarvisApp() {
                         }
                         Text("APLICATIVO EM PRIMEIRO PLANO", style = MaterialTheme.typography.labelMedium, color = Color(0xFF6FCDEB))
                         Text(activeAppLabel, style = MaterialTheme.typography.bodyMedium)
-                        Text("Somente o nome do pacote do aplicativo ativo é observado durante uma sessão iniciada. Conteúdo da tela não é armazenado nem enviado.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                        Text("Somente o nome do pacote do aplicativo ativo é observado automaticamente. A leitura de texto abaixo ocorre apenas quando você pressiona o botão; campos editáveis e senhas são excluídos, e o conteúdo não é salvo nem enviado.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                        OutlinedButton(enabled = sessionActive && accessibilityReady, onClick = {
+                            val result = JarvisAccessibilityService.instance?.readCurrentScreenText()
+                            screenText = result ?: "Nenhum texto acessível foi encontrado nesta tela, ou o aplicativo bloqueia a leitura."
+                        }) { Text("Ler texto da tela atual") }
+                        if (screenText != "A leitura da tela ainda não foi solicitada.") {
+                            Text(screenText, style = MaterialTheme.typography.bodySmall, color = Color(0xFFD5EAF5))
+                        }
 
                         Text("Para permitir toques, rolagem, navegação e digitação em aplicativos compatíveis, o proprietário precisa ativar manualmente o serviço do JARVIS nas configurações do Android. O serviço não é ativado sozinho.")
                         Button(onClick = {
