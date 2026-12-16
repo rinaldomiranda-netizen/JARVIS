@@ -46,7 +46,7 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 
 **Evidência parcial de implementação:** prévia ao vivo da câmera traseira via CameraX, exibida somente durante sessão ativa e após permissão explícita; OCR local com ML Kit para leitura de textos visíveis; imagem não é enviada a servidor. Semáforos, faixas e obstáculos continuam pendentes. Ainda sem build ou teste em aparelho; itens permanecem pendentes. Commits: `e969f70`, `bd6eb55`, `17acd8a`.
 
-**Evidência parcial de implementação:** consulta pontual da localização pelo Fused Location Provider após ação do usuário, com permissão, exibição de latitude/longitude e abertura da posição em aplicativo de mapas. Não há rastreamento contínuo, rota turn-by-turn nem dados de trânsito. Ainda sem build/teste em aparelho. Commit: `20f66ec`.
+**Evidência parcial de implementação:** consulta pontual da localização pelo Fused Location Provider após ação do usuário, com permissão, exibição de latitude/longitude, abertura da posição no mapa e envio de destino/rota de carro ao Google Maps usando a posição atual. O cálculo e o trânsito ainda ficam no aplicativo externo; não há navegação interna nem rastreamento contínuo. Ainda sem build/teste em aparelho. Commits: `20f66ec`, `3298d2c`.
 
 ## 5. GPS, rotas e trânsito
 - [ ] Localização com consentimento e precisão configurável.
