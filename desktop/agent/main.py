@@ -33,6 +33,9 @@ class PointAction(BaseModel):
     y: int = Field(ge=0)
     button: Literal["left", "right", "middle"] = "left"
 
+class ItemAction(BaseModel):
+    path: str = Field(min_length=1, max_length=1000)
+
 class DirectoryAction(BaseModel):
     path: str = Field(default=".", max_length=1000)
 
@@ -110,6 +113,27 @@ def hotkey(action: HotkeyAction, x_jarvis_token: str | None = Header(default=Non
         raise HTTPException(status_code=422, detail="Hotkey contains a key not in the allowlist.")
     pyautogui.hotkey(*keys)
     return {"ok": True, "action": "hotkey", "keys": keys}
+
+@app.post("/open-item")
+def open_item(action: ItemAction, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    home = Path.home().resolve()
+    target = (home / action.path).resolve()
+    if not target.is_relative_to(home):
+        raise HTTPException(status_code=403, detail="Item is outside the user home folder.")
+    if not target.exists():
+        raise HTTPException(status_code=404, detail="Item not found.")
+    if not target.is_dir() and target.suffix.lower() not in {
+        ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+        ".txt", ".md", ".csv", ".png", ".jpg", ".jpeg", ".webp",
+        ".mp3", ".wav", ".mp4"
+    }:
+        raise HTTPException(status_code=415, detail="This file type is not allowed to open through JARVIS.")
+    try:
+        os.startfile(str(target))
+    except (OSError, AttributeError) as error:
+        raise HTTPException(status_code=500, detail=f"Could not open item: {error}") from error
+    return {"ok": True, "action": "open-item", "name": target.name}
 
 @app.post("/list-dir")
 def list_directory(action: DirectoryAction, x_jarvis_token: str | None = Header(default=None)):
