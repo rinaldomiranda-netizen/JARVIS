@@ -120,7 +120,7 @@ def main() -> int:
                 return False
 
             page.goto(url)
-            page.wait_for_function("document.getElementById('boot').classList.contains('done')", timeout=20000)
+            page.wait_for_selector("#boot.done", state="attached", timeout=20000)
             time.sleep(1.2)
             shot("01-inicio-autorizacao", "boot finished, waiting for the key")
 
