@@ -33,6 +33,9 @@ class PointAction(BaseModel):
     y: int = Field(ge=0)
     button: Literal["left", "right", "middle"] = "left"
 
+class DirectoryAction(BaseModel):
+    path: str = Field(default=".", max_length=1000)
+
 class UrlAction(BaseModel):
     url: str = Field(min_length=8, max_length=2048)
 
@@ -107,6 +110,27 @@ def hotkey(action: HotkeyAction, x_jarvis_token: str | None = Header(default=Non
         raise HTTPException(status_code=422, detail="Hotkey contains a key not in the allowlist.")
     pyautogui.hotkey(*keys)
     return {"ok": True, "action": "hotkey", "keys": keys}
+
+@app.post("/list-dir")
+def list_directory(action: DirectoryAction, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    home = Path.home().resolve()
+    target = (home / action.path).resolve()
+    if not target.is_relative_to(home):
+        raise HTTPException(status_code=403, detail="Directory is outside the user home folder.")
+    if not target.exists() or not target.is_dir():
+        raise HTTPException(status_code=404, detail="Directory not found.")
+    entries = []
+    try:
+        for child in sorted(target.iterdir(), key=lambda item: (not item.is_dir(), item.name.lower())):
+            if child.name.startswith("."):
+                continue
+            entries.append({"name": child.name, "kind": "folder" if child.is_dir() else "file"})
+            if len(entries) >= 200:
+                break
+    except OSError as error:
+        raise HTTPException(status_code=403, detail=f"Cannot list directory: {error}") from error
+    return {"ok": True, "path": str(target.relative_to(home)) or ".", "entries": entries}
 
 @app.post("/open-url")
 def open_url(action: UrlAction, x_jarvis_token: str | None = Header(default=None)):
