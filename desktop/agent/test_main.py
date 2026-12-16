@@ -47,3 +47,30 @@ def test_scroll_requires_authentication():
         assert response.status_code == 503
     finally:
         main.TOKEN = old_token
+
+
+def test_open_app_requires_authentication():
+    old_token = main.TOKEN
+    try:
+        main.TOKEN = ""
+        response = TestClient(main.app).post("/open-app", json={"app": "notepad"})
+        assert response.status_code == 503
+    finally:
+        main.TOKEN = old_token
+
+
+def test_open_app_uses_allowlisted_command(monkeypatch):
+    old_token = main.TOKEN
+    calls = []
+    try:
+        main.TOKEN = "test-token"
+        monkeypatch.setattr(main.subprocess, "Popen", lambda command, shell: calls.append((command, shell)))
+        response = TestClient(main.app).post(
+            "/open-app",
+            headers={"X-Jarvis-Token": "test-token"},
+            json={"app": "notepad"},
+        )
+        assert response.status_code == 200
+        assert calls == [(["notepad.exe"], False)]
+    finally:
+        main.TOKEN = old_token
