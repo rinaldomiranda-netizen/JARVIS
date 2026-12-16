@@ -10,7 +10,7 @@ Este módulo inicia a implementação real do controle do computador Windows.
 - Digitação de texto.
 - Atalhos de teclado por lista permitida.
 - Movimento do ponteiro e rolagem vertical.
-- Abertura autenticada de Bloco de Notas, Calculadora e Explorador de Arquivos por lista permitida.\n- Painel web local em `/` com captura de tela, clique por coordenadas, digitação, atalhos e rolagem; todos os controles chamam a API autenticada.
+- Abertura autenticada de Bloco de Notas, Calculadora e Explorador de Arquivos por lista permitida.\n- Abertura de endereços HTTP/HTTPS no navegador padrão, rejeitando outros esquemas.\n- Painel web local em `/` com captura de tela, clique por coordenadas, digitação, atalhos e rolagem; todos os controles chamam a API autenticada.
 - Autenticação por token e limite de escuta em `127.0.0.1` (não expõe controle pela rede).
 - Failsafe do PyAutoGUI: mover o ponteiro ao canto superior esquerdo interrompe ações PyAutoGUI.
 
@@ -34,7 +34,7 @@ O painel ficará em `http://127.0.0.1:8765` e a API em `http://127.0.0.1:8765`. 
 - `GET /` — painel web local; exige token para executar ações.\n- `GET /status` — estado básico, sem dados da tela.
 - `GET /screen` — captura da tela; exige cabeçalho `X-Jarvis-Token`.
 - `POST /click` — clique em coordenadas; exige token.
-- `POST /open-app` — abre somente Bloco de Notas, Calculadora ou Explorador de Arquivos por lista permitida; não usa shell.\n- `POST /scroll` — rolagem vertical limitada; exige token.\n- `POST /open-app` — abre aplicativos Windows permitidos; exige token.\n- `POST /move` — mover ponteiro; exige token.
+- `POST /open-url` — abre URLs HTTP/HTTPS no navegador padrão; outros esquemas são recusados.\n- `POST /open-app` — abre somente Bloco de Notas, Calculadora ou Explorador de Arquivos por lista permitida; não usa shell.\n- `POST /scroll` — rolagem vertical limitada; exige token.\n- `POST /open-app` — abre aplicativos Windows permitidos; exige token.\n- `POST /move` — mover ponteiro; exige token.
 - `POST /type` — digitar texto; exige token.
 - `POST /hotkey` — atalhos permitidos; exige token.
 
