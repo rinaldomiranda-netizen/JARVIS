@@ -83,10 +83,16 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [ ] Instruções de instalação e atualização.
 
 ## 10. Referências open source para auditoria
-- [ ] Auditar PersonalJarvis (orquestração) antes de reutilizar qualquer código.
-- [ ] Auditar RustamovAkrom/Jarvis como referência de arquitetura desktop.
-- [ ] Auditar Open.Jarvis como referência de segurança.
-- [ ] Confirmar licenças e dependências antes de copiar ou distribuir.
+- [ ] Auditar `tbckdev/PersonalJarvis` (orquestração, voz, memória e plugins).
+- [ ] Auditar `RustamovAkrom/Jarvis` (referência de arquitetura desktop).
+- [ ] Auditar `Chivaspro/JARVIS2-OS` (visão, voz e automação; licença não comercial exige cuidado).
+- [ ] Auditar `isair/jarvis` (arquitetura local-first e privacidade; confirmar licença).
+- [ ] Auditar `dmrr35/Open.Jarvis` (segurança e automação desktop).
+- [ ] Auditar `jgm-source/jarvis-opensource` (fork em português; licença não comercial exige cuidado).
+- [ ] Auditar `matheusmoreira88/jarvis-ai` (português, voz/visão e armazenamento local).
+- [ ] Auditar `bertrandmbanwi/Jarvis`.
+- [ ] Auditar `134ertel/jarvis`.
+- [ ] Confirmar licenças, atividade, dependências e segurança antes de copiar ou distribuir.
 - [ ] Não incorporar código CC BY-NC em produto comercial sem autorização.
 
 ## Regras de conclusão
