@@ -160,6 +160,11 @@ private fun JarvisApp() {
                         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
                     accessibilityReady = JarvisAccessibilityService.instance != null
+                    if (sessionActive && accessibilityReady) {
+                        JarvisAccessibilityService.setSessionMonitoring(true)
+                    } else if (!sessionActive || !accessibilityReady) {
+                        JarvisAccessibilityService.setSessionMonitoring(false)
+                    }
                     if (!permissionState["Câmera"]!!) {
                         cameraActive = false
                     }
