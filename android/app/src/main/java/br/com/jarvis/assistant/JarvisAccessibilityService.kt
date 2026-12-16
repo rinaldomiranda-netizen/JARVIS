@@ -77,17 +77,18 @@ class JarvisAccessibilityService : AccessibilityService() {
             if (node == null || depth > 12 || visitedNodes >= 160 || output.length >= maxChars) return
             visitedNodes++
 
-            if (!node.isPassword && !node.isEditable) {
-                val candidates = listOf(
-                    node.text?.toString()?.trim().orEmpty(),
-                    node.contentDescription?.toString()?.trim().orEmpty()
-                )
-                candidates.forEach { value ->
-                    if (value.isNotBlank() && seen.add(value)) {
-                        if (output.isNotEmpty()) output.append('\n')
-                        val remaining = maxChars - output.length
-                        if (remaining > 0) output.append(value.take(remaining))
-                    }
+            // Skip sensitive/editable nodes and their descendants, not just their labels.
+            if (node.isPassword || node.isEditable) return
+
+            val candidates = listOf(
+                node.text?.toString()?.trim().orEmpty(),
+                node.contentDescription?.toString()?.trim().orEmpty()
+            )
+            candidates.forEach { value ->
+                if (value.isNotBlank() && seen.add(value)) {
+                    if (output.isNotEmpty()) output.append('\n')
+                    val remaining = maxChars - output.length
+                    if (remaining > 0) output.append(value.take(remaining))
                 }
             }
 
