@@ -72,6 +72,9 @@ object TestSupport {
         automation // garante a conexão que mantém os serviços de acessibilidade ligados
         JarvisAccessibilityService.instance?.let { return it }
         val component = "${context.packageName}/${JarvisAccessibilityService::class.java.name}"
+        // Desliga e liga de novo: o Android só reconecta o serviço quando a configuração muda.
+        shell("settings delete secure enabled_accessibility_services")
+        SystemClock.sleep(1000)
         shell("settings put secure enabled_accessibility_services $component")
         shell("settings put secure accessibility_enabled 1")
         if (!waitUntil(45_000) { JarvisAccessibilityService.instance != null }) {

@@ -25,7 +25,12 @@ class LocationTest {
     @After
     fun restore() { shell("cmd location set-location-enabled true") }
 
+    /** Pedido feito com o JARVIS na tela, como o dono faz; o Android só entrega posição a apps em primeiro plano. */
     private fun request(): LocationController.Status {
+        if (TestSupport.foregroundPackage() != context.packageName) {
+            TestSupport.launchJarvis()
+            waitUntil(10_000) { TestSupport.foregroundPackage() == context.packageName }
+        }
         TestSupport.instrumentation.runOnMainSync { LocationController.request(context) { } }
         waitUntil(60_000, 500) { LocationController.status.value.kind != LocationController.Kind.SEARCHING }
         return LocationController.status.value

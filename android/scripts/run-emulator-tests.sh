@@ -62,6 +62,11 @@ if [ "$SUITE" = "full" ]; then
   # 2) Liga o serviço de acessibilidade como o proprietário faria e roda o restante.
   adb shell settings put secure enabled_accessibility_services "$PKG/$PKG.JarvisAccessibilityService"
   adb shell settings put secure accessibility_enabled 1
+  sleep 8
+  echo "== Acessibilidade antes dos testes =="
+  adb shell settings get secure enabled_accessibility_services
+  adb shell dumpsys accessibility | grep -iE "jarvis|Bound services|Enabled services|Binding services|Crashed|touch exploration|ui automation" | head -30
+  adb logcat -d -s JarvisA11y:I | tail -5
   run_instrumentation "testes-instrumentados" -e notClass "$PKG.PermissionDeniedTest"
 else
   run_instrumentation "testes-interface" -e class "$PKG.MainScreenTest"
@@ -73,7 +78,14 @@ adb logcat -d -s JarvisTest:I TestRunner:I AndroidRuntime:E > "$OUT/logcat-teste
 adb logcat -d -b crash > "$OUT/logcat-crash.txt" 2>&1 || true
 ls -1 "$OUT/screenshots" > "$OUT/screenshots.txt" 2>/dev/null || true
 echo "== Registro dos testes (logcat JarvisTest) =="
-grep -v "^---" "$OUT/logcat-testes.txt" | cut -c1-400 | tail -n 150
+adb logcat -d -s JarvisTest:I JarvisA11y:I | grep -v "^---" | cut -c1-300 | head -n 400
+echo "== Falhas (TestRunner) =="
+grep -E "TestRunner: (started|finished|failed)" "$OUT/logcat-testes.txt" | cut -c1-200 | tail -n 80
+echo "== Acessibilidade depois dos testes =="
+adb shell settings get secure enabled_accessibility_services
+adb shell dumpsys accessibility | grep -iE "jarvis|Bound services|Enabled services|Binding services|Crashed|ui automation" | head -30
+echo "== Câmera (logcat) =="
+adb logcat -d | grep -iE "CameraX|Camera2CameraImpl|CameraService|EmulatedCamera|camera.provider" | tail -n 60 | cut -c1-300
 cat "$OUT/screenshots.txt"
 cat "$OUT/summary.txt"
 exit $FAILED

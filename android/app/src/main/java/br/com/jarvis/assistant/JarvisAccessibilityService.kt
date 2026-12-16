@@ -48,6 +48,7 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        android.util.Log.i("JarvisA11y", "serviço de acessibilidade conectado")
         instance = this
         connected.value = true
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -67,6 +68,7 @@ class JarvisAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
+        android.util.Log.i("JarvisA11y", "serviço de acessibilidade encerrado")
         removeOverlay()
         if (instance === this) {
             instance = null
