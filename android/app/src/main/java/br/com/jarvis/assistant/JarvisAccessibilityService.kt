@@ -63,8 +63,17 @@ class JarvisAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return
         // Só conta a janela que o usuário está usando de fato. Painéis que outros apps desenham por
         // cima da tela inicial (ex.: o feed do Google) não viram o "app em primeiro plano".
-        val activePkg = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
-        if (activePkg != null && activePkg != pkg) return
+        // A janela ativa pode demorar alguns milissegundos para trocar, então conferimos de novo.
+        if (activeWindowPackage() == pkg) acceptForeground(pkg)
+        else mainHandler.postDelayed({ if (activeWindowPackage() == pkg) acceptForeground(pkg) }, 400)
+    }
+
+    private val mainHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+
+    private fun activeWindowPackage(): String? = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+
+    private fun acceptForeground(pkg: String) {
+        if (JarvisSession.state.value == SessionState.INACTIVE) return
         val launchable = launchableCache.getOrPut(pkg) { AppCatalog.isLaunchable(this, pkg) }
         if (launchable) JarvisSession.onForegroundApp(pkg)
     }
