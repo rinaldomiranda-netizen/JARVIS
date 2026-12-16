@@ -90,7 +90,7 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [ ] Indicador visível de compartilhamento/controle ativo e comando imediato para pausar/desconectar.
 - [ ] Testes reais em Windows; registrar limitações por sistema operacional e aplicativo.
 
-**Evidência parcial de implementação (não equivale a conclusão):** agente Python local com captura de tela, autenticação por token, clique, movimento, digitação, atalhos e rolagem; painel web local em `desktop/agent/dashboard.html`. O GitHub Actions encerra em `startup_failure` antes de criar jobs, então nenhum teste foi executado e os itens permanecem pendentes. Commits: `9f8d819`, `4ec7658`, `46b0ea7`.
+**Evidência parcial de implementação (não equivale a conclusão):** agente Python local com captura de tela, autenticação por token, clique, movimento, digitação, atalhos, rolagem, abertura de três aplicativos Windows permitidos e URLs HTTP/HTTPS; painel web local em `desktop/agent/dashboard.html`. O GitHub Actions encerra em `startup_failure` antes de criar jobs, então nenhum teste foi executado e os itens permanecem pendentes. Commits: `9f8d819`, `4ec7658`, `46b0ea7`, `2e61619`, `a0b444b`, `13b14b1`, `ce92f3f`, `2289013`, `524a186`, `b686010`, `ab979df`.
 
 ### 8.2 JARVIS Mobile Control (Android)
 - [ ] Visualização/espelhamento da tela do celular mediante autorização do usuário.
