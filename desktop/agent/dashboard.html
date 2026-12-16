@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JARVIS • Controle do computador</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,Arial}*{box-sizing:border-box}body{margin:0;background:#0a1020;color:#e8eefc}header{padding:22px 24px;border-bottom:1px solid #26334c;background:#101a2e}h1{margin:0;font-size:22px}header p{margin:6px 0 0;color:#9fb0ce;font-size:13px}.wrap{max-width:1200px;margin:auto;padding:20px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px}.panel{background:#111d32;border:1px solid #293a58;border-radius:14px;padding:16px}.screen{width:100%;min-height:180px;background:#070b13;border:1px solid #344765;border-radius:8px;object-fit:contain;cursor:crosshair}.muted{color:#9fb0ce;font-size:13px}.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}input,textarea,button{font:inherit;border-radius:8px;border:1px solid #3a4e70;padding:10px;background:#0b1425;color:#eef4ff}input,textarea{width:100%}button{cursor:pointer;background:#1b3760}button:hover{background:#28518a}button:disabled{opacity:.5;cursor:not-allowed}.danger{background:#542b38}.status{padding:9px 11px;border-radius:8px;background:#172943;margin:10px 0;font-size:13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.small{font-size:12px}.controls button{min-width:42px}.log{max-height:180px;overflow:auto;white-space:pre-wrap;font-size:12px;color:#b6c7e4}.wide{grid-column:1/-1}@media(max-width:800px){.wrap{grid-template-columns:1fr;padding:12px}}
+</style></head>
+<body>
+<header><h1>JARVIS <span style="color:#77b8ff">/ Desktop Control</span></h1><p>Controle local do computador • sessão autorizada • sem acesso remoto pela rede</p></header>
+<main class="wrap">
+<section class="panel"><h2>Visualização da tela</h2><div class="status" id="state">Desconectado. Informe o token para iniciar.</div>
+<div class="row"><button id="connect">Conectar sessão</button><button id="refresh" disabled>Atualizar tela</button><button id="disconnect" class="danger" disabled>Desconectar</button></div>
+<img id="screen" class="screen" alt="A captura da tela aparecerá aqui">
+<p class="muted">Clique na imagem para posicionar o ponteiro e executar um clique. A imagem é capturada somente quando você solicita.</p>
+</section>
+<aside class="panel"><h2>Acesso protegido</h2><label class="muted" for="token">Token local de controle</label><input id="token" type="password" autocomplete="off" placeholder="Cole o token configurado no computador">
+<p class="muted small">O token fica apenas nesta aba enquanto a página estiver aberta. Nunca compartilhe esse código.</p>
+<h3>Teclado</h3><textarea id="typing" rows="3" placeholder="Texto para digitar no computador"></textarea><button id="type" disabled>Digitar texto</button>
+<h3>Atalhos rápidos</h3><div class="grid controls"><button data-keys="ctrl,s">Ctrl + S</button><button data-keys="ctrl,c">Ctrl + C</button><button data-keys="ctrl,v">Ctrl + V</button><button data-keys="alt,tab">Alt + Tab</button><button data-keys="win">Tecla Windows</button><button data-keys="esc">Esc</button></div>
+<h3>Roda do mouse</h3><div class="row"><button id="up" disabled>Rolar ↑</button><button id="down" disabled>Rolar ↓</button></div>
+</aside>
+<section class="panel wide"><h2>Registro desta sessão</h2><div class="log" id="log">Nenhuma ação executada.</div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let token='',connected=false;
+function log(s){$('log').textContent=new Date().toLocaleTimeString()+' • '+s+'\n'+$('log').textContent}
+function state(s){$('state').textContent=s}
+async function api(path,method='GET',body){const headers={'X-Jarvis-Token':token};if(body){headers['Content-Type']='application/json'}const r=await fetch(path,{method,headers,body:body?JSON.stringify(body):undefined,cache:'no-store'});if(!r.ok){let msg='HTTP '+r.status;try{msg=(await r.json()).detail||msg}catch{}throw Error(msg)}return r}
+async function connect(){token=$('token').value.trim();if(!token){state('Informe o token antes de conectar.');return}try{const r=await api('/screen');const blob=await r.blob();$('screen').src=URL.createObjectURL(blob);connected=true;setEnabled(true);state('Sessão conectada. Captura sob demanda.');log('Sessão autorizada.')}catch(e){token='';state('Falha na conexão: '+e.message);log('Falha de autenticação/conexão: '+e.message)}}
+function setEnabled(v){['refresh','disconnect','type','up','down'].forEach(id=>$(id).disabled=!v)}
+async function refresh(){try{const r=await api('/screen');const b=await r.blob();const old=$('screen').src;$('screen').src=URL.createObjectURL(b);if(old.startsWith('blob:'))URL.revokeObjectURL(old);log('Tela atualizada.')}catch(e){state(e.message);log(e.message)}}
+async function act(path,body,label){try{await api(path,'POST',body);log(label+' executado.')}catch(e){state('Ação não executada: '+e.message);log(e.message)}}
+$('connect').onclick=connect;$('refresh').onclick=refresh;$('disconnect').onclick=()=>{token='';$('token').value='';connected=false;setEnabled(false);$('screen').removeAttribute('src');state('Sessão desconectada.');log('Sessão encerrada pelo usuário.')};
+$('screen').onclick=e=>{if(!connected)return;const r=e.target.getBoundingClientRect();const x=Math.round((e.clientX-r.left)*e.target.naturalWidth/r.width),y=Math.round((e.clientY-r.top)*e.target.naturalHeight/r.height);act('/click',{x,y,button:'left'},'Clique em '+x+','+y)};
+$('type').onclick=()=>{const text=$('typing').value;if(text)act('/type',{text},'Digitação de '+text.length+' caracteres')};
+document.querySelectorAll('[data-keys]').forEach(b=>b.onclick=()=>act('/hotkey',{keys:b.dataset.keys.split(',')},'Atalho '+b.dataset.keys));
+$('up').onclick=()=>act('/scroll',{clicks:5},'Rolagem para cima');$('down').onclick=()=>act('/scroll',{clicks:-5},'Rolagem para baixo');
+</script></body></html>
