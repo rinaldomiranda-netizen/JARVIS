@@ -75,6 +75,7 @@ private fun JarvisApp() {
     var locationText by remember { mutableStateOf("Localização ainda não consultada.") }
     var latitude by remember { mutableStateOf<Double?>(null) }
     var longitude by remember { mutableStateOf<Double?>(null) }
+    var destinationText by remember { mutableStateOf("") }
     var statusMessage by remember { mutableStateOf("Pronto para iniciar. Permissões só serão solicitadas quando você tocar em ativar.") }
     var accessibilityReady by remember { mutableStateOf(false) }
     var targetX by remember { mutableStateOf("500") }
@@ -214,6 +215,12 @@ private fun JarvisApp() {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, uri))
                             }) { Text("Abrir posição no mapa") }
                         }
+                        OutlinedTextField(value = destinationText, onValueChange = { destinationText = it.take(180) }, label = { Text("Destino da rota") }, singleLine = true)
+                        Button(enabled = sessionActive && latitude != null && longitude != null && destinationText.isNotBlank(), onClick = {
+                            val uri = Uri.parse("https://www.google.com/maps/dir/?api=1&origin=${latitude},${longitude}&destination=${Uri.encode(destinationText)}&travelmode=driving")
+                            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        }) { Text("Traçar rota no Google Maps") }
+                        Text("A navegação e o trânsito são fornecidos pelo Google Maps externo nesta etapa; o JARVIS ainda não calcula rotas internamente.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Text("CÂMERA E VISÃO", style = MaterialTheme.typography.titleMedium, color = Color.White)
