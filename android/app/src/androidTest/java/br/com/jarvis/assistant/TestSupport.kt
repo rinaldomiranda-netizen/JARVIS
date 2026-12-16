@@ -29,6 +29,19 @@ object TestSupport {
         return androidx.test.uiautomator.UiDevice.getInstance(instrumentation)
     }
 
+    /**
+     * O emulador do GitHub às vezes mostra "app não está respondendo" (por exemplo, o Pixel Launcher
+     * logo após ligar). Esse aviso do Android não é do JARVIS; tocamos em "Aguardar" para seguir.
+     */
+    fun dismissSystemErrorDialogs() {
+        repeat(3) {
+            val wait = device().findObject(androidx.test.uiautomator.By.res("android", "aerr_wait")) ?: return
+            Log.i(TAG, "Aviso de app sem resposta do Android fechado com Aguardar.")
+            runCatching { wait.click() }
+            SystemClock.sleep(800)
+        }
+    }
+
     fun grant(vararg permissions: String) {
         permissions.forEach { shell("pm grant ${context.packageName} $it") }
     }
