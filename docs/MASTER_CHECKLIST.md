@@ -95,6 +95,8 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [ ] Indicador visível de compartilhamento/controle ativo e comando imediato para pausar/desconectar.
 - [ ] Testes reais em Windows; registrar limitações por sistema operacional e aplicativo.
 
+**Atualização — commit `3b99bb669581b81a910218ad998afa1388eb3ca8` (16/12/2026):** versão Windows ampliada com inicializadores `.cmd`/`.ps1`, token efêmero de 256 bits, endpoints `/session` e `/shutdown`, painel HUD, lista ampliada de aplicativos, controles de mouse/teclado, navegação de arquivos e pacote ZIP contendo executável + dois inicializadores + `LEIA-ME.txt`. A execução `49905648800` terminou com sucesso: 59 testes automatizados informados pelo commit, build PyInstaller, empacotamento, auto-teste do launcher/executável após extrair o ZIP, verificação de que a Execution Policy do PowerShell não foi alterada e captura de prévias desktop/mobile. O pacote foi baixado e conferido: ZIP íntegro, quatro arquivos esperados, executável PE32+ x86-64; SHA-256 do ZIP `4eabdf204a1cf62691a1d8fb902310110d721dcfd379c60508af7524feb3cf56`. O artefato do GitHub expira em 15/01/2027. Ainda não houve teste interativo em computador Windows físico nem assinatura digital; portanto, a validação em ambiente real permanece pendente.
+
 **Evidência parcial de implementação (não equivale a conclusão):** agente Python local com captura de tela, autenticação por token, clique, movimento, digitação, atalhos, rolagem, abertura de três aplicativos Windows permitidos e URLs HTTP/HTTPS; painel web local em `desktop/agent/dashboard.html` com modo clique/mover, atalhos, abertura de aplicativos permitidos e navegação HTTP/HTTPS e listagem de diretórios restrita à pasta do usuário, abertura de documentos comuns por lista de extensões permitidas e bloqueio de executáveis/scripts e caminhos externos. A execução antiga com `startup_failure` pertence ao workflow `BuildFailed`, que está deletado. O workflow `JARVIS validation` foi executado com sucesso no commit `ea7e2d06c103db2b2ffdc37208c154e187c321d6`: compilação Python e testes da API passaram no runner Windows (`49892820488`). No commit `d52bb0ebe779b98ddc78624469b860078e1a0a72`, o workflow `JARVIS validation` também concluiu com sucesso o empacotamento PyInstaller e publicou o artefato `jarvis-desktop-windows` (execução `49899455717`); o ZIP foi baixado e sua integridade verificada localmente. Isso valida compilação, testes automatizados e geração do executável, mas não substitui teste interativo em computador Windows real; itens funcionais continuam pendentes. Commits: `9f8d819`, `4ec7658`, `46b0ea7`, `2e61619`, `a0b444b`, `13b14b1`, `ce92f3f`, `2289013`, `524a186`, `b686010`, `ab979df`, `22f451a`, `d58ac61`, `ade798a`, `eb2dc77`, `f7ccd26`, `bfe58f5`, `cad0f71`, `918f08c`, `49eaec2`, `d209a67`, `fab889b`, `1cfa31f`, `46f45d8`, `3bd652d`, `50d2574`, `2cc59e4`, `c7bcfca`.
 
 ### 8.2 JARVIS Mobile Control (Android)
@@ -126,9 +128,9 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [ ] APK debug gerado e instalado/testado em Android.
 - [ ] APK release assinado com chave protegida pelo proprietário.
 - [ ] Link de download Android publicado.
-- [ ] Aplicativo para computador compilado e testado.
-- [ ] Link de download para computador publicado.
-- [ ] Instruções de instalação e atualização.
+- [ ] Aplicativo para computador testado em Windows físico (executável e auto-teste CI gerados com sucesso; teste de uso real pendente).
+- [x] Pacote Windows ZIP publicado como artefato Actions `jarvis-desktop-windows`, execução `49905648800`, commit `3b99bb669581b81a910218ad998afa1388eb3ca8`; link de download disponibilizado para o usuário.
+- [x] Instruções iniciais de instalação e uso incluídas em `LEIA-ME.txt` no pacote Windows.
 
 ## 10. Referências open source para auditoria
 - [ ] Auditar `tbckdev/PersonalJarvis` (orquestração, voz, memória e plugins).
