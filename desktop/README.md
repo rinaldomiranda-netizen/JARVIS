@@ -33,7 +33,7 @@ O painel ficará em `http://127.0.0.1:8765` e a API em `http://127.0.0.1:8765`. 
 - `GET /` — painel web local; exige token para executar ações.\n- `GET /status` — estado básico, sem dados da tela.
 - `GET /screen` — captura da tela; exige cabeçalho `X-Jarvis-Token`.
 - `POST /click` — clique em coordenadas; exige token.
-- `POST /scroll` — rolagem vertical limitada; exige token.\n- `POST /move` — mover ponteiro; exige token.
+- `POST /open-app` — abre somente Bloco de Notas, Calculadora ou Explorador de Arquivos por lista permitida; não usa shell.\n- `POST /scroll` — rolagem vertical limitada; exige token.\n- `POST /open-app` — abre aplicativos Windows permitidos; exige token.\n- `POST /move` — mover ponteiro; exige token.
 - `POST /type` — digitar texto; exige token.
 - `POST /hotkey` — atalhos permitidos; exige token.
 
