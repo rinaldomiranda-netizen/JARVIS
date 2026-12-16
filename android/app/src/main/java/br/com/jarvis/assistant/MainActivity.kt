@@ -7,6 +7,12 @@ import android.provider.Settings
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -31,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +60,7 @@ class MainActivity : ComponentActivity() {
 private fun JarvisApp() {
     val context = LocalContext.current
     var sessionActive by remember { mutableStateOf(false) }
+    var cameraActive by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf("Pronto para iniciar. Permissões só serão solicitadas quando você tocar em ativar.") }
     var accessibilityReady by remember { mutableStateOf(false) }
     var targetX by remember { mutableStateOf("500") }
@@ -123,7 +131,8 @@ private fun JarvisApp() {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = {
                                 sessionActive = !sessionActive
-                                statusMessage = if (sessionActive) "Sessão local iniciada. Nenhuma câmera ou microfone é ativado automaticamente." else "Sessão encerrada."
+                                if (!sessionActive) cameraActive = false
+                                statusMessage = if (sessionActive) "Sessão local iniciada. Câmera e microfone continuam desligados até autorização explícita." else "Sessão encerrada."
                             }) { Text(if (sessionActive) "Encerrar sessão" else "Iniciar sessão") }
                             OutlinedButton(onClick = {
                                 permissionLauncher.launch(arrayOf(
@@ -155,6 +164,23 @@ private fun JarvisApp() {
                                 }
                             }
                         }) { Text("Falar comando") }
+                    }
+                }
+                Text("CÂMERA E VISÃO", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(if (cameraActive) "CÂMERA ATIVA — PRÉVIA LOCAL" else "CÂMERA DESLIGADA")
+                        Text("A prévia só funciona durante uma sessão ativa e após permissão explícita. Nesta etapa, a imagem não é enviada nem analisada por IA.")
+                        Button(enabled = sessionActive, onClick = {
+                            if (!permissionState["Câmera"]!!) {
+                                permissionLauncher.launch(arrayOf(Manifest.permission.CAMERA))
+                            } else {
+                                cameraActive = !cameraActive
+                            }
+                        }) { Text(if (cameraActive) "Desligar câmera" else "Ativar prévia da câmera") }
+                        if (cameraActive && sessionActive) {
+                            CameraPreviewPanel()
+                        }
                     }
                 }
                 Text("DIAGNÓSTICO DE PERMISSÕES", style = MaterialTheme.typography.titleMedium, color = Color.White)
@@ -232,4 +258,39 @@ private fun ModuleStatus(title: String, status: String) {
             Text(status, style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
         }
     }
+}
+
+
+@Composable
+private fun CameraPreviewPanel() {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val previewView = remember { PreviewView(context).apply {
+        scaleType = PreviewView.ScaleType.FILL_CENTER
+        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+    } }
+    DisposableEffect(lifecycleOwner, previewView) {
+        var provider: ProcessCameraProvider? = null
+        var disposed = false
+        val future = ProcessCameraProvider.getInstance(context)
+        future.addListener({
+            if (!disposed) {
+                provider = future.get()
+                val preview = Preview.Builder().build().also {
+                    it.surfaceProvider = previewView.surfaceProvider
+                }
+                try {
+                    provider?.unbindAll()
+                    provider?.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview)
+                } catch (_: Exception) {
+                    provider?.unbindAll()
+                }
+            }
+        }, ContextCompat.getMainExecutor(context))
+        onDispose {
+            disposed = true
+            provider?.unbindAll()
+        }
+    }
+    AndroidView(factory = { previewView }, modifier = Modifier.fillMaxWidth().height(240.dp))
 }
