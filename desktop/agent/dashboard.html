@@ -30,7 +30,8 @@ function log(s){$('log').textContent=new Date().toLocaleTimeString()+' • '+s+S
 function state(s){$('state').textContent=s}
 async function api(path,method='GET',body){const headers={'X-Jarvis-Token':token};if(body){headers['Content-Type']='application/json'}const r=await fetch(path,{method,headers,body:body?JSON.stringify(body):undefined,cache:'no-store'});if(!r.ok){let msg='HTTP '+r.status;try{msg=(await r.json()).detail||msg}catch{}throw Error(msg)}return r}
 async function connect(){token=$('token').value.trim();if(!token){state('Informe o token antes de conectar.');return}try{const r=await api('/screen');const blob=await r.blob();$('screen').src=URL.createObjectURL(blob);connected=true;setEnabled(true);state('Sessão conectada. Captura sob demanda.');log('Sessão autorizada.')}catch(e){token='';state('Falha na conexão: '+e.message);log('Falha de autenticação/conexão: '+e.message)}}
-function setEnabled(v){['refresh','disconnect','type','up','down'].forEach(id=>$(id).disabled=!v)}
+function setEnabled(v){['refresh','disconnect','type','up','down','openUrl'].forEach(id=>$(id).disabled=!v);document.querySelectorAll('[data-app],[data-keys]').forEach(el=>el.disabled=!v)}
+setEnabled(false);
 async function refresh(){try{const r=await api('/screen');const b=await r.blob();const old=$('screen').src;$('screen').src=URL.createObjectURL(b);if(old.startsWith('blob:'))URL.revokeObjectURL(old);log('Tela atualizada.')}catch(e){state(e.message);log(e.message)}}
 async function act(path,body,label){try{await api(path,'POST',body);log(label+' executado.')}catch(e){state('Ação não executada: '+e.message);log(e.message)}}
 $('openUrl').onclick=()=>{const url=$('url').value.trim();if(url)act('/open-url',{url},'Abertura do navegador')};
