@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jarvis_accessibility_description">Permite ao JARVIS executar toques, rolagem, navegação e digitação somente durante uma sessão autorizada pelo usuário.</string>
+</resources>
