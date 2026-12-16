@@ -35,7 +35,8 @@ setEnabled(false);
 async function refresh(){try{const r=await api('/screen');const b=await r.blob();const old=$('screen').src;$('screen').src=URL.createObjectURL(b);if(old.startsWith('blob:'))URL.revokeObjectURL(old);log('Tela atualizada.')}catch(e){state(e.message);log(e.message)}}
 async function act(path,body,label){try{await api(path,'POST',body);log(label+' executado.')}catch(e){state('Ação não executada: '+e.message);log(e.message)}}
 $('openUrl').onclick=()=>{const url=$('url').value.trim();if(url)act('/open-url',{url},'Abertura do navegador')};
-$('mode').onclick=()=>{pointerMode=!pointerMode;$('mode').textContent=pointerMode?'Modo: mover':'Modo: clique'};\n$('connect').onclick=connect;$('refresh').onclick=refresh;$('disconnect').onclick=()=>{token='';$('token').value='';connected=false;setEnabled(false);$('screen').removeAttribute('src');state('Sessão desconectada.');log('Sessão encerrada pelo usuário.')};
+$('mode').onclick=()=>{pointerMode=!pointerMode;$('mode').textContent=pointerMode?'Modo: mover':'Modo: clique'};
+$('connect').onclick=connect;$('refresh').onclick=refresh;$('disconnect').onclick=()=>{token='';$('token').value='';connected=false;setEnabled(false);$('screen').removeAttribute('src');state('Sessão desconectada.');log('Sessão encerrada pelo usuário.')};
 $('screen').onclick=e=>{if(!connected)return;const r=e.target.getBoundingClientRect();const x=Math.round((e.clientX-r.left)*e.target.naturalWidth/r.width),y=Math.round((e.clientY-r.top)*e.target.naturalHeight/r.height);act(pointerMode?'/move':'/click',pointerMode?{x,y}:{x,y,button:'left'},(pointerMode?'Ponteiro movido para ':'Clique em ')+x+','+y)};
 $('type').onclick=()=>{const text=$('typing').value;if(text)act('/type',{text},'Digitação de '+text.length+' caracteres')};
 document.querySelectorAll('[data-app]').forEach(b=>b.onclick=()=>act('/open-app',{app:b.dataset.app},'Abertura de '+b.dataset.app));
