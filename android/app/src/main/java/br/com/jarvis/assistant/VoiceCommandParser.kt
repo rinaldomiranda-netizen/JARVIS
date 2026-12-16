@@ -12,7 +12,7 @@ object VoiceCommandParser {
             .replace("á", "a").replace("à", "a").replace("ã", "a")
             .replace("é", "e").replace("ê", "e")
             .replace("í", "i").replace("ó", "o").replace("ô", "o")
-            .replace("õ", "o").replace("ú", "u")
+            .replace("õ", "o").replace("ú", "u").replace("ç", "c")
 
         return when {
             normalized.contains("rolar para cima") -> VoiceCommand.SCROLL_UP
