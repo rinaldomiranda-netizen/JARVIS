@@ -15,7 +15,7 @@ Aplicativo nativo em Kotlin + Jetpack Compose.
 - Workflow de build/teste em `.github/workflows/android.yml`.
 
 ## Compilar
-Requisitos: JDK 17, Android SDK API 37, Build Tools 36.0.0 e Gradle 9.6.0.
+Requisitos: JDK 17, Android SDK API 36, Build Tools 36.0.0 e Gradle 9.6.0.
 
 Na pasta `android`:
 ```bash
@@ -25,7 +25,7 @@ gradle assembleDebug testDebugUnitTest
 O workflow do GitHub baixa Gradle 9.6.0, prepara o SDK e executa essas tarefas; o APK debug é publicado como artefato da execução quando o build passa.
 
 ## Limites desta versão
-A tela inicial e os controles locais estão implementados. As funções acima são parciais e ainda não foram compiladas/testadas em aparelho. Não há conversa contextual, reconhecimento de semáforos/faixas/obstáculos, navegação interna, trânsito integrado, seta 3D, espelhamento de tela do celular ou pareamento com desktop. A câmera e o GPS são processados localmente; o reconhecimento de fala usa o serviço configurado no Android, que pode aplicar sua própria política de processamento.
+A compilação `assembleDebug` e os testes unitários `testDebugUnitTest` passaram no GitHub Actions no commit `ea7e2d06c103db2b2ffdc37208c154e187c321d6`; o artefato APK debug foi gerado. Isso confirma compilação e testes automatizados, mas ainda não valida instalação e uso em aparelho físico. Não há conversa contextual, reconhecimento de semáforos/faixas/obstáculos, navegação interna, trânsito integrado, seta 3D, espelhamento de tela do celular ou pareamento com desktop. A câmera e o GPS são processados localmente; o reconhecimento de fala usa o serviço configurado no Android, que pode aplicar sua própria política de processamento.
 
 ## Diretrizes
 - Não colocar chaves de API no código.
@@ -34,4 +34,4 @@ A tela inicial e os controles locais estão implementados. As funções acima s�
 - Testar em aparelho físico além de emulador.
 
 ## Registro de build
-Os workflows `android.yml` e `jarvis-validation.yml` estão no repositório. Ainda não há execução confirmada de build/teste para o código atual; a versão debug só será distribuída após uma execução aprovada e teste em aparelho.
+Os workflows `android.yml` e `jarvis-validation.yml` estão no repositório. Build e testes Android confirmados com sucesso na execução `49892820488`; APK `jarvis-android-debug` gerado. O teste em aparelho físico continua pendente.
