@@ -220,7 +220,7 @@ private fun JarvisApp() {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(if (cameraActive) "CÂMERA ATIVA — PRÉVIA LOCAL" else "CÂMERA DESLIGADA")
-                        Text("A prévia só funciona durante uma sessão ativa e após permissão explícita. Nesta etapa, a imagem não é enviada nem analisada por IA.")
+                        Text("A prévia só funciona durante uma sessão ativa e após permissão explícita. A imagem não é enviada a servidor; nesta etapa, somente OCR local tenta ler textos visíveis. Isso não identifica sozinho semáforos, faixas ou riscos.")
                         Button(enabled = sessionActive, onClick = {
                             if (!permissionState["Câmera"]!!) {
                                 permissionLauncher.launch(arrayOf(Manifest.permission.CAMERA))
@@ -289,7 +289,7 @@ private fun JarvisApp() {
                 }
                 Text("MÓDULOS DO JARVIS", style = MaterialTheme.typography.titleMedium, color = Color.White)
                 ModuleStatus("Voz e comandos", "Parcial — comandos locais pt-BR e resposta por voz; conversa contextual pendente")
-                ModuleStatus("Visão computacional", "Parcial — prévia CameraX local; interpretação por IA pendente")
+                ModuleStatus("Visão computacional", "Parcial — prévia CameraX e OCR local; semáforos, faixas e obstáculos ainda pendentes")
                 ModuleStatus("GPS e navegação", "Parcial — posição atual e abertura no mapa; navegação turn-by-turn pendente")
                 ModuleStatus("Trânsito em tempo real", "Planejado — depende de provedor externo")
                 ModuleStatus("Contexto e inteligência", "Planejado — orquestrador ainda não implementado")
