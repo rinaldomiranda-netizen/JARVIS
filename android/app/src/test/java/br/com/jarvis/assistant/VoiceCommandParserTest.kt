@@ -4,44 +4,92 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class VoiceCommandParserTest {
+    private fun cmd(text: String) = VoiceCommandParser.parse(text).command
+    private fun arg(text: String) = VoiceCommandParser.parse(text).argument
+
     @Test fun parsesBackCommand() {
-        assertEquals(VoiceCommand.BACK, VoiceCommandParser.parse("Voltar"))
+        assertEquals(VoiceCommand.BACK, cmd("Voltar"))
     }
 
     @Test fun parsesHomeWithAccents() {
-        assertEquals(VoiceCommand.HOME, VoiceCommandParser.parse("Ir para a tela inicial"))
+        assertEquals(VoiceCommand.HOME, cmd("Ir para a tela inicial"))
+        assertEquals(VoiceCommand.HOME, cmd("Início"))
     }
 
     @Test fun parsesRecentApps() {
-        assertEquals(VoiceCommand.RECENTS, VoiceCommandParser.parse("Mostrar aplicativos recentes"))
+        assertEquals(VoiceCommand.RECENTS, cmd("Mostrar aplicativos recentes"))
     }
 
     @Test fun parsesScrollDirections() {
-        assertEquals(VoiceCommand.SCROLL_UP, VoiceCommandParser.parse("Rolar para cima"))
-        assertEquals(VoiceCommand.SCROLL_DOWN, VoiceCommandParser.parse("Rolar para baixo"))
+        assertEquals(VoiceCommand.SCROLL_UP, cmd("Rolar para cima"))
+        assertEquals(VoiceCommand.SCROLL_DOWN, cmd("Rolar para baixo"))
+        assertEquals(VoiceCommand.SCROLL_DOWN, cmd("descer a tela"))
     }
 
     @Test fun parsesSettingsCommandWithAccents() {
-        assertEquals(VoiceCommand.OPEN_SETTINGS, VoiceCommandParser.parse("Abrir configurações"))
+        assertEquals(VoiceCommand.OPEN_SETTINGS, cmd("Abrir configurações"))
     }
 
     @Test fun parsesMapsCommand() {
-        assertEquals(VoiceCommand.OPEN_MAPS, VoiceCommandParser.parse("Abrir mapas"))
+        assertEquals(VoiceCommand.OPEN_MAPS, cmd("Abrir mapas"))
     }
 
     @Test fun parsesNavigationWithCedilla() {
-        assertEquals(VoiceCommand.OPEN_MAPS, VoiceCommandParser.parse("Abrir navegação"))
+        assertEquals(VoiceCommand.OPEN_MAPS, cmd("Abrir navegação"))
     }
 
     @Test fun parsesBrowserCommand() {
-        assertEquals(VoiceCommand.OPEN_BROWSER, VoiceCommandParser.parse("Abrir navegador"))
+        assertEquals(VoiceCommand.OPEN_BROWSER, cmd("Abrir navegador"))
     }
 
     @Test fun parsesCalculatorCommand() {
-        assertEquals(VoiceCommand.OPEN_CALCULATOR, VoiceCommandParser.parse("Abrir calculadora"))
+        assertEquals(VoiceCommand.OPEN_CALCULATOR, cmd("Abrir calculadora"))
+    }
+
+    @Test fun parsesOpenAnyAppWithName() {
+        assertEquals(ParsedCommand(VoiceCommand.OPEN_APP, "whatsapp"), VoiceCommandParser.parse("Jarvis, abrir o WhatsApp"))
+        assertEquals(ParsedCommand(VoiceCommand.OPEN_APP, "meu banco"), VoiceCommandParser.parse("Abrir meu banco"))
+    }
+
+    @Test fun parsesSwitchAndWhichApp() {
+        assertEquals(VoiceCommand.SWITCH_APP, cmd("Voltar ao aplicativo anterior"))
+        assertEquals(VoiceCommand.SWITCH_APP, cmd("alternar aplicativo"))
+        assertEquals(VoiceCommand.WHICH_APP, cmd("Qual aplicativo está aberto?"))
+    }
+
+    @Test fun parsesScreenReading() {
+        assertEquals(VoiceCommand.READ_SCREEN, cmd("Ler a tela"))
+        assertEquals(VoiceCommand.READ_SCREEN_OCR, cmd("ler tela com OCR"))
+    }
+
+    @Test fun parsesTapWithTarget() {
+        assertEquals(ParsedCommand(VoiceCommand.TAP_TEXT, "enviar"), VoiceCommandParser.parse("Tocar no botão Enviar"))
+        assertEquals(ParsedCommand(VoiceCommand.TAP_TEXT, "configuracoes de rede"), VoiceCommandParser.parse("clique em Configurações de rede"))
+    }
+
+    @Test fun typingKeepsOriginalCaseAndAccents() {
+        assertEquals(VoiceCommand.TYPE_TEXT, cmd("Digitar Olá, Marlene"))
+        assertEquals("Olá, Marlene", arg("Digitar Olá, Marlene"))
+    }
+
+    @Test fun parsesLocationAndRoute() {
+        assertEquals(VoiceCommand.MY_LOCATION, cmd("Onde estou?"))
+        assertEquals(ParsedCommand(VoiceCommand.ROUTE_TO, "Shopping Jardins Aracaju"), VoiceCommandParser.parse("Rota para Shopping Jardins Aracaju"))
+        assertEquals(VoiceCommand.ROUTE_TO, cmd("me leve até a praia de Atalaia"))
+    }
+
+    @Test fun parsesCameraAndSessionCommands() {
+        assertEquals(VoiceCommand.CAMERA_ON, cmd("ligar câmera"))
+        assertEquals(VoiceCommand.CAMERA_OFF, cmd("desligar a câmera"))
+        assertEquals(VoiceCommand.PAUSE_SESSION, cmd("pausar"))
+        assertEquals(VoiceCommand.RESUME_SESSION, cmd("retomar sessão"))
+        assertEquals(VoiceCommand.END_SESSION, cmd("encerrar sessão"))
+        assertEquals(VoiceCommand.HELP, cmd("ajuda"))
     }
 
     @Test fun rejectsUnknownCommand() {
-        assertEquals(VoiceCommand.UNKNOWN, VoiceCommandParser.parse("Abrir meu banco"))
+        assertEquals(VoiceCommand.UNKNOWN, cmd("bom dia, como vai o tempo"))
+        assertEquals(VoiceCommand.UNKNOWN, cmd("jarvis"))
+        assertEquals(VoiceCommand.UNKNOWN, cmd("   "))
     }
 }
