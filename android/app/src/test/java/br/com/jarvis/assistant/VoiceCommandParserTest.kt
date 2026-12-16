@@ -29,6 +29,10 @@ class VoiceCommandParserTest {
         assertEquals(VoiceCommand.OPEN_MAPS, VoiceCommandParser.parse("Abrir mapas"))
     }
 
+    @Test fun parsesNavigationWithCedilla() {
+        assertEquals(VoiceCommand.OPEN_MAPS, VoiceCommandParser.parse("Abrir navegação"))
+    }
+
     @Test fun parsesBrowserCommand() {
         assertEquals(VoiceCommand.OPEN_BROWSER, VoiceCommandParser.parse("Abrir navegador"))
     }
