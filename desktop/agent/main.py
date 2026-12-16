@@ -8,11 +8,13 @@ from __future__ import annotations
 import io
 import os
 import secrets
+from pathlib import Path
 from typing import Literal
 
 import mss
 import pyautogui
 from fastapi import FastAPI, Header, HTTPException, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 HOST = "127.0.0.1"
@@ -27,6 +29,9 @@ class PointAction(BaseModel):
     x: int = Field(ge=0)
     y: int = Field(ge=0)
     button: Literal["left", "right", "middle"] = "left"
+
+class ScrollAction(BaseModel):
+    clicks: int = Field(ge=-20, le=20)
 
 class TypeAction(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
@@ -46,6 +51,10 @@ def authorize(token: str | None) -> None:
         raise HTTPException(status_code=503, detail="Configure JARVIS_CONTROL_TOKEN before use.")
     if not token or not secrets.compare_digest(token, TOKEN):
         raise HTTPException(status_code=401, detail="Unauthorized")
+
+@app.get("/")
+def dashboard():
+    return FileResponse(Path(__file__).with_name("dashboard.html"))
 
 @app.get("/status")
 def status():
@@ -89,6 +98,12 @@ def hotkey(action: HotkeyAction, x_jarvis_token: str | None = Header(default=Non
         raise HTTPException(status_code=422, detail="Hotkey contains a key not in the allowlist.")
     pyautogui.hotkey(*keys)
     return {"ok": True, "action": "hotkey", "keys": keys}
+
+@app.post("/scroll")
+def scroll(action: ScrollAction, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    pyautogui.scroll(action.clicks)
+    return {"ok": True, "action": "scroll", "clicks": action.clicks}
 
 @app.post("/move")
 def move(action: PointAction, x_jarvis_token: str | None = Header(default=None)):
