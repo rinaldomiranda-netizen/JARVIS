@@ -30,3 +30,20 @@ def test_mouse_actions_require_authentication():
         assert response.status_code == 503
     finally:
         main.TOKEN = old_token
+
+
+def test_dashboard_is_served():
+    response = TestClient(main.app).get("/")
+    assert response.status_code == 200
+    assert "JARVIS" in response.text
+    assert "connect" in response.text
+
+
+def test_scroll_requires_authentication():
+    old_token = main.TOKEN
+    try:
+        main.TOKEN = ""
+        response = TestClient(main.app).post("/scroll", json={"clicks": 5})
+        assert response.status_code == 503
+    finally:
+        main.TOKEN = old_token
