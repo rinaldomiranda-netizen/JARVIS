@@ -122,7 +122,7 @@ jobs:
           JARVIS_KEYSTORE_PASSWORD: ${{ secrets.JARVIS_RELEASE_SENHA }}
           JARVIS_KEY_ALIAS: jarvis
           JARVIS_UPDATE_URL: https://raw.githubusercontent.com/${{ env.ATUALIZACOES_REPO }}/main/versao.json
-        run: ./gradlew --no-daemon --stacktrace testReleaseUnitTest assembleRelease
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleRelease
 
       - name: Conferir assinatura e preparar arquivo
         run: |
