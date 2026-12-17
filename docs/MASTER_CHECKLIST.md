@@ -7,7 +7,7 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [x] Projeto separado de Alpha, Mensageiro, RMD e demais sistemas.
 - [x] Requisitos, arquitetura, segurança, decisões e roadmap documentados.
 - [x] Estrutura inicial Android nativa em Kotlin/Jetpack Compose criada.
-- [ ] Gradle wrapper oficial adicionado.
+- [x] Gradle Wrapper oficial adicionado (`android/gradlew`, Gradle 9.6.0, validado pelo `gradle/actions/setup-gradle` no CI). Evidência: execução [`49935333970`](https://github.com/rinaldomiranda-netizen/JARVIS/actions/runs/49935333970), commit `896fd79`.
 - [x] Build Android debug compilado com sucesso no GitHub Actions (`assembleDebug`); versão HUD do commit `d52bb0ebe779b98ddc78624469b860078e1a0a72`, execução `49899455806`; artefato `jarvis-android-debug` baixado e validado como APK íntegro.
 - [x] Testes unitários Android executados com sucesso no GitHub Actions (`testDebugUnitTest`), commit `d52bb0ebe779b98ddc78624469b860078e1a0a72`, execução `49899455717`.
 - [x] Workflows CI de build/test criados em `.github/workflows/android.yml` e `.github/workflows/jarvis-validation.yml` (Android + Windows).
@@ -40,14 +40,14 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 
 **Evidência parcial de implementação:** prévia ao vivo da câmera traseira via CameraX, exibida somente durante sessão ativa e após permissão explícita; OCR local com ML Kit para leitura de textos visíveis; imagem não é enviada a servidor. Semáforos, faixas e obstáculos continuam pendentes. Ainda sem build ou teste em aparelho; itens permanecem pendentes. Commits: `e969f70`, `bd6eb55`, `17acd8a`.
 
-- [ ] Prévia de câmera com CameraX.
+- [x] Prévia de câmera com CameraX — validada em emulador Android 14 (câmera simulada): a câmera liga, entrega quadros à análise e para de entregar ao desligar (`CameraTest`). Evidência: execução [`49935333970`](https://github.com/rinaldomiranda-netizen/JARVIS/actions/runs/49935333970), commit `896fd79`. Câmera real pendente.
 - [ ] Sessão de câmera contínua enquanto o app estiver visível e autorizada.
 - [ ] Análise de placas.
 - [ ] Detecção/interpretação de semáforos.
 - [ ] Detecção/interpretação de faixas e cruzamentos.
 - [ ] Identificação de obstáculos visíveis.
 - [ ] Integração de visão com rota, GPS e conversa.
-- [ ] Indicadores claros de câmera ativa e controles de pausa/parada.
+- [x] Indicadores claros de câmera ativa e controles de pausa/parada (estado LIGADA/DESLIGADA, botão Desligar, desligamento ao pausar/encerrar a sessão e ao sair do app) — validado em emulador (`CameraTest`). Evidência: execução [`49935333970`](https://github.com/rinaldomiranda-netizen/JARVIS/actions/runs/49935333970), commit `896fd79`.
 - [ ] Testes em condições variadas, sem prometer prevenção infalível de acidentes.
 
 ## 5. GPS, rotas e trânsito
@@ -101,13 +101,15 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 
 ### 8.2 JARVIS Mobile Control (Android)
 
+**Atualização — JARVIS Mobile Control 0.2.0 (`896fd79`, 16/12/2026):** etapa Android assumida e revisada a partir de `9eb4dc4`. Funções reais: sessão (iniciar/pausar/retomar/encerrar, apagando leituras da memória), controle flutuante com indicador e botões LER TELA/OCR/VOZ/PAUSAR/ENCERRAR, navegação global, toque por coordenada e por texto, rolagem, digitação protegida, abrir/alternar/identificar apps, leitura de tela pela acessibilidade, OCR local (ML Kit) pela captura da acessibilidade (Android 11+) ou pela captura autorizada (MediaProjection com notificação "Parar captura"), comandos de voz e digitados pelo mesmo executor com resposta TTS pt-BR, câmera CameraX com OCR, GPS com estados reais (sem permissão, desligado, sem sinal, última posição com horário, posição simulada recusada) e rotas (Google Maps, outro app de mapas ou navegador). Testes: unitários (`testDebugUnitTest`) e 17 testes instrumentados no emulador Android 14 (KVM) — `PermissionDeniedTest`, `AccessibilityControlTest` (4), `CameraTest`, `LocationTest` (3), `MainScreenTest` (4, também em tela pequena e tablet), `ScreenCaptureTest`, `VoiceTest` (3). No emulador a posição de teste é injetada no GPS com `adb emu geo fix` pelo pipeline; a câmera é a câmera simulada do emulador; o reconhecimento de fala foi verificado apenas quanto à disponibilidade e abertura/fechamento do microfone, sem áudio real. Evidência: execução [`49935333970`](https://github.com/rinaldomiranda-netizen/JARVIS/actions/runs/49935333970), commit `896fd79`. SHA-256 do APK: `c89f05a4c70e3eaac74b8030e4a5eb77de22b6ca0018f0b24e6fe27fd014fef0`. Pendente: aparelho físico (voz com microfone real, GPS com satélites, câmera real, apps com `FLAG_SECURE`, fabricantes que encerram serviços).
+
 **Evidência parcial adicional (`c8185b8`, `3b12305`, `36154e5`):** durante uma sessão iniciada pelo usuário e com o serviço de acessibilidade manualmente habilitado, o serviço identifica somente o pacote do aplicativo em primeiro plano e mostra seu rótulo no painel. O identificador fica em memória, não é persistido nem enviado; monitoramento é desativado ao encerrar a sessão ou quando o serviço é destruído. Foi acrescentada leitura de texto da tela por etiqueta flutuante de acessibilidade, acionada manualmente pelo usuário, limitada a 160 nós/3.000 caracteres e excluindo nós editáveis/senha e seus descendentes (`2de3548`, `5ad5106`, `95933f0`, `76dc5b6`, `a3527d3`). O resultado é mantido apenas em memória e exibido quando o usuário retorna ao JARVIS. A etiqueta tem ação própria de pausar/encerrar a sessão (`e6ba289`, `032a90e`). A primeira versão do overlay compilou e os testes automatizados Android/Windows passaram no workflow combinado `49904214993`, commit `5ad5106`; as melhorias posteriores de pausa e sincronização da sessão estão aguardando a execução CI mais recente. Ainda não interpreta visualmente ícones/imagens, não executa fluxos contextuais entre aplicativos e depende de validação em aparelho real para confirmar posicionamento e leitura da janela subjacente.
 - [ ] Visualização/espelhamento da tela do celular mediante autorização do usuário.
-- [ ] Interpretar aplicativos, textos, botões e telas exibidas.
-- [ ] Tocar, rolar, digitar e navegar em aplicativos compatíveis por mecanismo autorizado do Android.
-- [ ] Abrir e alternar aplicativos e executar tarefas solicitadas.
+- [x] Interpretar aplicativos, textos, botões e telas exibidas pela árvore de acessibilidade, sem ler senhas nem conteúdo de campos editáveis; imagens sem descrição são apenas contadas — validado em emulador nas Configurações do Android e na tela de teste (`AccessibilityControlTest`). Evidência: execução [`49935333970`](https://github.com/rinaldomiranda-netizen/JARVIS/actions/runs/49935333970), commit `896fd79`. Apps de terceiros em aparelho real pendentes.
+- [x] Tocar (coordenada e texto), rolar, digitar no campo selecionado (recusando campo de senha), voltar, início e recentes por `AccessibilityService` — validado em emulador (`AccessibilityControlTest`). Evidência: execução [`49935333970`](https://github.com/rinaldomiranda-netizen/JARVIS/actions/runs/49935333970), commit `896fd79`.
+- [x] Abrir apps por nome, alternar para o app anterior e identificar o app em primeiro plano, por voz, texto ou botão — validado em emulador (`AccessibilityControlTest`, `MainScreenTest`). Evidência: execução [`49935333970`](https://github.com/rinaldomiranda-netizen/JARVIS/actions/runs/49935333970), commit `896fd79`.
 - [ ] Tratar telas protegidas, permissões especiais e aplicativos que bloqueiam captura/automação.
-- [ ] Indicador visível de sessão ativa, controles para pausar/parar e registro das ações.
+- [x] Indicador visível de sessão ativa (controle flutuante "CONTROLE ATIVO"), botões flutuantes PAUSAR/RETOMAR/ENCERRAR e registro das ações no app — validado em emulador (`AccessibilityControlTest`). Evidência: execução [`49935333970`](https://github.com/rinaldomiranda-netizen/JARVIS/actions/runs/49935333970), commit `896fd79`.
 - [ ] Testes em aparelhos reais e documentação das limitações do Android.
 
 **Evidência parcial de implementação (não equivale a conclusão):** serviço Android `JarvisAccessibilityService` criado com navegação voltar/início/recentes, gesto de toque, rolagem e digitação em campo focado; registro no Manifest e configuração de acessibilidade com ativação manual pelo proprietário. O app agora oferece painel com coordenadas, ações reais ligadas ao serviço e bloqueio das ações até a sessão estar ativa; inclui comandos de voz básicos. Ainda sem build/teste em aparelho; todos os itens continuam pendentes. Commits: `bf197cd`, `9c215e2`, `2eb7945`, `7db8575`, `cb770b4`, `dd540f9`, `3420555`, `ebb559b`, `6f04961`.
@@ -125,9 +127,9 @@ Este documento é a fonte única de acompanhamento. Um item só passa para concl
 - [ ] Documentar claramente funções que o iOS não permite controlar ou automatizar.
 
 ## 9. Distribuição
-- [ ] APK debug gerado e instalado/testado em Android.
+- [x] APK debug gerado e instalado/testado em Android — emulador Android 14 (API 34) no GitHub Actions, formatos telefone, tela pequena e tablet. Evidência: execução [`49935333970`](https://github.com/rinaldomiranda-netizen/JARVIS/actions/runs/49935333970), commit `896fd79`. Teste em aparelho físico pendente (item 2).
 - [ ] APK release assinado com chave protegida pelo proprietário.
-- [ ] Link de download Android publicado.
+- [x] Link de download Android publicado como artefato Actions `jarvis-android-debug` (APK + SHA-256). Evidência: execução [`49935333970`](https://github.com/rinaldomiranda-netizen/JARVIS/actions/runs/49935333970), commit `896fd79`. Artefato expira em 30 dias.
 - [ ] Aplicativo para computador testado em Windows físico (executável e auto-teste CI gerados com sucesso; teste de uso real pendente).
 - [x] Pacote Windows ZIP publicado como artefato Actions `jarvis-desktop-windows`, execução `49905648800`, commit `3b99bb669581b81a910218ad998afa1388eb3ca8`; link de download disponibilizado para o usuário.
 - [x] Instruções iniciais de instalação e uso incluídas em `LEIA-ME.txt` no pacote Windows.
