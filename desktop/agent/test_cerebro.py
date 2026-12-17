@@ -1,0 +1,306 @@
+"""Testes do cérebro (Gemini), do cofre e da área Desenvolvedor RMD.
+
+Nenhum teste chama a internet: o envio ao Gemini é substituído por respostas prontas.
+"""
+import base64
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+import cerebro
+import cofre
+import main
+
+TOKEN = "t" * 64
+CHAVE_FALSA = "AIzaTESTE_0123456789abcdefghijklmnopq"
+
+
+@pytest.fixture
+def ambiente(monkeypatch, tmp_path):
+    monkeypatch.setattr(main, "TOKEN", TOKEN)
+    monkeypatch.setenv("JARVIS_COFRE_TESTE", "1")
+    monkeypatch.setattr(main.app.state, "cofre", cofre.Cofre(tmp_path), raising=False)
+    main._dev_sessions.clear()
+    main._dev_falhas.update(count=0, until=0.0)
+    main._tickets.clear()
+    return tmp_path
+
+
+def client():
+    return TestClient(main.app, base_url="http://127.0.0.1:8765")
+
+
+def auth(dev=None):
+    cab = {"X-Jarvis-Token": TOKEN}
+    if dev:
+        cab["X-Jarvis-Dev"] = dev
+    return cab
+
+
+def entrar(senha="1234"):
+    resposta = client().post("/dev/login", json={"senha": senha}, headers=auth())
+    assert resposta.status_code == 200, resposta.text
+    return resposta.json()["dev"]
+
+
+def gemini_responde(monkeypatch, conteudo, registro=None):
+    def falso(url, corpo, chave, tempo=25):
+        if registro is not None:
+            registro.append({"url": url, "corpo": corpo, "chave": chave})
+        texto = conteudo if isinstance(conteudo, str) else json.dumps(conteudo)
+        return {"candidates": [{"content": {"parts": [{"text": texto}]}}]}
+    monkeypatch.setattr(cerebro, "postar_json", falso)
+
+
+# ---------------- cofre e senha ----------------
+def test_senha_inicial_e_1234_e_pode_ser_trocada(ambiente):
+    c = cofre.Cofre(ambiente)
+    assert c.conferir_senha("1234")
+    assert not c.conferir_senha("12345")
+    c.trocar_senha("1234", "nova-senha")
+    assert not c.conferir_senha("1234")
+    assert c.conferir_senha("nova-senha")
+    salvo = (ambiente / "desenvolvedor-senha.json").read_text()
+    assert "nova-senha" not in salvo and "1234" not in salvo
+
+
+def test_chave_fica_protegida_no_disco(ambiente):
+    c = cofre.Cofre(ambiente)
+    c.guardar_segredo("gemini_chave", CHAVE_FALSA)
+    bruto = (ambiente / "gemini_chave.cofre").read_bytes()
+    assert CHAVE_FALSA.encode() not in bruto
+    assert c.ler_segredo("gemini_chave") == CHAVE_FALSA
+
+
+def test_sem_windows_e_sem_modo_teste_o_cofre_recusa(monkeypatch, tmp_path):
+    monkeypatch.delenv("JARVIS_COFRE_TESTE", raising=False)
+    monkeypatch.setattr(cofre.sys, "platform", "linux")
+    with pytest.raises(cofre.CofreIndisponivel):
+        cofre.Cofre(tmp_path).guardar_segredo("gemini_chave", CHAVE_FALSA)
+
+
+def test_ajustes_rejeitam_campos_desconhecidos_e_mantem_ajustes(ambiente):
+    c = cofre.Cofre(ambiente)
+    with pytest.raises(ValueError):
+        c.salvar_ajustes({"senha": "x"})
+    with pytest.raises(ValueError):
+        c.salvar_ajustes({"voz_gemini": "Kore"})
+    novo = c.salvar_ajustes({"modulos_visiveis": ["visao"], "acoes": {"digitar": False}})
+    assert novo["modulos_visiveis"] == ["visao", "ajustes"]
+    assert novo["acoes"]["digitar"] is False
+
+
+# ---------------- Desenvolvedor RMD ----------------
+def test_area_desenvolvedor_exige_senha(ambiente):
+    assert client().get("/dev/ajustes", headers=auth()).status_code == 403
+    assert client().post("/dev/login", json={"senha": "0000"}, headers=auth()).status_code == 403
+    dev = entrar()
+    dados = client().get("/dev/ajustes", headers=auth(dev)).json()
+    assert dados["senha_inicial"] is True
+    assert dados["gemini_configurada"] is False
+
+
+def test_login_do_desenvolvedor_bloqueia_depois_de_5_erros(ambiente):
+    for _ in range(5):
+        assert client().post("/dev/login", json={"senha": "errada"}, headers=auth()).status_code == 403
+    assert client().post("/dev/login", json={"senha": "1234"}, headers=auth()).status_code == 429
+
+
+def test_dev_exige_tambem_a_chave_da_sessao(ambiente):
+    dev = entrar()
+    assert client().get("/dev/ajustes", headers={"X-Jarvis-Dev": dev}).status_code == 401
+
+
+def test_chave_do_gemini_nunca_volta_para_a_tela(ambiente):
+    dev = entrar()
+    r = client().post("/dev/gemini-chave", json={"chave": CHAVE_FALSA}, headers=auth(dev))
+    assert r.status_code == 200
+    for caminho in ("/dev/ajustes", "/brain/estado"):
+        texto = client().get(caminho, headers=auth(dev)).text
+        assert CHAVE_FALSA not in texto
+    assert client().get("/dev/ajustes", headers=auth(dev)).json()["gemini_configurada"] is True
+    assert client().delete("/dev/gemini-chave", headers=auth(dev)).json()["gemini_configurada"] is False
+
+
+def test_chave_com_caracteres_estranhos_e_recusada(ambiente):
+    dev = entrar()
+    r = client().post("/dev/gemini-chave", json={"chave": "abc def <script>" + "x" * 20}, headers=auth(dev))
+    assert r.status_code == 422
+
+
+def test_trocar_senha_pela_api(ambiente):
+    dev = entrar()
+    assert client().post("/dev/senha", json={"atual": "errada", "nova": "abcd"}, headers=auth(dev)).status_code == 403
+    assert client().post("/dev/senha", json={"atual": "1234", "nova": "abcd"}, headers=auth(dev)).status_code == 200
+    assert client().post("/dev/login", json={"senha": "1234"}, headers=auth()).status_code == 403
+    entrar("abcd")
+
+
+# ---------------- cérebro ----------------
+def test_sem_chave_avisa_e_continua_com_comandos_fixos(ambiente):
+    r = client().post("/brain/conversar", json={"texto": "qual a capital da França?"}, headers=auth())
+    assert r.status_code == 200
+    dados = r.json()
+    assert dados["origem"] == "offline" and dados["motivo"] == "sem_chave"
+    assert "comandos fixos" in dados["resposta"]
+
+
+def test_sem_internet_avisa_claramente(ambiente, monkeypatch):
+    cofre.Cofre(ambiente).guardar_segredo("gemini_chave", CHAVE_FALSA)
+
+    def sem_rede(*_a, **_k):
+        raise cerebro.urllib.error.URLError("offline")
+    monkeypatch.setattr(cerebro.urllib.request, "urlopen", sem_rede)
+    dados = client().post("/brain/conversar", json={"texto": "oi"}, headers=auth()).json()
+    assert dados["motivo"] == "sem_internet"
+
+
+def test_conversa_usa_chave_so_no_cabecalho_e_persona_em_portugues(ambiente, monkeypatch):
+    cofre.Cofre(ambiente).guardar_segredo("gemini_chave", CHAVE_FALSA)
+    registro = []
+    gemini_responde(monkeypatch, {"resposta": "Paris, senhor.", "acao": {"tipo": "nenhuma"}, "sensivel": False}, registro)
+    r = client().post("/brain/conversar", json={"texto": "capital da França?",
+                                                 "historico": [{"quem": "usuario", "texto": "olá"},
+                                                               {"quem": "jarvis", "texto": "Olá, senhor."}]},
+                      headers=auth())
+    dados = r.json()
+    assert dados == {"resposta": "Paris, senhor.", "acao": None, "confirmar": False, "origem": "gemini"}
+    pedido = registro[0]
+    assert CHAVE_FALSA not in pedido["url"] and pedido["chave"] == CHAVE_FALSA
+    instrucao = pedido["corpo"]["systemInstruction"]["parts"][0]["text"]
+    assert "português do Brasil" in instrucao and '"senhor"' in instrucao
+    assert [c["role"] for c in pedido["corpo"]["contents"]] == ["user", "model", "user"]
+
+
+def test_cabecalho_real_leva_a_chave_e_nao_a_url(monkeypatch):
+    capturado = {}
+
+    class Resposta:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b'{"ok": true}'
+
+    def falso(pedido, timeout):
+        capturado["url"] = pedido.full_url
+        capturado["chave"] = pedido.get_header("X-goog-api-key")
+        return Resposta()
+    monkeypatch.setattr(cerebro.urllib.request, "urlopen", falso)
+    cerebro.postar_json(cerebro.API_BASE + "m:generateContent", {}, CHAVE_FALSA)
+    assert capturado["chave"] == CHAVE_FALSA and CHAVE_FALSA not in capturado["url"]
+
+
+@pytest.mark.parametrize("acao, esperado, confirmar", [
+    ({"tipo": "abrir_programa", "programa": "calculator"}, {"type": "app", "app": "calculator", "label": "Calculadora"}, False),
+    ({"tipo": "pesquisar", "termo": "clima em Aracaju"},
+     {"type": "url", "url": "https://www.google.com/search?q=clima+em+Aracaju", "label": "Pesquisa: clima em Aracaju"}, False),
+    ({"tipo": "abrir_site", "url": "g1.globo.com"}, {"type": "url", "url": "https://g1.globo.com", "label": "https://g1.globo.com"}, False),
+    ({"tipo": "digitar", "texto": "Bom dia"}, {"type": "type", "text": "Bom dia"}, True),
+    ({"tipo": "atalho", "teclas": ["ctrl", "s"]}, {"type": "hotkey", "keys": ["ctrl", "s"], "label": "CTRL + S"}, False),
+    ({"tipo": "atalho", "teclas": ["delete"]}, {"type": "hotkey", "keys": ["delete"], "label": "DELETE"}, True),
+    ({"tipo": "rolar", "cliques": -5}, {"type": "scroll", "clicks": -5}, False),
+    ({"tipo": "pastas", "pasta": "downloads"}, {"type": "folder", "path": "Downloads", "label": "Downloads"}, False),
+    ({"tipo": "capturar_tela"}, {"type": "capture"}, False),
+])
+def test_acoes_permitidas_viram_comandos(ambiente, monkeypatch, acao, esperado, confirmar):
+    cofre.Cofre(ambiente).guardar_segredo("gemini_chave", CHAVE_FALSA)
+    gemini_responde(monkeypatch, {"resposta": "Feito, senhor.", "acao": acao, "sensivel": False})
+    dados = client().post("/brain/conversar", json={"texto": "faça"}, headers=auth()).json()
+    assert dados["acao"] == esperado
+    assert dados["confirmar"] is confirmar
+
+
+@pytest.mark.parametrize("acao", [
+    {"tipo": "abrir_programa", "programa": "cmd"},
+    {"tipo": "abrir_site", "url": "file:///C:/Windows/System32/cmd.exe"},
+    {"tipo": "abrir_site", "url": "javascript:alert(1)"},
+    {"tipo": "atalho", "teclas": ["win", "r"]},
+    {"tipo": "rolar", "cliques": 999},
+    {"tipo": "pastas", "pasta": "C:/Windows"},
+    {"tipo": "executar", "comando": "format c:"},
+    {"tipo": "digitar", "texto": "x" * 3000},
+])
+def test_acoes_fora_da_lista_sao_barradas(ambiente, monkeypatch, acao):
+    cofre.Cofre(ambiente).guardar_segredo("gemini_chave", CHAVE_FALSA)
+    gemini_responde(monkeypatch, {"resposta": "Ok.", "acao": acao, "sensivel": False})
+    dados = client().post("/brain/conversar", json={"texto": "faça"}, headers=auth()).json()
+    assert dados["acao"] is None
+    assert "não está liberada" in dados["resposta"]
+
+
+def test_acao_desligada_pelo_desenvolvedor_e_barrada(ambiente, monkeypatch):
+    c = cofre.Cofre(ambiente)
+    c.guardar_segredo("gemini_chave", CHAVE_FALSA)
+    c.salvar_ajustes({"acoes": {"abrir_programa": False}})
+    gemini_responde(monkeypatch, {"resposta": "Abrindo.", "acao": {"tipo": "abrir_programa", "programa": "paint"}, "sensivel": False})
+    assert client().post("/brain/conversar", json={"texto": "abre o paint"}, headers=auth()).json()["acao"] is None
+
+
+def test_sensivel_marcado_pelo_gemini_pede_confirmacao(ambiente, monkeypatch):
+    cofre.Cofre(ambiente).guardar_segredo("gemini_chave", CHAVE_FALSA)
+    gemini_responde(monkeypatch, {"resposta": "Posso?", "acao": {"tipo": "abrir_site", "url": "https://banco.exemplo.com"}, "sensivel": True})
+    assert client().post("/brain/conversar", json={"texto": "pague a conta"}, headers=auth()).json()["confirmar"] is True
+
+
+def test_resposta_em_texto_solto_vira_fala(ambiente, monkeypatch):
+    cofre.Cofre(ambiente).guardar_segredo("gemini_chave", CHAVE_FALSA)
+    gemini_responde(monkeypatch, "Claro, senhor.")
+    dados = client().post("/brain/conversar", json={"texto": "oi"}, headers=auth()).json()
+    assert dados["resposta"] == "Claro, senhor." and dados["acao"] is None
+
+
+def test_cerebro_exige_chave_da_sessao(ambiente):
+    assert client().post("/brain/conversar", json={"texto": "oi"}).status_code == 401
+    assert client().post("/brain/falar", json={"texto": "oi"}).status_code == 401
+
+
+# ---------------- voz do Gemini ----------------
+def test_voz_do_gemini_devolve_wav(ambiente, monkeypatch):
+    cofre.Cofre(ambiente).guardar_segredo("gemini_chave", CHAVE_FALSA)
+    pcm = b"\x00\x01" * 2400
+    registro = []
+
+    def falso(url, corpo, chave, tempo=25):
+        registro.append(corpo)
+        return {"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "audio/L16;codec=pcm;rate=24000",
+                                                                       "data": base64.b64encode(pcm).decode()}}]}}]}
+    monkeypatch.setattr(cerebro, "postar_json", falso)
+    r = client().post("/brain/falar", json={"texto": "Bom dia, senhor.", "voz": "Orus"}, headers=auth())
+    assert r.status_code == 200 and r.headers["content-type"] == "audio/wav"
+    assert r.content[:4] == b"RIFF" and r.content[8:12] == b"WAVE" and r.content.endswith(pcm)
+    voz = registro[0]["generationConfig"]["speechConfig"]["voiceConfig"]["prebuiltVoiceConfig"]["voiceName"]
+    assert voz == "Orus"
+
+
+def test_voz_fora_da_lista_e_recusada(ambiente):
+    r = client().post("/brain/falar", json={"texto": "oi", "voz": "Kore"}, headers=auth())
+    assert r.status_code == 422
+
+
+def test_voz_sem_chave_avisa(ambiente):
+    r = client().post("/brain/falar", json={"texto": "oi"}, headers=auth())
+    assert r.status_code == 424 and r.json()["motivo"] == "sem_chave"
+
+
+# ---------------- entrada sem copiar a chave ----------------
+def test_bilhete_de_uso_unico(ambiente):
+    ticket = client().post("/session/ticket", headers=auth()).json()["ticket"]
+    r = client().post("/session/redeem", json={"ticket": ticket})
+    assert r.status_code == 200 and r.json()["token"] == TOKEN
+    assert client().post("/session/redeem", json={"ticket": ticket}).status_code == 401
+
+
+def test_bilhete_exige_chave_e_nao_aceita_invencao(ambiente):
+    assert client().post("/session/ticket").status_code == 401
+    assert client().post("/session/redeem", json={"ticket": "x" * 43}).status_code == 401
+
+
+def test_bilhete_vence(ambiente, monkeypatch):
+    ticket = client().post("/session/ticket", headers=auth()).json()["ticket"]
+    main._tickets[ticket] = 0.0
+    assert client().post("/session/redeem", json={"ticket": ticket}).status_code == 401

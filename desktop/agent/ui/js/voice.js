@@ -106,12 +106,24 @@ export function pickJarvisVoice(voices) {
   return br.find(natural) || br[0] || voices.find(v => /^pt/i.test(v.lang)) || null;
 }
 
+export function brazilianVoices(voices) {
+  return voices.filter(v => /^pt[-_]BR$/i.test(v.lang) || /brazil|brasil/i.test(v.name));
+}
+
+// Voz do Windows/Edge. A pessoa pode escolher uma voz pt-BR e a velocidade nos Ajustes;
+// sem escolha, vale a voz masculina natural (ex.: Antonio). Nenhuma voz imita uma pessoa real.
 export function createSpeaker(onSpeaking) {
   const supported = 'speechSynthesis' in window;
   let enabled = false;
   let voice = null;
+  let wantedName = '';
+  let rate = 1.0;
   const waiters = new Set();
-  function refresh() { if (supported) voice = pickJarvisVoice(speechSynthesis.getVoices()); }
+  function refresh() {
+    if (!supported) return;
+    const all = speechSynthesis.getVoices();
+    voice = (wantedName && brazilianVoices(all).find(v => v.name === wantedName)) || pickJarvisVoice(all);
+  }
   if (supported) {
     refresh();
     speechSynthesis.addEventListener('voiceschanged', refresh);
@@ -120,17 +132,21 @@ export function createSpeaker(onSpeaking) {
     supported,
     setEnabled(value) { enabled = !!value && supported; if (!enabled && supported) speechSynthesis.cancel(); },
     enabled: () => enabled,
+    setVoiceName(name) { wantedName = String(name || ''); refresh(); },
+    setRate(value) { rate = Math.min(1.5, Math.max(0.6, Number(value) || 1)); },
+    voices: () => (supported ? brazilianVoices(speechSynthesis.getVoices()) : []),
     voiceName: () => (voice ? voice.name : ''),
     speaking: () => supported && speechSynthesis.speaking,
+    stop() { if (supported) speechSynthesis.cancel(); },
     onIdle(fn) { waiters.add(fn); },
-    say(text) {
-      if (!enabled || !text) return;
+    say(text, force = false) {
+      if ((!enabled && !force) || !text || !supported) return;
       speechSynthesis.cancel();
       refresh();
       const utterance = new SpeechSynthesisUtterance(text);
       if (voice) utterance.voice = voice;
       utterance.lang = voice ? voice.lang : 'pt-BR';
-      utterance.rate = 1.0;
+      utterance.rate = rate;
       utterance.pitch = 0.82;   // mais grave e calmo, no estilo de um mordomo digital
       utterance.onstart = () => onSpeaking(true);
       utterance.onend = utterance.onerror = () => { onSpeaking(false); waiters.forEach(fn => fn()); };

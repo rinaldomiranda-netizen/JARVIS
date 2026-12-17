@@ -1,6 +1,7 @@
 // Módulos holográficos do JARVIS: aparecem ao redor do núcleo e abrem
 // janelas translúcidas só quando o usuário pede. Cada botão chama uma rota real do agente.
 
+import { GEMINI_VOICES, GEMINI_VOICE_NOTES } from './brain.js';
 export const ICONS = {
   visao: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6z',
   controle: 'M3 7h18v10H3zM6.5 10.5h1M10 10.5h1M13.5 10.5h1M17 10.5h.5M7 14h10',
@@ -43,7 +44,7 @@ export const MODULE_LIST = [
   { id: 'visao', label: 'VISÃO', angle: 215, title: 'VISÃO · TELA DO COMPUTADOR', wide: true },
   { id: 'controle', label: 'CONTROLE', angle: 180, title: 'CONTROLE · TECLADO E ROLAGEM' },
   { id: 'arquivos', label: 'ARQUIVOS', angle: 145, title: 'ARQUIVOS · PASTA DO USUÁRIO', wide: true },
-  { id: 'ajustes', label: 'AJUSTES', angle: 270, title: 'AJUSTES · APARÊNCIA' },
+  { id: 'ajustes', label: 'AJUSTES', angle: 270, title: 'AJUSTES · APARÊNCIA, VOZ E DESENVOLVEDOR RMD', wide: true },
   { id: 'programas', label: 'PROGRAMAS', angle: 325, title: 'PROGRAMAS PERMITIDOS' },
   { id: 'web', label: 'WEB', angle: 0, title: 'WEB · ENDEREÇOS E PESQUISA' },
   { id: 'sessao', label: 'SESSÃO', angle: 35, title: 'SESSÃO · SEGURANÇA' },
@@ -81,12 +82,31 @@ function hexOutline() {
   return svg;
 }
 
+const ACTION_LABELS = {
+  abrir_programa: 'Abrir programas', abrir_site: 'Abrir sites', pesquisar: 'Pesquisar na internet',
+  digitar: 'Digitar textos', atalho: 'Apertar atalhos de teclado', rolar: 'Rolar a página',
+  pastas: 'Abrir pastas', capturar_tela: 'Capturar a tela',
+};
+const MODULE_LABELS = { visao: 'Visão', controle: 'Controle', arquivos: 'Arquivos', programas: 'Programas', web: 'Web', sessao: 'Sessão', ajustes: 'Ajustes' };
+
 export function createModules(ctx) {
   const orbit = document.getElementById('orbit');
   const layer = document.getElementById('windows');
   const hud = document.getElementById('hud');
   let open = null;   // { id, node, cleanup }
   const state = { dir: '.', parent: null, screenUrl: null, mode: 'click', autoRecapture: true };
+  let dev = '';   // sessão da área Desenvolvedor RMD: só na memória desta tela, vence em 30 minutos sem uso
+  const devHeaders = () => ({ 'X-Jarvis-Dev': dev });
+  async function devCall(path, method = 'GET', body, label = 'Desenvolvedor RMD') {
+    try {
+      const response = await ctx.api(path, { method, body, label, kind: 'read', headers: devHeaders() });
+      return await response.json();
+    } catch (error) {
+      if (error.status === 403 && /Entre na área/.test(error.message)) dev = '';
+      ctx.respond(error.message || 'Não foi possível concluir.', 'bad');
+      return null;
+    }
+  }
 
   // nós em órbita
   for (const mod of MODULE_LIST) {
@@ -324,20 +344,193 @@ export function createModules(ctx) {
         box.addEventListener('change', () => ctx.savePrefs({ [key]: box.checked }));
         return h('label', { class: 'toggle' }, box, label, extra ? h('span', { class: 'muted', text: ' ' + extra }) : null);
       };
+
+      // voz de resposta e velocidade
+      const brain = ctx.brain();
+      const voiceSelect = h('select', { class: 'field', 'aria-label': 'Voz de resposta', style: 'max-width:420px' });
+      const fillVoices = () => {
+        voiceSelect.replaceChildren(h('option', { value: 'sistema', text: 'Automática: voz masculina do Windows (ex.: Antonio)' }));
+        for (const v of ctx.systemVoices()) voiceSelect.append(h('option', { value: 'sistema:' + v.name, text: 'Windows · ' + v.name.replace(/^Microsoft\s+/, '') }));
+        for (const name of GEMINI_VOICES) {
+          voiceSelect.append(h('option', { value: 'gemini:' + name, disabled: !brain.configurada,
+            text: 'Gemini · ' + name + ' (' + GEMINI_VOICE_NOTES[name] + ')' + (brain.configurada ? '' : ' · precisa da chave') }));
+        }
+        voiceSelect.value = [...voiceSelect.options].some(o => o.value === ctx.prefs().voice) ? ctx.prefs().voice : 'sistema';
+      };
+      fillVoices();
+      if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', fillVoices, { once: true });
+      voiceSelect.addEventListener('change', () => ctx.savePrefs({ voice: voiceSelect.value }));
+      const rateOut = h('span', { class: 'muted', text: ' ' + prefs.rate.toFixed(2).replace('.', ',') + 'x' });
+      const rate = h('input', { type: 'range', min: '0.7', max: '1.3', step: '0.05', value: String(prefs.rate), 'aria-label': 'Velocidade da fala', style: 'width:220px' });
+      rate.addEventListener('input', () => { ctx.savePrefs({ rate: +rate.value }); rateOut.textContent = ' ' + (+rate.value).toFixed(2).replace('.', ',') + 'x'; });
+
+      const devBox = h('div', { class: 'group dev-area' });
       body.append(
         h('div', { class: 'group' }, h('div', { class: 'group-title', text: 'TEMA' }), seg),
         h('div', { class: 'group' }, h('div', { class: 'group-title', text: 'NOME DA EMPRESA' }), company),
-        h('div', { class: 'group' }, h('div', { class: 'group-title', text: 'COMPORTAMENTO' }),
+        h('div', { class: 'group' }, h('div', { class: 'group-title', text: 'VOZ DO JARVIS' }),
           h('div', { style: 'display:grid;gap:10px' },
+            voiceSelect,
+            h('label', { class: 'toggle' }, 'Velocidade', rate, rateOut),
+            h('div', {}, h('button', { class: 'hbtn hbtn-sm', type: 'button', text: '▶ OUVIR EXEMPLO', onclick: () => ctx.sampleVoice() })),
+            h('p', { class: 'hint', text: 'Todas as vozes são vozes prontas de computador, em português do Brasil. Nenhuma imita um ator ou uma pessoa real.' }))),
+        h('div', { class: 'group' }, h('div', { class: 'group-title', text: 'ESCUTA E COMPORTAMENTO' }),
+          h('div', { style: 'display:grid;gap:10px' },
+            toggle('wake', 'Só responder quando eu disser "Jarvis"', '(recomendado: evita que ele responda conversas da sala)'),
+            toggle('speak', 'Responder em voz alta', ctx.canSpeak() ? '' : '(não disponível neste navegador)'),
             toggle('fullscreen', 'Entrar em tela cheia ao autorizar'),
-            toggle('speak', 'Responder em voz alta', ctx.canSpeak() ? '(voz masculina em português do Windows/Edge)' : '(não disponível neste navegador)'),
             toggle('calm', 'Animações reduzidas'))),
+        devBox,
         h('p', { class: 'hint', text: 'Estas preferências ficam salvas neste computador. A chave de acesso nunca é salva.' }));
+      renderDeveloper(devBox);
     },
   };
 
+  // ---------------- DESENVOLVEDOR RMD ----------------
+  function renderDeveloper(box) {
+    box.replaceChildren(h('div', { class: 'group-title', text: 'DESENVOLVEDOR RMD' }));
+    if (!dev) {
+      const pass = h('input', { class: 'field', type: 'password', autocomplete: 'off', maxlength: '64', 'aria-label': 'Senha do Desenvolvedor RMD', style: 'max-width:240px' });
+      const enter = async () => {
+        if (!pass.value) { pass.focus(); return; }
+        const data = await devCall('/dev/login', 'POST', { senha: pass.value }, 'Entrar no Desenvolvedor RMD');
+        pass.value = '';
+        if (!data) return;
+        dev = data.dev;
+        ctx.log('Área Desenvolvedor RMD aberta.', 'info');
+        renderDeveloper(box);
+      };
+      pass.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); enter(); } });
+      box.append(
+        h('p', { class: 'hint', text: 'Configurações por cliente: inteligência (Gemini), ações permitidas e módulos. Protegido por senha.' }),
+        h('div', { class: 'row', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
+          h('label', { class: 'toggle' }, 'Senha', pass),
+          h('button', { class: 'hbtn hbtn-sm', type: 'button', text: 'ENTRAR', onclick: enter })));
+      return;
+    }
+    box.append(h('p', { class: 'hint', text: 'Carregando…' }));
+    devCall('/dev/ajustes').then(data => { if (data) drawDeveloper(box, data); else renderDeveloper(box); });
+  }
+
+  function drawDeveloper(box, data) {
+    const cfg = data.ajustes;
+    box.replaceChildren(h('div', { class: 'group-title', text: 'DESENVOLVEDOR RMD' }));
+    const save = async change => {
+      const result = await devCall('/dev/ajustes', 'PUT', change, 'Salvar ajustes do Desenvolvedor RMD');
+      if (result) { ctx.log('Ajustes do Desenvolvedor RMD salvos.', 'ok'); await ctx.reloadBrain(); }
+      return result;
+    };
+    const textField = (key, label, max = 40) => {
+      const input = h('input', { class: 'field', type: 'text', maxlength: String(max), value: cfg[key] || '', 'aria-label': label, style: 'max-width:300px' });
+      input.addEventListener('change', () => save({ [key]: input.value }));
+      return h('label', { class: 'toggle' }, h('span', { text: label, style: 'min-width:170px' }), input);
+    };
+
+    // chave do Gemini
+    const status = h('span', { class: data.gemini_configurada ? '' : 'muted',
+      text: data.gemini_configurada ? '✓ Guardada com proteção do Windows' : 'Ainda não configurada' });
+    const key = h('input', { class: 'field', type: 'password', autocomplete: 'off', spellcheck: 'false', maxlength: '200', 'aria-label': 'Chave do Gemini', style: 'max-width:360px' });
+    const result = h('p', { class: 'hint' });
+    const keyGroup = h('div', { class: 'row', style: 'display:grid;gap:8px' },
+      h('div', { class: 'group-title', text: 'CHAVE DO GEMINI' }), status,
+      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, key,
+        h('button', { class: 'hbtn hbtn-sm', type: 'button', text: data.gemini_configurada ? 'TROCAR CHAVE' : 'GUARDAR CHAVE', onclick: async () => {
+          const value = key.value.trim();
+          key.value = '';
+          if (!value) { ctx.respond('Cole a chave do Gemini no campo antes de guardar.', 'bad'); return; }
+          if (await devCall('/dev/gemini-chave', 'POST', { chave: value }, 'Guardar a chave do Gemini')) {
+            ctx.respond('Chave guardada com a proteção do Windows, senhor. Ela não aparece mais na tela.');
+            await ctx.reloadBrain();
+            renderDeveloper(box);
+          }
+        } }),
+        h('button', { class: 'hbtn hbtn-sm', type: 'button', text: 'TESTAR', onclick: async () => {
+          result.textContent = 'Testando…';
+          const test = await devCall('/dev/gemini-teste', 'POST', undefined, 'Testar o Gemini');
+          result.textContent = test ? (test.ok ? '✓ Funcionando. Resposta: ' + test.mensagem : '✗ ' + test.mensagem) : '';
+        } }),
+        data.gemini_configurada ? h('button', { class: 'hbtn hbtn-sm hbtn-danger', type: 'button', text: 'APAGAR', onclick: async () => {
+          if (!await ctx.confirm('APAGAR A CHAVE DO GEMINI', 'O JARVIS volta a usar só os comandos fixos até uma nova chave ser guardada.', 'APAGAR')) return;
+          if (await devCall('/dev/gemini-chave', 'DELETE', undefined, 'Apagar a chave do Gemini')) { await ctx.reloadBrain(); renderDeveloper(box); }
+        } }) : null),
+      result,
+      h('p', { class: 'hint', text: 'A chave fica guardada só neste computador, protegida pelo Windows. Ela nunca é mostrada de novo, nem vai para o código.' }));
+
+    const actions = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px' },
+      data.acoes_disponiveis.map(name => {
+        const box2 = h('input', { type: 'checkbox' });
+        box2.checked = !!cfg.acoes[name];
+        box2.addEventListener('change', () => save({ acoes: { [name]: box2.checked } }));
+        return h('label', { class: 'toggle' }, box2, ACTION_LABELS[name] || name);
+      }));
+    const mods = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px' },
+      data.modulos_disponiveis.map(name => {
+        const box2 = h('input', { type: 'checkbox', disabled: name === 'ajustes' });
+        box2.checked = cfg.modulos_visiveis.includes(name);
+        box2.addEventListener('change', () => {
+          const list = data.modulos_disponiveis.filter(m => (m === name ? box2.checked : cfg.modulos_visiveis.includes(m)));
+          cfg.modulos_visiveis = list;
+          save({ modulos_visiveis: list });
+        });
+        return h('label', { class: 'toggle' }, box2, MODULE_LABELS[name] || name);
+      }));
+
+    const modelSel = (key2, label, options) => {
+      const sel = h('select', { class: 'field', 'aria-label': label, style: 'max-width:300px' },
+        options.map(([v, t]) => h('option', { value: v, text: t })));
+      if (![...sel.options].some(o => o.value === cfg[key2])) sel.append(h('option', { value: cfg[key2], text: cfg[key2] }));
+      sel.value = cfg[key2];
+      sel.addEventListener('change', () => save({ [key2]: sel.value }));
+      return h('label', { class: 'toggle' }, h('span', { text: label, style: 'min-width:170px' }), sel);
+    };
+
+    // trocar senha
+    const current = h('input', { class: 'field', type: 'password', autocomplete: 'off', maxlength: '64', 'aria-label': 'Senha atual', style: 'max-width:200px' });
+    const fresh = h('input', { class: 'field', type: 'password', autocomplete: 'new-password', maxlength: '64', 'aria-label': 'Nova senha', style: 'max-width:200px' });
+    const again = h('input', { class: 'field', type: 'password', autocomplete: 'new-password', maxlength: '64', 'aria-label': 'Repetir a nova senha', style: 'max-width:200px' });
+    const changePass = async () => {
+      if (fresh.value.length < 4) { ctx.respond('A nova senha precisa ter pelo menos 4 caracteres.', 'bad'); return; }
+      if (fresh.value !== again.value) { ctx.respond('As duas senhas novas não são iguais.', 'bad'); return; }
+      const ok = await devCall('/dev/senha', 'POST', { atual: current.value, nova: fresh.value }, 'Trocar a senha do Desenvolvedor RMD');
+      current.value = fresh.value = again.value = '';
+      if (ok) ctx.respond('Senha do Desenvolvedor RMD trocada.');
+    };
+
+    box.append(
+      data.senha_inicial ? h('p', { class: 'hint', text: 'A senha ainda é a inicial. Troque por uma senha sua no fim desta área.' }) : null,
+      keyGroup,
+      h('div', { class: 'row', style: 'display:grid;gap:8px' }, h('div', { class: 'group-title', text: 'INTELIGÊNCIA' }),
+        modelSel('modelo_ia', 'Modelo de conversa', [['gemini-flash-latest', 'Gemini Flash (mais novo)'], ['gemini-3.8-flash', 'Gemini 3.8 Flash'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite (mais barato)']]),
+        modelSel('modelo_voz', 'Modelo de voz', [['gemini-3.8-flash-tts', 'Gemini 3.8 Flash TTS'], ['gemini-3.8-flash-lite-tts', 'Gemini 3.8 Flash-Lite TTS']]),
+        textField('tratamento', 'Como chamar o usuário'),
+        textField('nome_usuario', 'Nome do usuário')),
+      h('div', { class: 'row', style: 'display:grid;gap:8px' }, h('div', { class: 'group-title', text: 'CLIENTE' }),
+        textField('empresa', 'Empresa do cliente', 40)),
+      h('div', { class: 'row' }, h('div', { class: 'group-title', text: 'AÇÕES QUE A INTELIGÊNCIA PODE FAZER' }), actions,
+        h('p', { class: 'hint', text: 'Digitar e teclas que apagam ou enviam sempre pedem confirmação por voz ("sim" ou "não").' })),
+      h('div', { class: 'row' }, h('div', { class: 'group-title', text: 'MÓDULOS VISÍVEIS' }), mods),
+      h('div', { class: 'row', style: 'display:grid;gap:8px' }, h('div', { class: 'group-title', text: 'TROCAR SENHA' }),
+        h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' },
+          h('label', { class: 'toggle' }, 'Atual', current), h('label', { class: 'toggle' }, 'Nova', fresh),
+          h('label', { class: 'toggle' }, 'Repetir', again),
+          h('button', { class: 'hbtn hbtn-sm', type: 'button', text: 'TROCAR SENHA', onclick: changePass }))),
+      h('div', { class: 'row' }, h('button', { class: 'hbtn hbtn-sm', type: 'button', text: 'SAIR DO DESENVOLVEDOR RMD', onclick: async () => { await leaveDeveloper(); renderDeveloper(box); } })));
+  }
+
+  async function leaveDeveloper() {
+    if (!dev) return;
+    try { await ctx.api('/dev/logout', { method: 'POST', label: 'Sair do Desenvolvedor RMD', kind: 'background', headers: devHeaders() }); } catch (_) { /* a sessão já pode ter acabado */ }
+    dev = '';
+  }
+
+  function setVisible(list) {
+    const allowed = Array.isArray(list) ? new Set([...list, 'ajustes']) : null;
+    orbit.querySelectorAll('.node').forEach(node => { node.hidden = !!allowed && !allowed.has(node.dataset.module); });
+    if (open && allowed && !allowed.has(open.id)) close();
+  }
+
   return {
-    show, close,
+    show, close, setVisible, leaveDeveloper,
     isOpen: id => !!open && (!id || open.id === id),
     capture: async () => { show('visao'); return capture(); },
     openFolder: path => { if (open && open.id === 'arquivos') close(); show('arquivos', { path }); },

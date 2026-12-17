@@ -23,13 +23,27 @@
 
 .PARAMETER Porta
     Porta local preferida. Se estiver ocupada, a próxima livre é usada.
+
+.PARAMETER SemAtualizar
+    Não procura versão nova ao abrir.
+
+.NOTES
+    Entrada sem copiar a chave: a janela do JARVIS abre com um bilhete de uso
+    único (vale 60 segundos) no fragmento do endereço (#t=...), que o navegador
+    não envia ao servidor. A interface troca o bilhete pela chave e apaga o
+    bilhete do endereço. A chave continua disponível pela tecla T.
+
+    Atualização automática: se existir o arquivo atualizacao.json nesta pasta,
+    o JARVIS confere a versão publicada, baixa o pacote novo, confere o SHA-256,
+    troca os arquivos e se reinicia. Sem internet, segue com a versão atual.
 #>
 [CmdletBinding()]
 param(
     [switch]$SemNavegador,
     [switch]$AutoTeste,
     [ValidateRange(1024, 65000)]
-    [int]$Porta = 8765
+    [int]$Porta = 8765,
+    [switch]$SemAtualizar
 )
 
 Set-StrictMode -Version 2.0
@@ -186,14 +200,79 @@ function Show-Token {
 }
 
 function Show-Menu {
-    Write-Linha '  Teclas:  [A] abrir a interface   [T] mostrar o token   [Q] encerrar o JARVIS' 'Cyan'
+    Write-Linha '  Teclas:  [A] abrir a interface   [T] mostrar a chave   [Q] encerrar o JARVIS' 'Cyan'
     Write-Host ''
+}
+
+function Get-VersaoLocal {
+    $arquivo = Join-Path $script:Pasta 'VERSAO.txt'
+    if (Test-Path -LiteralPath $arquivo -PathType Leaf) {
+        $texto = (Get-Content -LiteralPath $arquivo -Raw).Trim()
+        $versao = $null
+        if ([Version]::TryParse($texto, [ref]$versao)) { return $versao }
+    }
+    return [Version]'0.0.0'
+}
+
+function Update-Jarvis {
+    # Retorna $true quando instalou uma versão nova (o chamador reinicia o JARVIS).
+    $config = Join-Path $script:Pasta 'atualizacao.json'
+    if (-not (Test-Path -LiteralPath $config -PathType Leaf)) { return $false }
+    try {
+        $origem = (Get-Content -LiteralPath $config -Raw | ConvertFrom-Json).manifesto
+        if (-not $origem -or -not ([string]$origem).StartsWith('https://')) { return $false }
+        $parametros = @{ Uri = $origem; UseBasicParsing = $true; TimeoutSec = 10; Headers = @{ 'Cache-Control' = 'no-cache' } }
+        $manifesto = (Invoke-WebRequest @parametros).Content | ConvertFrom-Json
+        $nova = $null
+        if (-not [Version]::TryParse([string]$manifesto.versao, [ref]$nova)) { return $false }
+        $atual = Get-VersaoLocal
+        if ($nova -le $atual) { return $false }
+        $url = [string]$manifesto.windows.url
+        $hashEsperado = ([string]$manifesto.windows.sha256).Trim().ToUpperInvariant()
+        if (-not $url.StartsWith('https://') -or $hashEsperado -notmatch '^[0-9A-F]{64}$') { return $false }
+
+        Write-Host ''
+        Write-Linha "  Atualizando o JARVIS: versão $atual para $nova..." 'Cyan'
+        $temp = Join-Path ([System.IO.Path]::GetTempPath()) ('JARVIS-atualizacao-' + [Guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $temp | Out-Null
+        try {
+            $zip = Join-Path $temp 'pacote.zip'
+            Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -TimeoutSec 600
+            $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToUpperInvariant()
+            if ($hash -ne $hashEsperado) { throw 'o arquivo baixado não confere com o SHA-256 publicado' }
+            $destino = Join-Path $temp 'novo'
+            Expand-Archive -LiteralPath $zip -DestinationPath $destino -Force
+            foreach ($necessario in @('JARVIS-Desktop.exe', 'Iniciar-JARVIS.ps1', 'Iniciar-JARVIS.cmd', 'VERSAO.txt')) {
+                if (-not (Test-Path -LiteralPath (Join-Path $destino $necessario) -PathType Leaf)) { throw "o pacote novo não tem $necessario" }
+            }
+            Get-ChildItem -LiteralPath $destino -Force | Copy-Item -Destination $script:Pasta -Recurse -Force
+        } finally {
+            Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        Write-Linha "  JARVIS atualizado para a versão $nova. Reiniciando..." 'Green'
+        return $true
+    } catch {
+        Write-Linha ('  Não consegui atualizar agora (' + $_.Exception.Message + '). Seguindo com a versão atual.') 'Yellow'
+        return $false
+    }
+}
+
+function Get-JarvisBilhete {
+    try {
+        $resposta = Invoke-Jarvis -Metodo 'POST' -Caminho '/session/ticket' -ComToken $script:Token
+        return ($resposta.Content | ConvertFrom-Json).ticket
+    } catch {
+        return $null
+    }
 }
 
 function Open-JarvisJanela {
     # Abre a interface numa janela própria, sem barra de endereço (modo aplicativo do Edge ou do Chrome).
     # Se nenhum dos dois for encontrado, usa o navegador padrão.
     $url = "$($script:BaseUrl)/"
+    # A janela abre já autorizada por um bilhete de uso único (a chave não vai no endereço).
+    $bilhete = Get-JarvisBilhete
+    if ($bilhete -and $bilhete -match '^[A-Za-z0-9_-]{20,100}$') { $url = "$($script:BaseUrl)/#t=$bilhete" }
     $candidatos = @(
         (Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'),
         (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'),
@@ -210,7 +289,7 @@ function Open-JarvisJanela {
             } catch { }
         }
     }
-    Start-Process $url
+    Start-Process "$($script:BaseUrl)/"
     return 'navegador'
 }
 
@@ -234,6 +313,16 @@ function Invoke-AutoTeste {
     Confere 'Token errado é recusado (401)' ((Get-CodigoHttp -Caminho '/session' -ComToken ('0' * 64)) -eq 401)
     Confere 'Sem token é recusado (401)' ((Get-CodigoHttp -Caminho '/session') -eq 401)
     Confere 'Token incompleto é recusado (401)' ((Get-CodigoHttp -Caminho '/session' -ComToken $script:Token.Substring(1)) -eq 401)
+    $bilhete = Get-JarvisBilhete
+    Confere 'Bilhete de entrada é criado com o token' ([bool]$bilhete)
+    Confere 'Bilhete troca pela chave uma vez' ((Get-CodigoHttp -Metodo 'POST' -Caminho '/session/redeem' -Json ('{"ticket":"' + $bilhete + '"}')) -eq 200)
+    Confere 'Bilhete usado não vale de novo (401)' ((Get-CodigoHttp -Metodo 'POST' -Caminho '/session/redeem' -Json ('{"ticket":"' + $bilhete + '"}')) -eq 401)
+    Confere 'Bilhete sem token é recusado (401)' ((Get-CodigoHttp -Metodo 'POST' -Caminho '/session/ticket') -eq 401)
+    Confere 'Área Desenvolvedor RMD exige senha (403)' ((Get-CodigoHttp -Caminho '/dev/ajustes' -ComToken $script:Token) -eq 403)
+    Confere 'Senha errada do Desenvolvedor RMD é recusada (403)' ((Get-CodigoHttp -Metodo 'POST' -Caminho '/dev/login' -ComToken $script:Token -Json '{"senha":"errada"}') -eq 403)
+    Confere 'Cérebro sem token é recusado (401)' ((Get-CodigoHttp -Metodo 'POST' -Caminho '/brain/conversar' -Json '{"texto":"oi"}') -eq 401)
+    $cerebro = Invoke-Jarvis -Metodo 'POST' -Caminho '/brain/conversar' -ComToken $script:Token -Json '{"texto":"oi"}'
+    Confere 'Cérebro responde (sem chave do Gemini, avisa e segue com comandos fixos)' ($cerebro.StatusCode -eq 200)
     Confere 'Clique sem token é recusado (401)' ((Get-CodigoHttp -Metodo 'POST' -Caminho '/click' -Json '{"x":1,"y":1}') -eq 401)
     Confere 'Listar a pasta do usuário funciona' ((Get-CodigoHttp -Metodo 'POST' -Caminho '/list-dir' -ComToken $script:Token -Json '{"path":"."}') -eq 200)
     Confere 'Pasta acima da pasta do usuário é bloqueada (403)' ((Get-CodigoHttp -Metodo 'POST' -Caminho '/list-dir' -ComToken $script:Token -Json '{"path":"../.."}') -eq 403)
@@ -266,6 +355,16 @@ try {
     if (-not (Test-Path -LiteralPath $script:Exe -PathType Leaf)) {
         throw "Não encontrei o JARVIS-Desktop.exe nesta pasta: $($script:Pasta). Extraia o ZIP inteiro antes de iniciar."
     }
+    Write-Linha ('  Versão instalada: ' + (Get-VersaoLocal)) 'DarkGray'
+
+    if (-not $AutoTeste -and -not $SemAtualizar) {
+        if (Update-Jarvis) {
+            $argumentos = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $script:Pasta 'Iniciar-JARVIS.ps1'), '-SemAtualizar')
+            if ($SemNavegador) { $argumentos += '-SemNavegador' }
+            Start-Process -FilePath 'powershell.exe' -ArgumentList $argumentos | Out-Null
+            exit 0
+        }
+    }
 
     $portaUsada = Find-PortaLivre $Porta
     if ($portaUsada -ne $Porta) {
@@ -291,7 +390,8 @@ try {
         Write-Host ''
         if ($falhas -eq 0) { Write-Linha '  AUTOTESTE APROVADO' 'Green' } else { Write-Linha "  AUTOTESTE REPROVADO: $falhas falha(s)" 'Red'; $codigoSaida = 1 }
     } else {
-        Show-Token
+        if ($SemNavegador) { Show-Token }
+        else { Write-Linha '  A interface abre já autorizada. Se ela pedir a chave, aperte T aqui para ver a chave.' 'Gray' }
         if (-not $SemNavegador) {
             if ((Open-JarvisJanela) -eq 'janela') { Write-Linha '  Interface aberta em janela própria.' 'Green' }
             else { Write-Linha '  Interface aberta no navegador padrão.' 'Green' }

@@ -474,3 +474,11 @@ body.booting .comms { transform: translateY(20px); }
 }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
 body.calm .gyro-ring, body.calm .atmos-floor, body.calm .screen-box::after { animation-play-state: paused; }
+
+/* Ajustes: área Desenvolvedor RMD e módulos escondidos por cliente */
+.orbit .node[hidden], .node[hidden] { display: none !important; }
+.dev-area { border: 1px solid rgba(var(--c), .35); padding: 14px; background: rgba(var(--c), .05); }
+.dev-area .row { margin-top: 14px; }
+select.field { height: 36px; padding: 0 10px; background: rgba(0, 0, 0, .25); color: var(--ink); }
+select.field option { background: #04121c; color: #dff7ff; }
+html[data-theme="claro"] select.field option { background: #fff; color: #062033; }

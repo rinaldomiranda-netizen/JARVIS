@@ -1,11 +1,19 @@
 // JARVIS Desktop: liga o ambiente visual às funções reais do agente local.
-import { api, apiJson, ping, setToken, clearToken, hasToken, onTasks, onAuthLost, ApiError } from './api.js';
+import { api, apiJson, ping, setToken, clearToken, hasToken, onTasks, onAuthLost, ApiError, redeemTicket } from './api.js';
 import { onState, begin, raiseAlert, setListening, setSpeaking, currentState } from './state.js';
 import { createReactor } from './reactor.js';
 import { createTelemetry, createRadar, formatDuration } from './telemetry.js';
 import { createVoice, createSpeaker, createListener } from './voice.js';
 import { parseCommand, normalizeUrl, HELP_LINES, chatReply } from './commands.js';
 import { createModules } from './modules.js';
+import { createWake, confirmationAnswer, createHistory, createVoiceOut } from './brain.js';
+
+// Bilhete de entrada aberto pelo Iniciar-JARVIS (#t=...). É lido e apagado do endereço na hora.
+const bootTicket = (() => {
+  const match = /^#t=([A-Za-z0-9_-]{20,100})$/.exec(location.hash || '');
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  return match ? match[1] : '';
+})();
 
 const $ = id => document.getElementById(id);
 const hud = $('hud');
@@ -13,14 +21,16 @@ const root = document.documentElement;
 
 // ---------------- preferências (aparência; a chave nunca entra aqui) ----------------
 const PREFS_KEY = 'jarvis.display';
-const DEFAULT_PREFS = { theme: 'escuro', company: '', speak: true, calm: false, fullscreen: true, voz2: true };
+const DEFAULT_PREFS = { theme: 'escuro', company: '', speak: true, calm: false, fullscreen: true, voz2: true, voice: 'sistema', rate: 1, wake: true };
 function loadPrefs() {
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
     const prefs = { ...DEFAULT_PREFS };
     if (['escuro', 'medio', 'claro'].includes(saved.theme)) prefs.theme = saved.theme;
     if (typeof saved.company === 'string') prefs.company = saved.company.slice(0, 60);
-    for (const key of ['speak', 'calm', 'fullscreen']) if (typeof saved[key] === 'boolean') prefs[key] = saved[key];
+    for (const key of ['speak', 'calm', 'fullscreen', 'wake']) if (typeof saved[key] === 'boolean') prefs[key] = saved[key];
+    if (typeof saved.voice === 'string' && /^(sistema|sistema:.{1,120}|gemini:[A-Za-z]{3,20})$/.test(saved.voice)) prefs.voice = saved.voice;
+    if (typeof saved.rate === 'number' && saved.rate >= 0.6 && saved.rate <= 1.5) prefs.rate = saved.rate;
     // versão com voz: a resposta falada passa a vir ligada uma vez (depois vale o que a pessoa escolher)
     if (saved.voz2 !== true) prefs.speak = true;
     return prefs;
@@ -40,7 +50,13 @@ function applyPrefs() {
   document.body.classList.toggle('calm', prefs.calm);
   reactor && reactor.setCalm(prefs.calm);
   reactor && setTimeout(reactor.refreshColor, 60);
-  speaker && speaker.setEnabled(prefs.speak);
+  if (speaker) {
+    speaker.setEnabled(prefs.speak);
+    speaker.setChoice(prefs.voice);
+    speaker.setRate(prefs.rate);
+    systemSpeaker.setVoiceName(prefs.voice.startsWith('sistema:') ? prefs.voice.slice(8) : '');
+  }
+  if (voice && voice.active()) setHeard('');
 }
 
 // ---------------- componentes visuais ----------------
@@ -48,9 +64,30 @@ const reactor = createReactor($('reactor'), $('reactor-energy'), hud);
 const telemetry = createTelemetry(hud);
 createRadar($('radar'), hud, telemetry);
 const voice = createVoice($('wave'), hud);
-const speaker = createSpeaker(on => setSpeaking(on));
+let followArmed = false;
+const wake = createWake();
+const conversation = createHistory(10);
+function speakingChanged(on) {
+  setSpeaking(on);
+  if (!on) {
+    speaker && speaker.markEnded();
+    if (followArmed) { followArmed = false; wake.follow(); }
+  }
+}
+const systemSpeaker = createSpeaker(speakingChanged);
+const speaker = createVoiceOut({
+  system: systemSpeaker,
+  onSpeaking: speakingChanged,
+  async fetchAudio(text, voz) {
+    if (!hasToken() || !brainState.configurada) return null;
+    const response = await api('/brain/falar', { method: 'POST', body: { texto: text.slice(0, 600), voz }, label: 'Voz do Gemini', kind: 'background' });
+    return response.blob();
+  },
+});
+let brainState = { configurada: false, vozes_gemini: [], modulos_visiveis: null };
+let pendingConfirm = null;
 const listener = createListener({
-  onText: text => { setHeard(''); runCommand(text); },
+  onText: text => { setHeard(''); heard(text); },
   onInterim: text => setHeard(text),
   isSpeaking: () => speaker.speaking(),
   onStatus: status => {
@@ -65,10 +102,34 @@ const listener = createListener({
     renderSubsystems();
   },
 });
+function idleMicText() {
+  if (wake.attentive()) return 'PODE FALAR, SENHOR · ESTOU ATENTO';
+  return prefs.wake ? 'MICROFONE LIGADO · DIGA "JARVIS" E O PEDIDO' : 'MICROFONE LIGADO · FALE COM O JARVIS';
+}
 function setHeard(text) {
   const el = $('mic-status');
   if (!el || !voice.active()) return;
-  el.textContent = text ? 'OUVINDO: ' + text.toUpperCase().slice(0, 90) : 'MICROFONE LIGADO · FALE COM O JARVIS';
+  el.textContent = text ? 'OUVINDO: ' + text.toUpperCase().slice(0, 90) : idleMicText();
+}
+// Tudo o que o microfone entende passa por aqui: confirmação pendente, palavra "Jarvis" e então o comando.
+function heard(text) {
+  if (pendingConfirm) {
+    const answer = confirmationAnswer(text);
+    if (answer !== null) { line('you', text); pendingConfirm(answer); return; }
+  }
+  const result = wake.hear(text, prefs.wake);
+  if (result.action === 'ignore') {
+    const el = $('mic-status');
+    if (el && voice.active()) el.textContent = 'OUVI: "' + text.slice(0, 60).toUpperCase() + '" · SEM "JARVIS", IGNOREI';
+    return;
+  }
+  if (result.action === 'attend') {
+    line('you', text);
+    respond('Pois não, senhor?');
+    setHeard('');
+    return;
+  }
+  runCommand(result.text);
 }
 applyPrefs();
 startParticles($('particles'));
@@ -206,7 +267,7 @@ function line(who, text, cls) {
 }
 function respond(text, kind = 'ok') {
   line('jarvis', text, kind === 'bad' ? 'bad' : '');
-  speaker.say(text);
+  if (speaker.enabled()) { followArmed = true; speaker.say(text); } else wake.follow();
 }
 
 // ---------------- chamadas ao agente com estado visual ----------------
@@ -255,6 +316,8 @@ function confirmDialog(title, text, yesLabel) {
   $('confirm-no').focus();
   return new Promise(resolve => {
     const done = value => {
+      if (box.hidden) return;
+      pendingConfirm = null;
       box.hidden = true;
       $('confirm-yes').onclick = $('confirm-no').onclick = null;
       document.removeEventListener('keydown', onKey, true);
@@ -264,6 +327,7 @@ function confirmDialog(title, text, yesLabel) {
     document.addEventListener('keydown', onKey, true);
     $('confirm-yes').onclick = () => done(true);
     $('confirm-no').onclick = () => done(false);
+    pendingConfirm = done;
   });
 }
 
@@ -295,6 +359,12 @@ const modules = createModules({
   },
   logout: message => logout(message),
   shutdown,
+  api, apiJson,
+  brain: () => brainState,
+  reloadBrain: loadBrain,
+  systemVoices: () => systemSpeaker.voices(),
+  sampleVoice: () => speaker.say('Às suas ordens, senhor. Esta é a voz que vou usar.', true),
+  confirm: confirmDialog,
 });
 
 async function shutdown() {
@@ -332,8 +402,10 @@ function stopSession() {
 }
 async function logout(message) {
   stopSession();
+  await modules.leaveDeveloper();
   clearToken();
   session = null;
+  conversation.clear();
   if (voice.active()) { listener.stop(); voice.stop(); }
   setAuthorized(false, 'Copie a chave mostrada na janela do Iniciar-JARVIS. Ela vale só para esta execução e não fica salva.');
   log(message || 'Sessão encerrada.', 'info');
@@ -342,6 +414,7 @@ async function logout(message) {
 onAuthLost(detail => {
   stopSession();
   session = null;
+  conversation.clear();
   setAuthorized(false, 'A chave não foi aceita ou expirou. Copie de novo a chave da janela do Iniciar-JARVIS.');
   log('Sessão recusada: ' + detail, 'bad');
 });
@@ -353,6 +426,11 @@ $('access').addEventListener('submit', async event => {
   if (prefs.fullscreen) enterFullscreen();
   setToken(value);
   $('token').value = '';
+  await startSession();
+});
+
+// Confere a chave (já colocada na memória por quem chamou) e liga o painel.
+async function startSession({ automatic = false } = {}) {
   const end = begin('read');
   try {
     session = await apiJson('/session', { label: 'Autorizar a sessão', kind: 'read' });
@@ -361,19 +439,21 @@ $('access').addEventListener('submit', async event => {
     clearToken();
     failure(error, 'Autorização');
     setAuthorized(false, error.status === 401 ? 'Chave incorreta. Copie de novo a chave da janela do Iniciar-JARVIS.' : (error.message || 'Não foi possível autorizar.'));
-    return;
+    return false;
   } finally {
     end();
   }
   $('version').textContent = 'v' + session.version;
   setAuthorized(true);
-  log('Sessão autorizada neste computador.', 'ok');
-  respond(chatReply('greet'));
+  log(automatic ? 'Sessão autorizada automaticamente pelo Iniciar-JARVIS.' : 'Sessão autorizada neste computador.', 'ok');
+  await loadBrain();
+  respond(chatReply('greet', new Date(), brainState.tratamento || 'senhor'));
   setTimeout(() => { if (!voice.active()) toggleMic(true); }, 400);
   reactor.ripple && reactor.ripple();
   pollTelemetry();
   telemetryTimer = setInterval(pollTelemetry, 2000);
-});
+  return true;
+}
 
 async function pollTelemetry() {
   if (!hasToken()) return;
@@ -414,7 +494,7 @@ async function heartbeat() {
 voice.onChange(on => {
   $('btn-mic').setAttribute('aria-pressed', String(on));
   $('mic-status').classList.toggle('on', on);
-  $('mic-status').textContent = on ? 'MICROFONE LIGADO · FALE COM O JARVIS' : 'MICROFONE DESLIGADO';
+  $('mic-status').textContent = on ? idleMicText() : 'MICROFONE DESLIGADO';
   setListening(on);
   micTask = on ? { label: 'Ouvindo comandos de voz', started: performance.now() } : null;
   renderTasks();
@@ -427,7 +507,7 @@ async function toggleMic(force) {
     await voice.start();
     if (listener.start()) {
       log('Microfone ligado: reconhecimento de voz em português ativo.', 'ok');
-      respond('Estou ouvindo, senhor.');
+      respond(prefs.wake ? 'Estou ouvindo, senhor. É só dizer "Jarvis" e o pedido.' : 'Estou ouvindo, senhor.');
     } else {
       log('Este navegador não tem reconhecimento de voz.', 'bad');
       respond('Este navegador não tem reconhecimento de voz. Abra o JARVIS pelo ícone, que usa o Microsoft Edge.', 'bad');
@@ -455,55 +535,120 @@ async function runCommand(raw) {
   const command = parseCommand(raw);
   if (command.type === 'empty') return;
   line('you', raw);
-  const needsSession = !['help', 'fullscreen', 'mic', 'unknown', 'chat'].includes(command.type);
+  if (command.type === 'unknown') { await think(raw); return; }
+  const needsSession = !['help', 'fullscreen', 'mic', 'chat'].includes(command.type);
   if (needsSession && !hasToken()) { respond('Autorize a sessão primeiro com a chave do Iniciar-JARVIS.', 'bad'); $('token').focus(); return; }
   const end = begin('read');   // THINKING: interpretação local do comando
   await new Promise(r => setTimeout(r, 180));
   end();
+  await execute(command);
+}
+
+// Executa um comando já interpretado (pelos comandos fixos ou pelo Gemini).
+// quiet: a fala já foi dada pelo cérebro; aqui só avisa se algo falhar.
+async function execute(command, { quiet = false } = {}) {
+  const say = text => { if (!quiet) respond(text); };
   switch (command.type) {
     case 'help':
-      respond('Comandos que eu entendo: ' + HELP_LINES.join(' · '));
+      respond('Comandos que eu entendo: ' + HELP_LINES.join(' · ') + '. Para o resto, é só conversar comigo.');
       break;
     case 'chat':
-      respond(chatReply(command.kind));
+      respond(chatReply(command.kind, new Date(), brainState.tratamento || 'senhor'));
       break;
-    case 'unknown':
-      respond('Desculpe, senhor, ainda não sei fazer isso. Diga "ajuda" para ouvir o que eu sei fazer.', 'bad');
-      break;
-    case 'fullscreen': toggleFullscreen(); respond('Alternando a tela cheia.'); break;
+    case 'fullscreen': toggleFullscreen(); say('Alternando a tela cheia.'); break;
     case 'logout': logout('Sessão encerrada. A chave foi apagada desta tela.'); break;
     case 'shutdown': shutdown(); break;
     case 'mic': toggleMic(command.on); break;
     case 'capture':
-      if (await modules.capture()) respond('Tela capturada. Clique na imagem para agir no ponto escolhido.');
+      if (await modules.capture()) say('Tela capturada. Clique na imagem para agir no ponto escolhido.');
       break;
     case 'type':
-      if (await act('/type', { text: command.text }, `Digitar ${command.text.length} caracteres`)) respond('Texto digitado no programa em foco.');
+      if (await act('/type', { text: command.text }, `Digitar ${command.text.length} caracteres`)) say('Texto digitado no programa em foco.');
       break;
     case 'url':
-      await openUrl(command.url, command.label);
+      if (await act('/open-url', { url: command.url }, 'Abrir ' + (command.label || command.url))) say('Abrindo ' + (command.label || command.url) + ' no navegador.');
       break;
     case 'scroll':
-      if (await act('/scroll', { clicks: command.clicks }, command.clicks > 0 ? 'Rolar para cima' : 'Rolar para baixo')) respond('Página rolada.');
+      if (await act('/scroll', { clicks: command.clicks }, command.clicks > 0 ? 'Rolar para cima' : 'Rolar para baixo')) say('Página rolada.');
       break;
     case 'hotkey':
-      if (await act('/hotkey', { keys: command.keys }, 'Atalho ' + command.label)) respond(command.label + ' executado.');
+      if (await act('/hotkey', { keys: command.keys }, 'Atalho ' + command.label)) say(command.label + ' executado.');
       break;
     case 'app':
-      if (await act('/open-app', { app: command.app }, 'Abrir ' + command.label)) respond('Abrindo ' + command.label + '.');
+      if (await act('/open-app', { app: command.app }, 'Abrir ' + command.label)) say('Abrindo ' + command.label + '.');
       break;
     case 'folder':
       modules.openFolder(command.path);
-      respond('Abrindo ' + command.label + '.');
+      say('Abrindo ' + command.label + '.');
       break;
     case 'module':
       modules.show(command.id);
-      respond('Módulo aberto.');
+      say('Módulo aberto.');
       break;
     default:
       respond('Não entendi esse comando. Digite "ajuda" para ver os comandos.', 'bad');
   }
 }
+
+function describeAction(command) {
+  switch (command.type) {
+    case 'type': return 'Digitar no programa em foco: "' + command.text.slice(0, 160) + (command.text.length > 160 ? '…"' : '"');
+    case 'hotkey': return 'Apertar as teclas ' + command.label;
+    case 'url': return 'Abrir ' + command.label;
+    case 'app': return 'Abrir ' + command.label;
+    case 'folder': return 'Abrir a pasta ' + command.label;
+    case 'scroll': return command.clicks > 0 ? 'Rolar para cima' : 'Rolar para baixo';
+    case 'capture': return 'Capturar a tela';
+    default: return 'Executar a ação pedida';
+  }
+}
+
+// O que não é comando fixo vai para o Gemini (com um histórico curto desta conversa).
+async function think(text) {
+  if (!hasToken()) { respond('Autorize a sessão primeiro com a chave do Iniciar-JARVIS.', 'bad'); $('token').focus(); return; }
+  const end = begin('read');
+  let data;
+  try {
+    data = await apiJson('/brain/conversar', { method: 'POST', body: { texto: text.slice(0, 1000), historico: conversation.list() }, label: 'Pensando', kind: 'read' });
+  } catch (error) {
+    failure(error, 'Cérebro');
+    return;
+  } finally {
+    end();
+  }
+  if (data.origem === 'offline') {
+    setAlert('ai', 'warn', data.resposta);
+    respond(data.resposta + (data.motivo === 'sem_chave' || data.motivo === 'sem_internet' ? ' Diga "ajuda" para ouvir os comandos.' : ''), 'bad');
+    return;
+  }
+  setAlert('ai', 'ok', 'Inteligência ativa (Gemini). Os comandos fixos continuam valendo.');
+  conversation.add('usuario', text);
+  conversation.add('jarvis', data.resposta);
+  if (!data.acao) { respond(data.resposta); return; }
+  if (data.confirmar) {
+    respond(data.resposta + ' Posso fazer? Diga sim ou não.');
+    const yes = await confirmDialog('CONFIRMAR AÇÃO', describeAction(data.acao), 'CONFIRMAR');
+    if (!yes) { respond('Cancelado, senhor.'); conversation.add('jarvis', 'Cancelado.'); return; }
+    await execute(data.acao);
+    return;
+  }
+  respond(data.resposta);
+  await execute(data.acao, { quiet: true });
+}
+
+async function loadBrain() {
+  try {
+    brainState = await apiJson('/brain/estado', { label: 'Inteligência', kind: 'background' });
+  } catch (_) {
+    return;
+  }
+  modules.setVisible(brainState.modulos_visiveis);
+  if (brainState.empresa && !prefs.company) $('company-tag').textContent = brainState.empresa.toUpperCase();
+  setAlert('ai', brainState.configurada ? 'ok' : 'info', brainState.configurada
+    ? 'Inteligência ativa (Gemini). Fale "Jarvis" e o pedido; os comandos fixos continuam valendo.'
+    : 'Inteligência (Gemini) ainda desligada: falta a chave, em Ajustes › Desenvolvedor RMD. Os comandos fixos funcionam.');
+}
+
 $('cmd-form').addEventListener('submit', event => {
   event.preventDefault();
   const value = $('cmd').value;
@@ -575,11 +720,16 @@ async function boot() {
   await step('Trava de segurança do mouse', async () => 'ativa');
   await step('Microfone', async () => (navigator.mediaDevices ? 'disponível, desligado' : 'não disponível'));
   await step('Reconhecimento de voz', async () => (listener.supported ? 'português, pronto' : 'não disponível neste navegador'));
-  await step('Autorização', async () => 'aguardando a chave');
+  let autoAuth = false;
+  await step('Autorização', async () => {
+    if (!bootTicket) return 'aguardando a chave';
+    autoAuth = await redeemTicket(bootTicket);
+    return autoAuth ? 'liberada pelo Iniciar-JARVIS' : 'bilhete vencido, use a chave';
+  });
   document.body.classList.remove('booting');
   setTimeout(() => $('boot').classList.add('done'), 1600);
   bootDone = true;
-  setAlert('ai', 'info', listener.supported ? 'Voz ativa: fale "Jarvis" e o comando (ex.: "Jarvis, abrir calculadora"). Os comandos são interpretados localmente.' : 'Este navegador não tem reconhecimento de voz; use o campo de comando.');
+  setAlert('ai', 'info', listener.supported ? 'Voz ativa: fale "Jarvis" e o pedido (ex.: "Jarvis, abrir calculadora").' : 'Este navegador não tem reconhecimento de voz; use o campo de comando.');
   setAlert('camera', 'info', 'Câmera não disponível nesta versão. A visão usa capturas da tela sob pedido.');
   setAuthorized(false);
   if (!linked) {
@@ -589,6 +739,7 @@ async function boot() {
   }
   log('JARVIS iniciado. Aguardando autorização.', 'info');
   renderSubsystems();
+  if (autoAuth) await startSession({ automatic: true });
   heartbeatTimer = setInterval(heartbeat, 4000);
   void heartbeatTimer;
   void currentState;

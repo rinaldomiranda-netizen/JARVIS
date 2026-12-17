@@ -12,6 +12,7 @@ import os
 import secrets
 import subprocess
 import sys
+import threading
 import time
 import webbrowser
 from pathlib import Path
@@ -26,8 +27,11 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+import cerebro
+import cofre as cofre_mod
+
 APP_NAME = "JARVIS Desktop Control"
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.4.0"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("JARVIS_DESKTOP_PORT", "8765"))
 TOKEN = os.getenv("JARVIS_CONTROL_TOKEN", "")
@@ -445,6 +449,237 @@ def move(action: PointAction, x_jarvis_token: str | None = Header(default=None))
         raise HTTPException(status_code=422, detail="Coordenadas fora da tela.")
     pyautogui.moveTo(action.x, action.y)
     return {"ok": True, "action": "move", "x": action.x, "y": action.y}
+
+
+# ---------------------------------------------------------------------------
+# Entrada sem copiar a chave: bilhete de uso único
+# ---------------------------------------------------------------------------
+# O Iniciar-JARVIS pede um bilhete (com a chave da sessão) e abre a janela com o
+# bilhete no fragmento "#t=..." do endereço, que o navegador nunca envia ao
+# servidor. A interface troca o bilhete pela chave uma única vez e apaga o
+# fragmento. O bilhete vale 60 segundos.
+TICKET_TTL = 60
+_tickets: dict[str, float] = {}
+_ticket_lock = threading.Lock()
+
+
+class TicketRedeem(BaseModel):
+    ticket: str = Field(min_length=20, max_length=100)
+
+
+@app.post("/session/ticket")
+def session_ticket(x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    ticket = secrets.token_urlsafe(32)
+    with _ticket_lock:
+        agora = time.monotonic()
+        for velho in [t for t, fim in _tickets.items() if fim < agora]:
+            _tickets.pop(velho, None)
+        if len(_tickets) >= 5:
+            _tickets.clear()
+        _tickets[ticket] = agora + TICKET_TTL
+    return {"ticket": ticket, "expires_in": TICKET_TTL}
+
+
+@app.post("/session/redeem")
+def session_redeem(body: TicketRedeem):
+    if not TOKEN:
+        raise HTTPException(status_code=503, detail="Token de controle não configurado.")
+    with _ticket_lock:
+        fim = _tickets.pop(body.ticket, None)
+    if fim is None or fim < time.monotonic():
+        raise HTTPException(status_code=401, detail="Bilhete inválido ou vencido. Abra o JARVIS de novo pelo Iniciar-JARVIS.")
+    return {"token": TOKEN}
+
+
+# ---------------------------------------------------------------------------
+# Desenvolvedor RMD e cérebro com IA
+# ---------------------------------------------------------------------------
+DEV_TTL = 30 * 60
+_dev_sessions: dict[str, float] = {}
+_dev_falhas = {"count": 0, "until": 0.0}
+_dev_lock = threading.Lock()
+
+
+def get_cofre() -> cofre_mod.Cofre:
+    if getattr(app.state, "cofre", None) is None:
+        app.state.cofre = cofre_mod.Cofre()
+    return app.state.cofre
+
+
+def authorize_dev(token: str | None, dev: str | None) -> None:
+    authorize(token)
+    with _dev_lock:
+        fim = _dev_sessions.get(dev or "")
+        if fim is None or fim < time.monotonic():
+            _dev_sessions.pop(dev or "", None)
+            raise HTTPException(status_code=403, detail="Entre na área Desenvolvedor RMD com a senha.")
+        _dev_sessions[dev] = time.monotonic() + DEV_TTL
+
+
+class DevLogin(BaseModel):
+    senha: str = Field(min_length=1, max_length=64)
+
+
+class DevSenha(BaseModel):
+    atual: str = Field(min_length=1, max_length=64)
+    nova: str = Field(min_length=4, max_length=64)
+
+
+class DevChave(BaseModel):
+    chave: str = Field(min_length=20, max_length=200, pattern=r"^[A-Za-z0-9_\-\.]+$")
+
+
+class Conversa(BaseModel):
+    quem: Literal["usuario", "jarvis"]
+    texto: str = Field(max_length=1000)
+
+
+class PedidoCerebro(BaseModel):
+    texto: str = Field(min_length=1, max_length=1000)
+    historico: list[Conversa] = Field(default_factory=list, max_length=16)
+
+
+class PedidoFala(BaseModel):
+    texto: str = Field(min_length=1, max_length=600)
+    voz: str | None = Field(default=None, max_length=30)
+
+
+def _erro_cerebro(erro: cerebro.ErroCerebro, status_code: int = 200):
+    return JSONResponse(status_code=status_code,
+                        content={"resposta": erro.fala, "acao": None, "confirmar": False,
+                                 "origem": "offline", "motivo": erro.motivo})
+
+
+@app.post("/dev/login")
+def dev_login(body: DevLogin, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    with _dev_lock:
+        agora = time.monotonic()
+        if _dev_falhas["until"] > agora:
+            raise HTTPException(status_code=429, detail="Muitas tentativas. Espere um minuto e tente de novo.")
+    ok = get_cofre().conferir_senha(body.senha)
+    with _dev_lock:
+        if not ok:
+            _dev_falhas["count"] += 1
+            if _dev_falhas["count"] >= 5:
+                _dev_falhas.update(count=0, until=time.monotonic() + 60)
+            raise HTTPException(status_code=403, detail="Senha incorreta.")
+        _dev_falhas.update(count=0, until=0.0)
+        dev = secrets.token_urlsafe(32)
+        _dev_sessions.clear()
+        _dev_sessions[dev] = time.monotonic() + DEV_TTL
+    return {"ok": True, "dev": dev, "senha_inicial": get_cofre().senha_e_inicial()}
+
+
+@app.post("/dev/logout")
+def dev_logout(x_jarvis_token: str | None = Header(default=None), x_jarvis_dev: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    with _dev_lock:
+        _dev_sessions.pop(x_jarvis_dev or "", None)
+    return {"ok": True}
+
+
+@app.post("/dev/senha")
+def dev_trocar_senha(body: DevSenha, x_jarvis_token: str | None = Header(default=None), x_jarvis_dev: str | None = Header(default=None)):
+    authorize_dev(x_jarvis_token, x_jarvis_dev)
+    try:
+        get_cofre().trocar_senha(body.atual, body.nova)
+    except PermissionError:
+        raise HTTPException(status_code=403, detail="A senha atual não confere.") from None
+    except ValueError as erro:
+        raise HTTPException(status_code=422, detail=str(erro)) from None
+    return {"ok": True}
+
+
+def _estado_dev() -> dict:
+    c = get_cofre()
+    return {"ajustes": c.ajustes(), "gemini_configurada": c.tem_segredo(cerebro.NOME_CHAVE),
+            "senha_inicial": c.senha_e_inicial(), "vozes_gemini": list(cofre_mod.VOZES_GEMINI),
+            "acoes_disponiveis": list(cofre_mod.ACOES), "modulos_disponiveis": list(cofre_mod.MODULOS)}
+
+
+@app.get("/dev/ajustes")
+def dev_ajustes(x_jarvis_token: str | None = Header(default=None), x_jarvis_dev: str | None = Header(default=None)):
+    authorize_dev(x_jarvis_token, x_jarvis_dev)
+    return _estado_dev()
+
+
+@app.put("/dev/ajustes")
+def dev_salvar_ajustes(body: dict, x_jarvis_token: str | None = Header(default=None), x_jarvis_dev: str | None = Header(default=None)):
+    authorize_dev(x_jarvis_token, x_jarvis_dev)
+    try:
+        get_cofre().salvar_ajustes(body)
+    except ValueError as erro:
+        raise HTTPException(status_code=422, detail=str(erro)) from None
+    return _estado_dev()
+
+
+@app.post("/dev/gemini-chave")
+def dev_guardar_chave(body: DevChave, x_jarvis_token: str | None = Header(default=None), x_jarvis_dev: str | None = Header(default=None)):
+    authorize_dev(x_jarvis_token, x_jarvis_dev)
+    try:
+        get_cofre().guardar_segredo(cerebro.NOME_CHAVE, body.chave)
+    except cofre_mod.CofreIndisponivel as erro:
+        raise HTTPException(status_code=501, detail=str(erro)) from None
+    except OSError:
+        raise HTTPException(status_code=500, detail="O Windows não conseguiu proteger a chave.") from None
+    return {"ok": True, "gemini_configurada": True}
+
+
+@app.delete("/dev/gemini-chave")
+def dev_apagar_chave(x_jarvis_token: str | None = Header(default=None), x_jarvis_dev: str | None = Header(default=None)):
+    authorize_dev(x_jarvis_token, x_jarvis_dev)
+    get_cofre().apagar_segredo(cerebro.NOME_CHAVE)
+    return {"ok": True, "gemini_configurada": False}
+
+
+@app.post("/dev/gemini-teste")
+def dev_testar_gemini(x_jarvis_token: str | None = Header(default=None), x_jarvis_dev: str | None = Header(default=None)):
+    authorize_dev(x_jarvis_token, x_jarvis_dev)
+    c = get_cofre()
+    try:
+        resultado = cerebro.conversar("Teste de conexão: cumprimente em uma frase curta.", [], c.ajustes(),
+                                      c.ler_segredo(cerebro.NOME_CHAVE), ALLOWED_KEYS)
+    except cerebro.ErroCerebro as erro:
+        return {"ok": False, "motivo": erro.motivo, "mensagem": erro.fala}
+    return {"ok": True, "mensagem": resultado["resposta"]}
+
+
+@app.get("/brain/estado")
+def brain_estado(x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    c = get_cofre()
+    ajustes = c.ajustes()
+    return {"configurada": c.tem_segredo(cerebro.NOME_CHAVE), "tratamento": ajustes["tratamento"],
+            "empresa": ajustes["empresa"], "voz_gemini": ajustes["voz_gemini"],
+            "vozes_gemini": list(cofre_mod.VOZES_GEMINI), "modulos_visiveis": ajustes["modulos_visiveis"]}
+
+
+@app.post("/brain/conversar")
+def brain_conversar(body: PedidoCerebro, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    c = get_cofre()
+    historico = [item.model_dump() for item in body.historico]
+    try:
+        return cerebro.conversar(body.texto, historico, c.ajustes(), c.ler_segredo(cerebro.NOME_CHAVE), ALLOWED_KEYS)
+    except cerebro.ErroCerebro as erro:
+        return _erro_cerebro(erro)
+
+
+@app.post("/brain/falar")
+def brain_falar(body: PedidoFala, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    c = get_cofre()
+    ajustes = c.ajustes()
+    voz = body.voz or ajustes["voz_gemini"]
+    if voz not in cofre_mod.VOZES_GEMINI:
+        raise HTTPException(status_code=422, detail="Voz não permitida.")
+    try:
+        audio = cerebro.falar(body.texto, voz, ajustes["modelo_voz"], c.ler_segredo(cerebro.NOME_CHAVE))
+    except cerebro.ErroCerebro as erro:
+        return _erro_cerebro(erro, status_code=424)
+    return Response(content=audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
 
 def _request_exit(server) -> None:

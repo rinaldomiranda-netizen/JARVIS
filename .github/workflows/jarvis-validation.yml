@@ -76,7 +76,7 @@ jobs:
           node-version: "22"
       - name: Run interface command tests
         working-directory: desktop/agent
-        run: node --test ui_tests/commands.test.mjs
+        run: node --test "ui_tests/*.test.mjs"
       - name: Record PowerShell execution policy before launcher test
         shell: pwsh
         run: Get-ExecutionPolicy -List | Format-Table -HideTableHeaders | Out-String | Set-Content -Encoding utf8 "$env:RUNNER_TEMP\policy-before.txt"
@@ -90,12 +90,14 @@ jobs:
           $package = "dist/JARVIS-Desktop-Windows"
           New-Item -ItemType Directory -Force -Path $package | Out-Null
           Copy-Item dist/JARVIS-Desktop.exe, Iniciar-JARVIS.cmd, Iniciar-JARVIS.ps1, Instalar-JARVIS.cmd, Instalar-JARVIS.ps1, LEIA-ME.txt -Destination $package
+          $versao = (Select-String -Path main.py -Pattern 'APP_VERSION = "(.+?)"').Matches[0].Groups[1].Value
+          [IO.File]::WriteAllText((Join-Path (Resolve-Path $package) 'VERSAO.txt'), $versao)
           Compress-Archive -Path "$package/*" -DestinationPath dist/JARVIS-Desktop-Windows.zip -Force
           $extracted = Join-Path $env:RUNNER_TEMP "JARVIS-Desktop-Windows"
           Expand-Archive -Path dist/JARVIS-Desktop-Windows.zip -DestinationPath $extracted -Force
           $names = (Get-ChildItem $extracted -File).Name | Sort-Object
           Write-Host "ZIP contents: $($names -join ', ')"
-          $expected = @("Iniciar-JARVIS.cmd", "Iniciar-JARVIS.ps1", "Instalar-JARVIS.cmd", "Instalar-JARVIS.ps1", "JARVIS-Desktop.exe", "LEIA-ME.txt")
+          $expected = @("Iniciar-JARVIS.cmd", "Iniciar-JARVIS.ps1", "Instalar-JARVIS.cmd", "Instalar-JARVIS.ps1", "JARVIS-Desktop.exe", "LEIA-ME.txt", "VERSAO.txt")
           if (Compare-Object $names $expected) { throw "Unexpected ZIP contents" }
           Get-FileHash "$extracted/*" -Algorithm SHA256 | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
       - name: Test user installer and desktop shortcuts

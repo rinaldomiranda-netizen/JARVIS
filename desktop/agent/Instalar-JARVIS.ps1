@@ -83,7 +83,7 @@ try {
     throw 'JARVIS já está em execução. Encerre a sessão pela tecla Q e execute o instalador novamente.'
   }
   New-Item -ItemType Directory -Force -Path $destinationRoot | Out-Null
-  foreach ($name in @('JARVIS-Desktop.exe','Iniciar-JARVIS.cmd','Iniciar-JARVIS.ps1','Instalar-JARVIS.cmd','Instalar-JARVIS.ps1','LEIA-ME.txt')) {
+  foreach ($name in @('JARVIS-Desktop.exe','Iniciar-JARVIS.cmd','Iniciar-JARVIS.ps1','Instalar-JARVIS.cmd','Instalar-JARVIS.ps1','LEIA-ME.txt','VERSAO.txt','atualizacao.json')) {
     $src = Join-Path $sourceRoot $name
     $dst = Join-Path $destinationRoot $name
     if ((Test-Path -LiteralPath $src -PathType Leaf) -and ([IO.Path]::GetFullPath($src) -ne [IO.Path]::GetFullPath($dst))) {
