@@ -17,8 +17,8 @@ on:
   push:
     branches: [main]
     paths:
-      - "desktop/agent/main.py"
-      - "android/app/build.gradle.kts"
+      - "android/**"
+      - "desktop/**"
       - ".github/workflows/release.yml"
 
 permissions:
