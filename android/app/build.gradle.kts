@@ -57,6 +57,8 @@ android {
 kotlin { jvmToolchain(17) }
 
 dependencies {
+    // Reconhecimento local offline usado exclusivamente para detectar a palavra "Jarvis".
+    implementation("com.alphacephei:vosk-android:0.3.47")
     val composeBom = platform("androidx.compose:compose-bom:2025.10.00")
     implementation(composeBom)
     androidTestImplementation(composeBom)
