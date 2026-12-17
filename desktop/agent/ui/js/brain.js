@@ -2,7 +2,7 @@
 // Nada daqui guarda a chave da sessão nem a chave do Gemini.
 
 // Como o reconhecimento costuma escrever "Jarvis" em português.
-export const WAKE = /\b(jarvis|jarbas|javis|jarvi|jarves|djarvis)\b[,.!?:]?/i;
+export const WAKE = /\b(jarvis|jarbas|javis|jarvi|jarves|djarvis|jarviz|jarvys|jarvas|java)\b[,.!?:]?/i;
 const FILLER = /^(ok|okay|ei|hey|oi|olá|ola|e aí|e ai|alô|alo)[,.!\s]*/i;
 
 /**
@@ -12,7 +12,7 @@ const FILLER = /^(ok|okay|ei|hey|oi|olá|ola|e aí|e ai|alô|alo)[,.!\s]*/i;
  * - Logo depois de uma resposta, dá para continuar a conversa sem repetir "Jarvis".
  * - Frases sem "Jarvis" fora dessas janelas são ignoradas.
  */
-export function createWake({ attentiveMs = 8000, followMs = 8000, now = () => Date.now() } = {}) {
+export function createWake({ attentiveMs = 12000, followMs = 20000, now = () => Date.now() } = {}) {
   let openUntil = 0;
   return {
     hear(text, enabled = true) {

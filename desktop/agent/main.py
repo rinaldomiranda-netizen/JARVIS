@@ -541,7 +541,7 @@ class PedidoCerebro(BaseModel):
 
 
 class PedidoFala(BaseModel):
-    texto: str = Field(min_length=1, max_length=600)
+    texto: str = Field(min_length=1, max_length=1200)
     voz: str | None = Field(default=None, max_length=30)
 
 

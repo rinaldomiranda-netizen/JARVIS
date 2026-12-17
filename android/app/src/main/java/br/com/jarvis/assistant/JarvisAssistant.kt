@@ -28,7 +28,7 @@ object JarvisAssistant {
     val pending = mutableStateOf<Pending?>(null)
     /** Último resultado, mostrado no topo de todas as telas (✓ deu certo, ✕ não deu). */
     val result = mutableStateOf("Nenhum comando executado ainda.")
-    val wake = WakeGate(attentiveMs = 8_000, followMs = 8_000)
+    val wake = WakeGate()
 
     private fun add(kind: Kind, text: String) {
         lines.add(Line(kind, text))

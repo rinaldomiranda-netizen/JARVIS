@@ -57,4 +57,31 @@ class WakeGateTest {
         h.clear()
         assertTrue(h.list().isEmpty())
     }
+
+    @Test fun janelaContaDoFimDaFalaDoJarvis() {
+        // Resposta começa: janela armada. A fala do Gemini demora mais que a janela inteira.
+        gate.follow()
+        clock += 15_000
+        assertFalse(gate.attentive())
+        gate.speechEnded()
+        clock += 5_000
+        assertEquals(WakeGate.Decision.Run("e quanto custa?"), gate.hear("e quanto custa?"))
+    }
+
+    @Test fun fimDeFalaSemRespostaNaoAbreJanela() {
+        gate.speechEnded()
+        assertEquals(WakeGate.Decision.Ignore, gate.hear("conversa da sala"))
+    }
+
+    @Test fun javaTambemContaComoJarvis() {
+        assertEquals(WakeGate.Decision.Run("que horas são"), gate.hear("Java, que horas são"))
+    }
+
+    @Test fun padraoDaJanelaDeConversaEhVinteSegundos() {
+        var t = 0L
+        val g = WakeGate { t }
+        g.follow()
+        t += 19_000
+        assertTrue(g.attentive())
+    }
 }

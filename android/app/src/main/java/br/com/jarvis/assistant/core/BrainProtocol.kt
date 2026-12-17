@@ -102,7 +102,7 @@ object BrainProtocol {
         val allowed = config.allowed.joinToString(", ") { it.id }.ifEmpty { "nenhuma" }
         return "Você é o JARVIS, um mordomo digital educado, calmo e eficiente, que trabalha no celular Android de ${config.userName.ifBlank { "seu usuário" }}. " +
             "Chame o usuário sempre de \"${config.title.ifBlank { "senhor" }}\". " +
-            "Responda SEMPRE em português do Brasil, em no máximo 2 frases curtas, porque a resposta será falada em voz alta. " +
+            "Responda SEMPRE em português do Brasil, porque a resposta será falada em voz alta. Responda de verdade e de forma completa à pergunta, com informação útil, como um assistente inteligente: de 1 a 4 frases naturais (até 6 se a pessoa pedir explicação ou detalhes). Nunca responda só \"pronto\" ou \"ok\" a uma pergunta. " +
             "Não use listas, emojis nem markdown. Converse com naturalidade e lembre do que foi dito antes nesta conversa. " +
             "Responda perguntas gerais com o seu conhecimento. Não invente fatos: se não souber ou faltar informação, diga isso e pergunte o que falta. " +
             "Você não tem acesso à internet em tempo real: para notícias, clima ou cotações de hoje, diga que não tem essa informação atualizada. " +
@@ -116,12 +116,12 @@ object BrainProtocol {
     fun simpleInstruction(config: BrainConfig): String =
         "Você é o JARVIS, um mordomo digital educado e calmo no celular de ${config.userName.ifBlank { "seu usuário" }}. " +
             "Chame o usuário de \"${config.title.ifBlank { "senhor" }}\". Responda em português do Brasil, em texto simples, " +
-            "no máximo 2 frases curtas, sem listas nem markdown. Lembre do que foi dito antes. Se não souber, diga que não sabe."
+            "de 1 a 4 frases completas e úteis, sem listas nem markdown. Lembre do que foi dito antes. Se não souber, diga que não sabe."
 
     fun schema(): JSONObject = JSONObject().apply {
         put("type", "OBJECT")
         put("properties", JSONObject().apply {
-            put("resposta", JSONObject().put("type", "STRING").put("description", "O que o JARVIS fala, em português do Brasil, no máximo 2 frases curtas."))
+            put("resposta", JSONObject().put("type", "STRING").put("description", "O que o JARVIS fala, em português do Brasil: a resposta completa à pergunta, em 1 a 4 frases naturais."))
             put("acao", JSONObject().apply {
                 put("type", "OBJECT")
                 put("properties", JSONObject().apply {
@@ -203,10 +203,10 @@ object BrainProtocol {
                 text.startsWith("{") || finish == "MAX_TOKENS" ->
                     throw BrainError("resposta_cortada", "A resposta do Gemini veio cortada, $title. Tente de novo.", "JSON incompleto; finishReason=${finish.ifEmpty { "?" }}")
                 // Texto comum (sem o formato pedido): fala o texto, sem ação.
-                else -> return BrainReply(text.take(600), null, confirm = false, blocked = false)
+                else -> return BrainReply(text.take(1200), null, confirm = false, blocked = false)
             }
         }
-        var speech = obj.optString("resposta", "").trim().take(600)
+        var speech = obj.optString("resposta", "").trim().take(1200)
         if (speech.isEmpty()) throw BrainError("resposta_vazia", "O Gemini devolveu uma resposta vazia, $title. Tente de novo.", "campo resposta vazio")
         val acao = obj.optJSONObject("acao")
         val tipo = acao?.optString("tipo", "nenhuma")?.trim().orEmpty()
@@ -258,7 +258,7 @@ object BrainProtocol {
      */
     fun ttsRequest(text: String, voice: String): String = JSONObject()
         .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject()
-            .put("text", text.take(800))
+            .put("text", text.take(1200))
             .put("speech_metadata", JSONObject().put("style", TTS_STYLE))))))
         .put("generationConfig", JSONObject()
             .put("responseModalities", JSONArray().put("AUDIO"))

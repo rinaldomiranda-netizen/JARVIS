@@ -88,7 +88,7 @@ const speaker = createVoiceOut({
   onOk: () => setAlert('gvoice', null),
   async fetchAudio(text, voz) {
     if (!hasToken() || !brainState.configurada) return null;
-    const response = await api('/brain/falar', { method: 'POST', body: { texto: text.slice(0, 600), voz }, label: 'Voz do Gemini', kind: 'background' });
+    const response = await api('/brain/falar', { method: 'POST', body: { texto: text.slice(0, 1200), voz }, label: 'Voz do Gemini', kind: 'background' });
     return response.blob();
   },
 });

@@ -35,7 +35,7 @@ TIPOS = ("nenhuma", "abrir_programa", "abrir_site", "pesquisar", "digitar", "ata
 ESQUEMA = {
     "type": "OBJECT",
     "properties": {
-        "resposta": {"type": "STRING", "description": "O que o JARVIS fala, em português do Brasil, no máximo 2 frases curtas."},
+        "resposta": {"type": "STRING", "description": "O que o JARVIS fala, em português do Brasil: a resposta completa à pergunta, em 1 a 4 frases naturais."},
         "acao": {
             "type": "OBJECT",
             "properties": {
@@ -82,6 +82,17 @@ class ErroCerebro(Exception):
 
 
 # ---------------------------------------------------------------------------
+DIAS_SEMANA = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
+MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
+
+
+def agora_texto(agora=None) -> str:
+    """Data e hora locais por extenso, para o JARVIS responder "que dia é hoje" e afins."""
+    import datetime as _dt
+    agora = agora or _dt.datetime.now()
+    return f"{DIAS_SEMANA[agora.weekday()]}, {agora.day} de {MESES[agora.month - 1]} de {agora.year}, {agora:%H:%M}"
+
+
 def instrucao_sistema(ajustes: dict, teclas_permitidas: set[str]) -> str:
     tratamento = ajustes.get("tratamento") or "senhor"
     nome = ajustes.get("nome_usuario") or ""
@@ -89,8 +100,10 @@ def instrucao_sistema(ajustes: dict, teclas_permitidas: set[str]) -> str:
     return (
         "Você é o JARVIS, um mordomo digital educado, calmo e eficiente, que trabalha no computador Windows "
         f"de {nome or 'seu usuário'}. Chame o usuário sempre de \"{tratamento}\". "
-        "Responda SEMPRE em português do Brasil, em no máximo 2 frases curtas, porque a resposta será falada em voz alta. "
-        "Não use listas, emojis nem markdown. Não invente fatos: se não souber, diga que não sabe. "
+        "Responda SEMPRE em português do Brasil, porque a resposta será falada em voz alta. Responda de verdade e de forma completa à pergunta, com informação útil, como um assistente inteligente: de 1 a 4 frases naturais (até 6 se a pessoa pedir explicação ou detalhes). Nunca responda só \"pronto\" ou \"ok\" a uma pergunta. "
+        "Não use listas, emojis nem markdown. Converse com naturalidade e lembre do que foi dito antes nesta conversa. "
+        "Responda perguntas gerais com o seu conhecimento. Não invente fatos: se não souber ou faltar informação, diga isso e pergunte o que falta. "
+        f"Data e hora agora neste computador: {agora_texto()}. "
         "Quando o pedido for uma tarefa no computador, escolha UMA ação no campo acao; se for só conversa, use tipo \"nenhuma\". "
         f"Ações liberadas agora: {', '.join(acoes) or 'nenhuma'}. Nunca use ação fora dessa lista; se o pedido precisar de outra coisa, "
         "explique com educação que ainda não pode fazer isso. "
@@ -272,7 +285,7 @@ def conversar(texto: str, historico: list[dict], ajustes: dict, chave: str | Non
         if bruto.startswith("{"):
             raise ErroCerebro("resposta_cortada", "A resposta do Gemini veio cortada, senhor. Pode repetir?", "JSON incompleto")
         resposta = {"resposta": bruto, "acao": {"tipo": "nenhuma"}, "sensivel": False}
-    fala = str(resposta.get("resposta") or "").strip()[:600]
+    fala = str(resposta.get("resposta") or "").strip()[:1200]
     if not fala:
         raise ErroCerebro("resposta_vazia", "O Gemini não respondeu desta vez, senhor. Pode repetir?", "campo resposta vazio")
     comando, confirmar = validar_acao(resposta.get("acao"), ajustes, teclas_permitidas)
@@ -297,11 +310,11 @@ def wav_de_pcm(pcm: bytes, taxa: int = 24000) -> bytes:
 
 def _corpo_voz(texto: str, voz: str, classico: bool) -> dict:
     if classico:
-        return {"contents": [{"parts": [{"text": "Fale em português do Brasil, com voz masculina grave, firme e calma: " + texto[:600]}]}],
+        return {"contents": [{"parts": [{"text": "Fale em português do Brasil, com voz masculina grave, firme e calma: " + texto[:1200]}]}],
                 "generationConfig": {"responseModalities": ["AUDIO"],
                                      "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voz}}}}}
     # Formato da documentação dos modelos de voz 3.8: texto puro e o estilo separado.
-    return {"contents": [{"role": "user", "parts": [{"text": texto[:600], "speech_metadata": {"style": ESTILO_VOZ}}]}],
+    return {"contents": [{"role": "user", "parts": [{"text": texto[:1200], "speech_metadata": {"style": ESTILO_VOZ}}]}],
             "generationConfig": {"responseModalities": ["AUDIO"],
                                  "speechConfig": {"voiceConfig": {"voice": voz}}}}
 

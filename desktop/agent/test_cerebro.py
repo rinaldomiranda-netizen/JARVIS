@@ -381,3 +381,12 @@ def test_voz_aceita_wav_pronto_e_tenta_formato_classico(ambiente, monkeypatch):
     r = client().post("/brain/falar", json={"texto": "Bom dia.", "voz": "Charon"}, headers=auth())
     assert r.status_code == 200 and r.content == wav   # sem cabeçalho WAV em dobro
     assert corpos[1]["generationConfig"]["speechConfig"]["voiceConfig"]["prebuiltVoiceConfig"]["voiceName"] == "Charon"
+
+
+def test_instrucao_pede_resposta_completa_com_data_e_hora():
+    import datetime
+    texto = cerebro.instrucao_sistema({"tratamento": "senhor", "acoes": {}}, set())
+    assert "2 frases curtas" not in texto
+    assert "forma completa" in texto
+    assert "Data e hora agora" in texto
+    assert cerebro.agora_texto(datetime.datetime(2026, 12, 17, 15, 5)) == "quinta-feira, 17 de dezembro de 2026, 15:05"

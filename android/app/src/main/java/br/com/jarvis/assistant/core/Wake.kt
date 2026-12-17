@@ -8,8 +8,8 @@ package br.com.jarvis.assistant.core
  * - Frases sem "Jarvis" fora dessas janelas são ignoradas.
  */
 class WakeGate(
-    private val attentiveMs: Long = 8_000,
-    private val followMs: Long = 8_000,
+    private val attentiveMs: Long = 12_000,
+    private val followMs: Long = 20_000,
     private val now: () -> Long = { System.currentTimeMillis() }
 ) {
     sealed class Decision {
@@ -19,6 +19,7 @@ class WakeGate(
     }
 
     private var openUntil = 0L
+    private var armed = false
 
     fun hear(text: String, enabled: Boolean = true): Decision {
         val raw = text.trim()
@@ -34,24 +35,34 @@ class WakeGate(
                 Decision.Attend
             } else {
                 openUntil = 0
+                armed = false
                 Decision.Run(command)
             }
         }
         if (now() < openUntil) {
             openUntil = 0
+            armed = false
             return Decision.Run(raw)
         }
         return Decision.Ignore
     }
 
     /** Abre a janela de continuação depois que o JARVIS responde. */
-    fun follow() { openUntil = now() + followMs }
+    fun follow() { openUntil = now() + followMs; armed = true }
+
+    /**
+     * O JARVIS terminou de falar: a janela de continuação passa a contar do fim da fala.
+     * Antes ela contava do começo da resposta e fechava enquanto ele ainda falava, e a
+     * pergunta seguinte (sem dizer "Jarvis") era ignorada.
+     */
+    fun speechEnded() { if (armed) openUntil = now() + followMs }
+
     fun attentive(): Boolean = now() < openUntil
-    fun close() { openUntil = 0 }
+    fun close() { openUntil = 0; armed = false }
 
     companion object {
         /** Como o reconhecimento costuma escrever "Jarvis" em português. */
-        val WAKE = Regex("\\b(jarvis|jarbas|javis|jarvi|jarves|djarvis|jarviz)\\b[,.!?:]?", RegexOption.IGNORE_CASE)
+        val WAKE = Regex("\\b(jarvis|jarbas|javis|jarvi|jarves|djarvis|jarviz|jarvys|jarvas|java)\\b[,.!?:]?", RegexOption.IGNORE_CASE)
         private val FILLER = Regex("^(ok|okay|ei|hey|oi|olá|ola|e aí|e ai|alô|alo)[,.!\\s]*", RegexOption.IGNORE_CASE)
 
         fun containsWake(text: String): Boolean = WAKE.containsMatchIn(text)

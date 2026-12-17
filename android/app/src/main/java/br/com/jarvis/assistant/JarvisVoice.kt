@@ -217,6 +217,8 @@ object JarvisSpeaker {
     private fun finished() {
         speaking.value = false
         endedAt = SystemClock.elapsedRealtime()
+        // A conversa continua sem repetir "Jarvis": a janela conta a partir do fim da fala.
+        JarvisAssistant.wake.speechEnded()
     }
 
     fun speak(context: Context, text: String, force: Boolean = false) {

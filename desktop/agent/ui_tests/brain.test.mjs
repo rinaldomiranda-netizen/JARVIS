@@ -27,7 +27,7 @@ test('"Jarvis" sozinho deixa atento por alguns segundos', () => {
   assert.deepEqual(w.hear('que horas são'), { action: 'run', text: 'que horas são' });
   assert.deepEqual(w.hear('e amanhã'), { action: 'ignore' });
   w.hear('Jarvis.');
-  c.pass(9000);
+  c.pass(13000);
   assert.deepEqual(w.hear('que horas são'), { action: 'ignore' });
 });
 
@@ -61,4 +61,17 @@ test('histórico curto guarda só as últimas falas', () => {
 test('vozes do Gemini oferecidas são masculinas e prontas (nenhuma clona pessoa real)', () => {
   assert.deepEqual(GEMINI_VOICES, ['Charon', 'Orus', 'Algenib', 'Iapetus', 'Alnilam', 'Rasalgethi', 'Schedar']);
   assert.ok(!GEMINI_VOICES.includes('Kore'));
+});
+
+test('"Java" também acorda o JARVIS (o reconhecimento às vezes escreve assim)', () => {
+  const w = createWake();
+  assert.deepEqual(w.hear('Java, qual a capital do Japão'), { action: 'run', text: 'qual a capital do Japão' });
+});
+
+test('depois da resposta, a conversa segue por 20 segundos sem repetir "Jarvis"', () => {
+  const c = clock();
+  const w = createWake({ now: c.now });
+  w.follow();
+  c.pass(18000);
+  assert.deepEqual(w.hear('e quanto custa'), { action: 'run', text: 'e quanto custa' });
 });
