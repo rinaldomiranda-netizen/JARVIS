@@ -52,7 +52,7 @@ class BrainClient(private val transport: Transport) {
         val reply = try {
             BrainProtocol.parseChat(call(path, BrainProtocol.chatRequest(text, past, config, device), key, config, 30_000), config)
         } catch (e: BrainError) {
-            if (e.reason != "pedido_recusado") throw e
+            if (e.reason !in setOf("pedido_recusado", "resposta_vazia", "resposta_cortada")) throw e
             simple = true
             BrainProtocol.parseChat(call(path, BrainProtocol.chatRequest(text, past, config, device, simple = true), key, config, 30_000), config)
         }

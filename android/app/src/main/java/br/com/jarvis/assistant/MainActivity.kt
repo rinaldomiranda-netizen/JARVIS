@@ -68,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -359,76 +360,31 @@ private fun HomeScreen(env: JarvisEnv) {
     val scroll = rememberScrollState()
     val lines = JarvisAssistant.lines
     LaunchedEffect(lines.size) { scroll.animateScrollTo(scroll.maxValue) }
-
-    fun send() {
-        val t = text.trim()
-        if (t.isEmpty()) return
-        text = ""
-        JarvisAssistant.handle(context, t, spoken = false)
-    }
-
+    fun send() { val t = text.trim(); if (t.isEmpty()) return; text = ""; JarvisAssistant.handle(context, t, spoken = false) }
     Column(Modifier.fillMaxSize().imePadding()) {
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            EnergyCore(150.dp, listening = listenState == JarvisListener.State.LISTENING, speaking = speaking)
-            val status = when {
-                speaking -> "FALANDO"
-                thinking -> "PENSANDO"
-                listenState == JarvisListener.State.LISTENING -> "OUVINDO"
-                else -> listenState.label.takeIf { listenState != JarvisListener.State.OFF } ?: "PRONTO"
-            }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            val status = when { speaking -> "FALANDO"; thinking -> "PENSANDO"; listenState == JarvisListener.State.LISTENING -> "OUVINDO"; else -> listenState.label.takeIf { it != JarvisListener.State.OFF } ?: "PRONTO" }
             Text(status, Modifier.testTag("txt_listen_state"), color = p.primary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                if (JarvisSettings.wakeWord.value) "Diga “Jarvis” e fale o que precisa" else "Fale o que precisa",
-                color = p.soft, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center
-            )
-            val heard = JarvisListener.heard.value
-            if (heard.isNotBlank()) Text("Entendi: $heard", Modifier.testTag("txt_heard"), color = p.faint, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+            Text(if (JarvisSettings.wakeWord.value) "Diga “Jarvis” e fale o que precisa" else "Fale naturalmente; estou ouvindo", color = p.soft, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
             if (!env.micGranted) BigButton("Autorizar microfone", "btn_mic_permission", outlined = true) { env.request(Manifest.permission.RECORD_AUDIO) }
-            if (!JarvisSettings.geminiConfigured.value) {
-                Text("Inteligência artificial desligada: entendo só os comandos fixos. A chave do Gemini se coloca em Desenvolvedor RMD.",
-                    Modifier.testTag("txt_brain_off"), color = p.warn, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
-            }
-            JarvisSpeaker.mainVoiceProblem.value?.let {
-                Text(it, Modifier.testTag("txt_voice_problem"), color = p.bad, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
-            }
-            JarvisUpdater.available.value?.let { m ->
-                JCard {
-                    Text("Nova versão ${m.versionName} disponível", color = p.text, fontWeight = FontWeight.Bold)
-                    BodyText(JarvisUpdater.status.value)
-                    BigButton("Atualizar agora", "btn_home_update", enabled = !JarvisUpdater.busy.value) { JarvisUpdater.downloadAndInstall(context) }
-                }
-            }
-            lines.forEach { line -> ChatBubble(line) }
-            JarvisAssistant.pending.value?.let {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f)) { BigButton("Sim, pode", "btn_confirm_yes") { JarvisAssistant.confirmPending(context, true) } }
-                    Box(Modifier.weight(1f)) { BigButton("Não", "btn_confirm_no", outlined = true) { JarvisAssistant.confirmPending(context, false) } }
-                }
-            }
-            Spacer(Modifier.height(6.dp))
+            if (!JarvisSettings.geminiConfigured.value) Text("Inteligência artificial desligada: configure a chave do Gemini em Desenvolvedor.", Modifier.testTag("txt_brain_off"), color = p.warn, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+            JarvisSpeaker.mainVoiceProblem.value?.let { Text(it, Modifier.testTag("txt_voice_problem"), color = p.bad, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center) }
+            JarvisUpdater.available.value?.let { m -> JCard { Text("Nova versão ${m.versionName} disponível", color = p.text, fontWeight = FontWeight.Bold); BodyText(JarvisUpdater.status.value); BigButton("Atualizar agora", "btn_home_update", enabled = !JarvisUpdater.busy.value) { JarvisUpdater.downloadAndInstall(context) } } }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            OutlinedTextField(
-                value = text, onValueChange = { text = it },
-                modifier = Modifier.weight(1f).testTag("input_command"),
-                placeholder = { Text("Escrever para o JARVIS") }, singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { send() })
-            )
-            IconButton(onClick = { send() }, enabled = text.isNotBlank(), modifier = Modifier.testTag("btn_command_run")) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Enviar", tint = p.primary)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.align(Alignment.Center).graphicsLayer(alpha = 0.16f)) { EnergyCore(230.dp, listening = listenState == JarvisListener.State.LISTENING, speaking = speaking) }
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val heard = JarvisListener.heard.value
+                if (heard.isNotBlank()) Text("Ouvi: $heard", Modifier.testTag("txt_heard"), color = p.faint, style = MaterialTheme.typography.labelMedium)
+                lines.forEach { line -> ChatBubble(line) }
+                JarvisAssistant.pending.value?.let { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.weight(1f)) { BigButton("Sim, pode", "btn_confirm_yes") { JarvisAssistant.confirmPending(context, true) } }; Box(Modifier.weight(1f)) { BigButton("Não", "btn_confirm_no", outlined = true) { JarvisAssistant.confirmPending(context, false) } } } }
+                Spacer(Modifier.height(6.dp))
             }
-            IconButton(
-                onClick = { if (!env.micGranted) env.request(Manifest.permission.RECORD_AUDIO) else JarvisListener.listenNow(context) },
-                modifier = Modifier.size(52.dp).border(1.dp, p.primary, RoundedCornerShape(26.dp)).testTag("btn_mic")
-            ) { Icon(Icons.Filled.Mic, contentDescription = "Falar agora", tint = p.primary) }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            OutlinedTextField(value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f).testTag("input_command"), placeholder = { Text("Escrever para o JARVIS") }, singleLine = true, shape = RoundedCornerShape(16.dp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }))
+            IconButton(onClick = { send() }, enabled = text.isNotBlank(), modifier = Modifier.testTag("btn_command_run")) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Enviar", tint = p.primary) }
+            IconButton(onClick = { if (!env.micGranted) env.request(Manifest.permission.RECORD_AUDIO) else JarvisListener.listenNow(context) }, modifier = Modifier.size(52.dp).border(1.dp, p.primary, RoundedCornerShape(26.dp)).testTag("btn_mic")) { Icon(Icons.Filled.Mic, contentDescription = "Falar agora", tint = p.primary) }
         }
     }
 }
