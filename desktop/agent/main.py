@@ -31,7 +31,7 @@ import cerebro
 import cofre as cofre_mod
 
 APP_NAME = "JARVIS Desktop Control"
-APP_VERSION = "0.4.3"
+APP_VERSION = "0.4.4"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("JARVIS_DESKTOP_PORT", "8765"))
 TOKEN = os.getenv("JARVIS_CONTROL_TOKEN", "")

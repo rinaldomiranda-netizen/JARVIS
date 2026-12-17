@@ -70,8 +70,17 @@ export const GEMINI_VOICE_NOTES = {
  * (quando a chave está configurada). Se falhar, avisa (onFail) e só então fala com a voz do Windows,
  * para nunca trocar de voz sem avisar.
  */
-export function createVoiceOut({ system, fetchAudio, onSpeaking, onFail = () => {}, onOk = () => {} }) {
-  let choice = 'sistema';
+export const VOZ_PADRAO_GEMINI = 'Charon';
+
+/** "auto" = voz Charon do Gemini quando há chave; sem chave, a voz do Windows. */
+export function resolveVoice(choice, hasGemini) {
+  const value = String(choice || 'auto');
+  if (value === 'auto') return hasGemini ? 'gemini:' + VOZ_PADRAO_GEMINI : 'sistema';
+  return value;
+}
+
+export function createVoiceOut({ system, fetchAudio, onSpeaking, onFail = () => {}, onOk = () => {}, hasGemini = () => false }) {
+  let choice = 'auto';
   let rate = 1.0;
   let enabled = false;
   let audio = null;
@@ -81,8 +90,9 @@ export function createVoiceOut({ system, fetchAudio, onSpeaking, onFail = () => 
     if (audio) { audio.pause(); URL.revokeObjectURL(audio.src); audio = null; onSpeaking(false); lastEnd = Date.now(); }
   }
   return {
-    setChoice(value) { choice = String(value || 'sistema'); },
+    setChoice(value) { choice = String(value || 'auto'); },
     choice: () => choice,
+    effective: () => resolveVoice(choice, hasGemini()),
     setRate(value) { rate = Math.min(1.5, Math.max(0.6, Number(value) || 1)); system.setRate(rate); },
     setEnabled(value) { enabled = !!value; system.setEnabled(enabled); if (!enabled) stopAudio(); },
     enabled: () => enabled,
@@ -96,9 +106,10 @@ export function createVoiceOut({ system, fetchAudio, onSpeaking, onFail = () => 
       const my = ++seq;
       stopAudio();
       system.stop();
-      if (choice.startsWith('gemini:')) {
+      const current = resolveVoice(choice, hasGemini());
+      if (current.startsWith('gemini:')) {
         let failure = null;
-        const blob = await fetchAudio(text, choice.slice(7)).catch(error => { failure = error; return null; });
+        const blob = await fetchAudio(text, current.slice(7)).catch(error => { failure = error; return null; });
         if (my !== seq) return;
         if (!blob) onFail(failure ? (failure.message || String(failure)) : 'a chave do Gemini não está configurada');
         else onOk();

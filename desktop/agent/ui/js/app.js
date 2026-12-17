@@ -21,7 +21,7 @@ const root = document.documentElement;
 
 // ---------------- preferências (aparência; a chave nunca entra aqui) ----------------
 const PREFS_KEY = 'jarvis.display';
-const DEFAULT_PREFS = { theme: 'escuro', company: '', speak: true, calm: false, fullscreen: true, voz2: true, voice: 'sistema', rate: 1, wake: true };
+const DEFAULT_PREFS = { theme: 'escuro', company: '', speak: true, calm: false, fullscreen: true, voz2: true, voz3: true, voice: 'auto', rate: 1, wake: true };
 function loadPrefs() {
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
@@ -29,10 +29,12 @@ function loadPrefs() {
     if (['escuro', 'medio', 'claro'].includes(saved.theme)) prefs.theme = saved.theme;
     if (typeof saved.company === 'string') prefs.company = saved.company.slice(0, 60);
     for (const key of ['speak', 'calm', 'fullscreen', 'wake']) if (typeof saved[key] === 'boolean') prefs[key] = saved[key];
-    if (typeof saved.voice === 'string' && /^(sistema|sistema:.{1,120}|gemini:[A-Za-z]{3,20})$/.test(saved.voice)) prefs.voice = saved.voice;
+    if (typeof saved.voice === 'string' && /^(auto|sistema|sistema:.{1,120}|gemini:[A-Za-z]{3,20})$/.test(saved.voice)) prefs.voice = saved.voice;
     if (typeof saved.rate === 'number' && saved.rate >= 0.6 && saved.rate <= 1.5) prefs.rate = saved.rate;
     // versão com voz: a resposta falada passa a vir ligada uma vez (depois vale o que a pessoa escolher)
     if (saved.voz2 !== true) prefs.speak = true;
+    // Desde a 0.4.4, quem estava no padrão antigo ("sistema") passa para o automático, que usa Charon quando há chave.
+    if (saved.voz3 !== true && prefs.voice === 'sistema') prefs.voice = 'auto';
     return prefs;
   } catch (_) {
     return { ...DEFAULT_PREFS };
@@ -78,7 +80,11 @@ const systemSpeaker = createSpeaker(speakingChanged);
 const speaker = createVoiceOut({
   system: systemSpeaker,
   onSpeaking: speakingChanged,
-  onFail: message => setAlert('gvoice', 'warn', 'A voz do Gemini falhou (' + message + '). Falei com a voz do Windows até ela voltar.'),
+  hasGemini: () => !!(brainState && brainState.configurada),
+  onFail: message => {
+    setAlert('gvoice', 'bad', 'A voz do Gemini não saiu: ' + message + '. Falei com a voz do Windows até ela voltar.');
+    log('Voz do Gemini: ' + message, 'bad');
+  },
   onOk: () => setAlert('gvoice', null),
   async fetchAudio(text, voz) {
     if (!hasToken() || !brainState.configurada) return null;
@@ -650,6 +656,8 @@ async function loadBrain() {
   setAlert('ai', brainState.configurada ? 'ok' : 'info', brainState.configurada
     ? 'Inteligência ativa (Gemini). Fale "Jarvis" e o pedido; os comandos fixos continuam valendo.'
     : 'Inteligência (Gemini) ainda desligada: falta a chave. Clique em DESENVOLVEDOR RMD, no alto à direita. Os comandos fixos funcionam.');
+  // A lista de vozes aberta em Ajustes se atualiza na hora (libera as vozes do Gemini depois da chave).
+  document.dispatchEvent(new CustomEvent('jarvis:brain'));
 }
 
 $('cmd-form').addEventListener('submit', event => {

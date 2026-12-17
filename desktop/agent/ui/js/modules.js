@@ -346,19 +346,25 @@ export function createModules(ctx) {
       };
 
       // voz de resposta e velocidade
-      const brain = ctx.brain();
       const voiceSelect = h('select', { class: 'field', 'aria-label': 'Voz de resposta', style: 'max-width:420px' });
       const fillVoices = () => {
-        voiceSelect.replaceChildren(h('option', { value: 'sistema', text: 'Automática: voz masculina do Windows (ex.: Antonio)' }));
+        const brain = ctx.brain();
+        voiceSelect.replaceChildren(
+          h('option', { value: 'auto', text: brain.configurada
+            ? 'Automática: Gemini · Charon (padrão do JARVIS)'
+            : 'Automática: Gemini · Charon quando houver a chave (agora: Windows)' }),
+          h('option', { value: 'sistema', text: 'Windows · voz masculina automática (ex.: Antonio)' }));
         for (const v of ctx.systemVoices()) voiceSelect.append(h('option', { value: 'sistema:' + v.name, text: 'Windows · ' + v.name.replace(/^Microsoft\s+/, '') }));
         for (const name of GEMINI_VOICES) {
           voiceSelect.append(h('option', { value: 'gemini:' + name, disabled: !brain.configurada,
             text: 'Gemini · ' + name + ' (' + GEMINI_VOICE_NOTES[name] + ')' + (brain.configurada ? '' : ' · precisa da chave') }));
         }
-        voiceSelect.value = [...voiceSelect.options].some(o => o.value === ctx.prefs().voice) ? ctx.prefs().voice : 'sistema';
+        voiceSelect.value = [...voiceSelect.options].some(o => o.value === ctx.prefs().voice) ? ctx.prefs().voice : 'auto';
       };
       fillVoices();
       if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', fillVoices, { once: true });
+      const onBrain = () => { if (voiceSelect.isConnected) fillVoices(); else document.removeEventListener('jarvis:brain', onBrain); };
+      document.addEventListener('jarvis:brain', onBrain);
       voiceSelect.addEventListener('change', () => ctx.savePrefs({ voice: voiceSelect.value }));
       const rateOut = h('span', { class: 'muted', text: ' ' + prefs.rate.toFixed(2).replace('.', ',') + 'x' });
       const rate = h('input', { type: 'range', min: '0.7', max: '1.3', step: '0.05', value: String(prefs.rate), 'aria-label': 'Velocidade da fala', style: 'width:220px' });
