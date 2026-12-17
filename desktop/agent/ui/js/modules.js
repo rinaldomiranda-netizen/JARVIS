@@ -328,7 +328,7 @@ export function createModules(ctx) {
     },
 
     // ---------------- AJUSTES ----------------
-    ajustes(body) {
+    ajustes(body, options = {}) {
       const prefs = ctx.prefs();
       const themes = [['escuro', 'ESCURO'], ['medio', 'MÉDIO'], ['claro', 'CLARO']];
       const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Tema' }, themes.map(([value, label]) =>
@@ -382,7 +382,10 @@ export function createModules(ctx) {
             toggle('calm', 'Animações reduzidas'))),
         devBox,
         h('p', { class: 'hint', text: 'Estas preferências ficam salvas neste computador. A chave de acesso nunca é salva.' }));
+      // Pelo botão DESENVOLVEDOR RMD do alto da tela, esta área vem primeiro e já com o cursor na senha.
+      if (options.dev) body.prepend(devBox);
       renderDeveloper(devBox);
+      if (options.dev) setTimeout(() => { devBox.scrollIntoView({ block: 'start' }); const f = devBox.querySelector('input'); if (f) f.focus(); }, 50);
     },
   };
 
@@ -527,12 +530,14 @@ export function createModules(ctx) {
 
   function setVisible(list) {
     const allowed = Array.isArray(list) ? new Set([...list, 'ajustes']) : null;
-    orbit.querySelectorAll('.node').forEach(node => { node.hidden = !!allowed && !allowed.has(node.dataset.module); });
-    if (open && allowed && !allowed.has(open.id)) close();
+    // Ajustes nunca some: é por ele que se entra no Desenvolvedor RMD.
+    orbit.querySelectorAll('.node').forEach(node => { node.hidden = !!allowed && node.dataset.module !== 'ajustes' && !allowed.has(node.dataset.module); });
+    if (open && allowed && open.id !== 'ajustes' && !allowed.has(open.id)) close();
   }
 
   return {
     show, close, setVisible, leaveDeveloper,
+    openDeveloper() { if (open && open.id === 'ajustes') close(); show('ajustes', { dev: true }); },
     isOpen: id => !!open && (!id || open.id === id),
     capture: async () => { show('visao'); return capture(); },
     openFolder: path => { if (open && open.id === 'arquivos') close(); show('arquivos', { path }); },

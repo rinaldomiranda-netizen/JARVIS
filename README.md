@@ -92,7 +92,7 @@ O Android toca um bipe cada vez que abre e fecha o microfone. Na escuta contínu
 
 ### Gemini no computador
 
-A chave do computador é separada da do celular: **Ajustes › Desenvolvedor RMD** (senha inicial do desenvolvedor) › campo **Chave do Gemini** › **GUARDAR CHAVE** › **TESTAR**. O teste mostra o modelo usado e, se falhar, o motivo técnico (sem mostrar a chave). O modelo padrão agora é o Gemini 3.8 Flash; quem tinha o antigo "gemini-flash-latest" salvo passa para ele sozinho.
+A chave do computador é separada da do celular. Na tela principal, clique no botão **DESENVOLVEDOR RMD** (alto, à direita) › senha do desenvolvedor › **ENTRAR** › campo **Chave do Gemini** › **GUARDAR CHAVE** › **TESTAR**. O mesmo acesso continua também em **Ajustes**. O teste mostra o modelo usado e, se falhar, o motivo técnico (sem mostrar a chave). O modelo padrão agora é o Gemini 3.8 Flash; quem tinha o antigo "gemini-flash-latest" salvo passa para ele sozinho.
 
 ### Teste real com o Gemini no GitHub (opcional)
 

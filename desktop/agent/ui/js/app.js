@@ -343,6 +343,7 @@ function toggleFullscreen() {
   else enterFullscreen();
 }
 $('btn-fullscreen').addEventListener('click', toggleFullscreen);
+$('btn-dev').addEventListener('click', () => modules.openDeveloper());
 
 // ---------------- módulos ----------------
 async function openUrl(url, label) {
@@ -648,7 +649,7 @@ async function loadBrain() {
   if (brainState.empresa && !prefs.company) $('company-tag').textContent = brainState.empresa.toUpperCase();
   setAlert('ai', brainState.configurada ? 'ok' : 'info', brainState.configurada
     ? 'Inteligência ativa (Gemini). Fale "Jarvis" e o pedido; os comandos fixos continuam valendo.'
-    : 'Inteligência (Gemini) ainda desligada: falta a chave, em Ajustes › Desenvolvedor RMD. Os comandos fixos funcionam.');
+    : 'Inteligência (Gemini) ainda desligada: falta a chave. Clique em DESENVOLVEDOR RMD, no alto à direita. Os comandos fixos funcionam.');
 }
 
 $('cmd-form').addEventListener('submit', event => {

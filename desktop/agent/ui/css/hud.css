@@ -134,6 +134,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .glyph-btn svg { width: 18px; height: 18px; fill: none; stroke: rgba(var(--c), .95); stroke-width: 1.6; }
 .glyph-btn:hover { border-color: rgba(var(--c), .9); box-shadow: 0 0 16px rgba(var(--c), .45); transform: scale(1.06); }
 
+.dev-btn {
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; cursor: pointer;
+  font: 600 12px/1 "Orbitron", sans-serif; letter-spacing: .14em; color: rgba(var(--c), 1);
+  background: linear-gradient(180deg, rgba(var(--c), .16), rgba(var(--c), .04));
+  border: 1px solid rgba(var(--c), .6); border-radius: 20px; box-shadow: 0 0 12px rgba(var(--c), .25);
+  transition: box-shadow .3s, transform .2s, border-color .3s;
+}
+.dev-btn svg { width: 18px; height: 18px; fill: none; stroke: rgba(var(--c), .95); stroke-width: 1.6; }
+.dev-btn:hover, .dev-btn:focus-visible { border-color: rgba(var(--c), 1); box-shadow: 0 0 22px rgba(var(--c), .55); transform: translateY(-1px); }
+
 /* ---------- painéis holográficos ---------- */
 .side { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
 .side-left { grid-area: left; }
