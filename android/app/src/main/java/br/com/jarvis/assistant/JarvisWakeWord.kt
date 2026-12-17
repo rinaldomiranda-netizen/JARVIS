@@ -142,7 +142,7 @@ internal object JarvisWakeWord {
         ZipInputStream(BufferedInputStream(zipFile.inputStream())).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
-                val name = entry.name.replace('\\\\', '/')
+                val name = entry.name.replace('\\', '/')
                 if (name.startsWith("/") || name.split('/').any { it == ".." }) {
                     zip.closeEntry()
                     continue
