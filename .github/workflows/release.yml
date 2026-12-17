@@ -1,0 +1,261 @@
+name: Publicar versão do JARVIS
+
+# Gera os instaladores do computador (Windows) e do celular (APK assinado com a
+# chave fixa de release), calcula o SHA-256 e escreve o arquivo versao.json que
+# o JARVIS consulta para se atualizar sozinho.
+#
+# Segredos usados (Settings > Secrets and variables > Actions):
+#   JARVIS_RELEASE_SENHA   obrigatório. Senha que protege a chave de assinatura do APK.
+#   JARVIS_PUBLICAR_TOKEN  opcional. Permite publicar sozinho no repositório público
+#                          de atualizações (só leitura para os aparelhos).
+# Variável opcional:
+#   JARVIS_ATUALIZACOES_REPO  dono/nome do repositório de atualizações
+#                             (padrão: <dono>/JARVIS-atualizacoes).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/agent/main.py"
+      - "android/app/build.gradle.kts"
+      - ".github/workflows/release.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: jarvis-release
+  cancel-in-progress: false
+
+env:
+  ATUALIZACOES_REPO: ${{ vars.JARVIS_ATUALIZACOES_REPO || format('{0}/JARVIS-atualizacoes', github.repository_owner) }}
+
+jobs:
+  checar:
+    name: Conferir o segredo da assinatura
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.segredo.outputs.ok }}
+    steps:
+      - id: segredo
+        env:
+          SENHA: ${{ secrets.JARVIS_RELEASE_SENHA }}
+        run: |
+          if [ "${#SENHA}" -ge 8 ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Versão não publicada: falta o segredo JARVIS_RELEASE_SENHA"
+              echo ""
+              echo "Crie em Settings > Secrets and variables > Actions um segredo JARVIS_RELEASE_SENHA com pelo menos 8 caracteres."
+              echo "Sem ele o APK sairia com assinatura de teste e o celular recusaria as próximas atualizações."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  android:
+    name: APK assinado (release)
+    needs: checar
+    if: needs.checar.outputs.ok == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      version_code: ${{ steps.versao.outputs.code }}
+      version_name: ${{ steps.versao.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versão do APK
+        id: versao
+        run: |
+          code=$(grep -oP 'versionCode\s*=\s*\K[0-9]+' android/app/build.gradle.kts | head -1)
+          name=$(grep -oP 'versionName\s*=\s*"\K[^"]+' android/app/build.gradle.kts | head -1)
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "APK versão $name (código $code)"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Chave fixa de release
+        env:
+          SENHA: ${{ secrets.JARVIS_RELEASE_SENHA }}
+        run: |
+          set -euo pipefail
+          mkdir -p android/release "$RUNNER_TEMP/assinatura"
+          ks="$RUNNER_TEMP/assinatura/jarvis-release.jks"
+          enc="android/release/jarvis-release.jks.enc"
+          if [ -f "$enc" ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$enc" -out "$ks" -pass env:SENHA
+            echo "Chave de release existente aberta."
+          else
+            keytool -genkeypair -v -keystore "$ks" -storetype PKCS12 -alias jarvis -keyalg RSA -keysize 4096 \
+              -validity 10950 -storepass "$SENHA" -keypass "$SENHA" -dname "CN=JARVIS, O=RMD, C=BR"
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "$ks" -out "$enc" -pass env:SENHA
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "$enc"
+            git commit -m "chore(android): chave de release cifrada [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main
+            echo "Chave de release nova criada e guardada cifrada no repositório."
+          fi
+          keytool -list -v -keystore "$ks" -storepass "$SENHA" -alias jarvis | grep -E "SHA256:" | head -1 | sed 's/^/Impressão digital da assinatura: /' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Pacotes do Android SDK
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          yes | sdkmanager --licenses
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Compilar APK de release
+        working-directory: android
+        env:
+          JARVIS_KEYSTORE_PATH: ${{ runner.temp }}/assinatura/jarvis-release.jks
+          JARVIS_KEYSTORE_PASSWORD: ${{ secrets.JARVIS_RELEASE_SENHA }}
+          JARVIS_KEY_ALIAS: jarvis
+          JARVIS_UPDATE_URL: https://raw.githubusercontent.com/${{ env.ATUALIZACOES_REPO }}/main/versao.json
+        run: ./gradlew --no-daemon --stacktrace testReleaseUnitTest assembleRelease
+
+      - name: Conferir assinatura e preparar arquivo
+        run: |
+          set -euo pipefail
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          test -f "$apk" || { echo "::error::APK de release não foi gerado (sem assinatura?)"; exit 1; }
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$signer" verify --print-certs "$apk" | tee "$RUNNER_TEMP/certs.txt"
+          if grep -qi "CN=Android Debug" "$RUNNER_TEMP/certs.txt"; then echo "::error::APK com assinatura de teste"; exit 1; fi
+          mkdir -p saida
+          cp "$apk" saida/JARVIS.apk
+          rm -f "$RUNNER_TEMP/assinatura/jarvis-release.jks"
+          sha256sum saida/JARVIS.apk | cut -d' ' -f1 > saida/JARVIS.apk.sha256
+          echo "SHA-256 do APK: \`$(cat saida/JARVIS.apk.sha256)\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-android-release
+          path: saida/
+          if-no-files-found: error
+          retention-days: 90
+
+  windows:
+    name: Pacote do computador (Windows)
+    needs: checar
+    if: needs.checar.outputs.ok == 'true'
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.pacote.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependências
+        working-directory: desktop/agent
+        run: python -m pip install -r requirements.txt
+      - name: Testes do agente
+        working-directory: desktop/agent
+        run: python -m pytest -q
+      - name: Gerar executável
+        working-directory: desktop/agent
+        run: pyinstaller --noconfirm --clean --onefile --name JARVIS-Desktop --add-data "dashboard.html;." --add-data "ui;ui" --collect-submodules uvicorn --hidden-import psutil main.py
+      - name: Montar pacote
+        id: pacote
+        shell: pwsh
+        working-directory: desktop/agent
+        run: |
+          $package = "dist/JARVIS-Desktop-Windows"
+          New-Item -ItemType Directory -Force -Path $package | Out-Null
+          Copy-Item dist/JARVIS-Desktop.exe, Iniciar-JARVIS.cmd, Iniciar-JARVIS.ps1, Instalar-JARVIS.cmd, Instalar-JARVIS.ps1, LEIA-ME.txt -Destination $package
+          $versao = (Select-String -Path main.py -Pattern 'APP_VERSION = "(.+?)"').Matches[0].Groups[1].Value
+          $utf8 = New-Object System.Text.UTF8Encoding($false)
+          [IO.File]::WriteAllText((Join-Path (Resolve-Path $package) 'VERSAO.txt'), $versao, $utf8)
+          $manifesto = @{ manifesto = "https://raw.githubusercontent.com/$env:ATUALIZACOES_REPO/main/versao.json" } | ConvertTo-Json
+          [IO.File]::WriteAllText((Join-Path (Resolve-Path $package) 'atualizacao.json'), $manifesto, $utf8)
+          New-Item -ItemType Directory -Force -Path ../../saida | Out-Null
+          Compress-Archive -Path "$package/*" -DestinationPath ../../saida/JARVIS-Desktop-Windows.zip -Force
+          $hash = (Get-FileHash ../../saida/JARVIS-Desktop-Windows.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText((Resolve-Path ../../saida).Path + '/JARVIS-Desktop-Windows.zip.sha256', $hash, $utf8)
+          "version=$versao" >> $env:GITHUB_OUTPUT
+          "Pacote Windows $versao, SHA-256 ``$hash``" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-windows-release
+          path: saida/
+          if-no-files-found: error
+          retention-days: 90
+
+  publicar:
+    name: Publicar versao.json e instaladores
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: pacotes
+          merge-multiple: true
+
+      - name: Escrever versao.json
+        env:
+          DESKTOP_VERSION: ${{ needs.windows.outputs.version }}
+          ANDROID_CODE: ${{ needs.android.outputs.version_code }}
+          ANDROID_NAME: ${{ needs.android.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/${ATUALIZACOES_REPO}/main"
+          python3 - <<'PY'
+          import json, os
+          base = "https://raw.githubusercontent.com/%s/main" % os.environ["ATUALIZACOES_REPO"]
+          def sha(name):
+              return open("pacotes/%s.sha256" % name, encoding="utf-8").read().strip().lower()
+          dados = {
+              "versao": os.environ["DESKTOP_VERSION"],
+              "windows": {"url": base + "/JARVIS-Desktop-Windows.zip", "sha256": sha("JARVIS-Desktop-Windows.zip")},
+              "android": {"versionCode": int(os.environ["ANDROID_CODE"]), "versao": os.environ["ANDROID_NAME"],
+                          "url": base + "/JARVIS.apk", "sha256": sha("JARVIS.apk")},
+              "notas": "Computador %s e celular %s." % (os.environ["DESKTOP_VERSION"], os.environ["ANDROID_NAME"]),
+          }
+          json.dump(dados, open("pacotes/versao.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+          print(json.dumps(dados, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Guardar como release (cópia privada)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.windows.outputs.version }}-android${{ needs.android.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" pacotes/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" pacotes/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "JARVIS $TAG" --notes "Instaladores do JARVIS com SHA-256. O versao.json é o arquivo que os aparelhos consultam."
+          fi
+
+      - name: Publicar no repositório de atualizações
+        env:
+          TOKEN: ${{ secrets.JARVIS_PUBLICAR_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TOKEN" ]; then
+            echo "Sem JARVIS_PUBLICAR_TOKEN: os arquivos ficaram só na release privada." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          mkdir publicar && cd publicar
+          git init -q -b main
+          cp ../pacotes/versao.json ../pacotes/JARVIS.apk ../pacotes/JARVIS-Desktop-Windows.zip .
+          printf '# JARVIS: atualizações\n\nArquivos baixados automaticamente pelo JARVIS. Confira o SHA-256 em versao.json.\n' > README.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "JARVIS ${{ needs.windows.outputs.version }} / Android ${{ needs.android.outputs.version_name }}"
+          # Um único commit: o repositório público não cresce a cada versão.
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${ATUALIZACOES_REPO}.git" HEAD:main
+          echo "Publicado em https://github.com/${ATUALIZACOES_REPO}" >> "$GITHUB_STEP_SUMMARY"

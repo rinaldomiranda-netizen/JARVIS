@@ -2,7 +2,11 @@
 
 Assistente pessoal inteligente com foco em voz, visão computacional e navegação contextual.
 
-> **Estado do projeto:** documentação, estrutura Android Kotlin/Compose e tela inicial base criadas. Voz, visão computacional, câmera, GPS, navegação e trânsito ainda não estão implementados nem validados em dispositivo. O APK ainda não foi gerado.
+> **Estado do projeto (dezembro de 2026):**
+> - **Computador (Windows):** agente local com tela futurista, voz em português do Brasil, palavra de ativação "Jarvis", cérebro com IA (Gemini) e área Desenvolvedor RMD. Testes automáticos no GitHub Actions.
+> - **Celular (Android):** o APK é gerado e testado no GitHub Actions (emulador). Menu vertical, conversa com o JARVIS, escuta contínua com "Jarvis", vozes masculinas, controle do celular por acessibilidade, leitura da tela, câmera, GPS e rotas, Ajustes e Desenvolvedor RMD.
+> - **Ainda não validado em aparelho real:** o teste no realme C55 e no Windows do proprietário depende de ele autorizar (depuração USB no celular).
+> - **Atualização automática:** pronta no computador e no celular; precisa do segredo `JARVIS_RELEASE_SENHA` e de um local público só para os instaladores (veja abaixo).
 
 ## Objetivos
 
@@ -50,7 +54,29 @@ JARVIS/
 - [Abrir repositório privado no GitHub](https://github.com/rinaldomiranda-netizen/JARVIS)
 - [Baixar código-fonte ZIP](https://github.com/rinaldomiranda-netizen/JARVIS/archive/refs/heads/main.zip)
 
-O ZIP contém o código-fonte, não um aplicativo instalável. O APK Android será publicado somente após compilação e testes aprovados.
+O ZIP contém o código-fonte, não um aplicativo instalável.
+
+## Instaladores e atualização automática
+
+- O workflow **Publicar versão do JARVIS** (`.github/workflows/release.yml`) gera o pacote do Windows e o APK **assinado com a chave fixa de release**, calcula o SHA-256 e escreve `versao.json`.
+- A chave de assinatura fica cifrada em `android/release/jarvis-release.jks.enc`; só abre com o segredo `JARVIS_RELEASE_SENHA` do GitHub. Nunca há senha ou chave no código.
+- Os aparelhos baixam `versao.json` e os instaladores de um repositório público separado, só de atualizações (`JARVIS-atualizacoes`). O código continua privado.
+- Computador: ao abrir, o JARVIS confere a versão, baixa, confere o SHA-256, troca os arquivos e reinicia ("Atualizando…").
+- Celular: ao abrir, o JARVIS confere a versão, baixa, confere o SHA-256 e chama o instalador do Android, que pede um toque em **Atualizar**.
+
+## Chave do Gemini (inteligência)
+
+A chave é digitada somente na área **Desenvolvedor RMD** (computador ou celular) e fica guardada com a proteção do sistema (Windows DPAPI; Android Keystore). Nunca vai para o código, para o repositório nem aparece na tela.
+
+1. Abra aistudio.google.com e entre com a sua conta Google.
+2. Clique em **Get API key** e depois em **Create API key**.
+3. Copie a chave e cole no campo **Chave do Gemini** do Desenvolvedor RMD. Toque em **Guardar** e depois em **Testar**.
+
+Sem internet ou sem chave, o JARVIS continua com os comandos fixos e avisa.
+
+## Senha do Desenvolvedor RMD
+
+A senha inicial é a padrão da RMD e deve ser trocada no primeiro acesso, na própria área Desenvolvedor RMD.
 
 ## Começar
 

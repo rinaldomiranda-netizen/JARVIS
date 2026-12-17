@@ -34,7 +34,8 @@ class MainScreenTest {
     }
 
     private fun open(screen: Screen) {
-        rule.onNodeWithTag("btn_menu").performClick()
+        // O botão de menu fica no cabeçalho de todas as telas, menos na própria tela do menu.
+        if (JarvisNav.screen.value != Screen.MENU) rule.onNodeWithTag("btn_menu").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("menu_${screen.menu!!.id}").performScrollTo().performClick()
         rule.waitForIdle()
