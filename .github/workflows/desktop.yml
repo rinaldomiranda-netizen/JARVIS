@@ -53,6 +53,22 @@ jobs:
       - name: Capture developer preview
         working-directory: desktop/agent
         run: xvfb-run -a python tools/preview_developer.py --out preview-dev
+      - name: Print preview into the log
+        if: always()
+        working-directory: desktop/agent
+        run: |
+          python - <<'PY'
+          import base64, io, pathlib
+          from PIL import Image
+          for path in sorted(pathlib.Path("preview-dev").glob("*.png")):
+              buf = io.BytesIO()
+              Image.open(path).convert("RGB").save(buf, "JPEG", quality=88)
+              data = base64.b64encode(buf.getvalue()).decode()
+              print(f"IMG-BEGIN {path.stem}")
+              for i in range(0, len(data), 4000):
+                  print(data[i:i + 4000])
+              print(f"IMG-END {path.stem}")
+          PY
       - name: Upload preview
         if: always()
         uses: actions/upload-artifact@v4
