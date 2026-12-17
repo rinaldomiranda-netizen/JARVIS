@@ -214,11 +214,30 @@ function Get-VersaoLocal {
     return [Version]'0.0.0'
 }
 
+function Stop-JarvisAntigo {
+    # Fecha um JARVIS desta mesma pasta que ficou aberto: o Windows não deixa trocar um programa em uso.
+    $alvo = [IO.Path]::GetFullPath($script:Exe)
+    foreach ($p in @(Get-Process -Name 'JARVIS-Desktop' -ErrorAction SilentlyContinue)) {
+        $caminho = $null
+        try { $caminho = $p.Path } catch { }
+        if ($caminho -and ([IO.Path]::GetFullPath($caminho) -ieq $alvo)) {
+            Write-Linha '  Fechando o JARVIS que estava aberto para instalar a versão nova...' 'Gray'
+            try { $p.Kill(); [void]$p.WaitForExit(10000) } catch { }
+        }
+    }
+}
+
 function Update-Jarvis {
     # Retorna $true quando instalou uma versão nova (o chamador reinicia o JARVIS).
     $config = Join-Path $script:Pasta 'atualizacao.json'
-    if (-not (Test-Path -LiteralPath $config -PathType Leaf)) { return $false }
+    if (-not (Test-Path -LiteralPath $config -PathType Leaf)) {
+        Write-Linha '  Atualização automática desligada: falta o arquivo atualizacao.json nesta pasta.' 'Yellow'
+        return $false
+    }
     try {
+        # O GitHub só aceita conexões seguras TLS 1.2 ou mais novas; o PowerShell do Windows
+        # nem sempre liga isso sozinho, e aí a atualização falhava sem baixar nada.
+        try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
         $origem = (Get-Content -LiteralPath $config -Raw | ConvertFrom-Json).manifesto
         if (-not $origem -or -not ([string]$origem).StartsWith('https://')) { return $false }
         $parametros = @{ Uri = $origem; UseBasicParsing = $true; TimeoutSec = 10; Headers = @{ 'Cache-Control' = 'no-cache' } }
@@ -226,7 +245,10 @@ function Update-Jarvis {
         $nova = $null
         if (-not [Version]::TryParse([string]$manifesto.versao, [ref]$nova)) { return $false }
         $atual = Get-VersaoLocal
-        if ($nova -le $atual) { return $false }
+        if ($nova -le $atual) {
+            Write-Linha "  JARVIS em dia (versão $atual)." 'DarkGray'
+            return $false
+        }
         $url = [string]$manifesto.windows.url
         $hashEsperado = ([string]$manifesto.windows.sha256).Trim().ToUpperInvariant()
         if (-not $url.StartsWith('https://') -or $hashEsperado -notmatch '^[0-9A-F]{64}$') { return $false }
@@ -245,6 +267,7 @@ function Update-Jarvis {
             foreach ($necessario in @('JARVIS-Desktop.exe', 'Iniciar-JARVIS.ps1', 'Iniciar-JARVIS.cmd', 'VERSAO.txt')) {
                 if (-not (Test-Path -LiteralPath (Join-Path $destino $necessario) -PathType Leaf)) { throw "o pacote novo não tem $necessario" }
             }
+            Stop-JarvisAntigo
             Get-ChildItem -LiteralPath $destino -Force | Copy-Item -Destination $script:Pasta -Recurse -Force
         } finally {
             Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
@@ -253,6 +276,7 @@ function Update-Jarvis {
         return $true
     } catch {
         Write-Linha ('  Não consegui atualizar agora (' + $_.Exception.Message + '). Seguindo com a versão atual.') 'Yellow'
+        Start-Sleep -Seconds 4
         return $false
     }
 }

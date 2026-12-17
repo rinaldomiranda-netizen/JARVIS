@@ -79,8 +79,14 @@ try {
       throw "Pacote incompleto: $name não foi encontrado. Extraia o ZIP inteiro."
     }
   }
-  if (@(Get-Process -Name 'JARVIS-Desktop' -ErrorAction SilentlyContinue).Count -gt 0) {
-    throw 'JARVIS já está em execução. Encerre a sessão pela tecla Q e execute o instalador novamente.'
+  $abertos = @(Get-Process -Name 'JARVIS-Desktop' -ErrorAction SilentlyContinue)
+  if ($abertos.Count -gt 0) {
+    # Fecha o JARVIS antigo sozinho: o Windows não deixa trocar um programa que está aberto.
+    Write-Host 'Fechando o JARVIS que estava aberto para instalar a versão nova...' -ForegroundColor Yellow
+    foreach ($p in $abertos) { try { $p.Kill(); [void]$p.WaitForExit(10000) } catch { } }
+    if (@(Get-Process -Name 'JARVIS-Desktop' -ErrorAction SilentlyContinue).Count -gt 0) {
+      throw 'Não consegui fechar o JARVIS que está aberto. Feche a janela preta do JARVIS e execute o instalador novamente.'
+    }
   }
   New-Item -ItemType Directory -Force -Path $destinationRoot | Out-Null
   foreach ($name in @('JARVIS-Desktop.exe','Iniciar-JARVIS.cmd','Iniciar-JARVIS.ps1','Instalar-JARVIS.cmd','Instalar-JARVIS.ps1','LEIA-ME.txt','VERSAO.txt','atualizacao.json')) {
