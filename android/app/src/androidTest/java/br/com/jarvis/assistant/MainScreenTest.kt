@@ -50,7 +50,7 @@ class MainScreenTest {
         rule.onNodeWithTag("btn_menu").performClick()
         rule.waitForIdle()
         screenshot("11_menu_vertical")
-        listOf(Screen.CONTROLE, Screen.APPS, Screen.VISAO, Screen.LOCAL, Screen.ATUALIZACOES, Screen.AJUSTES, Screen.DESENVOLVEDOR).forEach {
+        listOf(Screen.CONTROLE, Screen.APPS, Screen.VISAO, Screen.LOCAL, Screen.ATUALIZACOES, Screen.AJUSTES, Screen.DESENVOLVEDOR, Screen.DIAGNOSTICO).forEach {
             rule.onNodeWithTag("menu_${it.menu!!.id}").performScrollTo().assertExists()
         }
         open(Screen.AJUSTES)
@@ -112,8 +112,45 @@ class MainScreenTest {
         rule.waitForIdle()
         send("voltar", "Inicie uma sessão")
         send("ajuda", "Comandos disponíveis")
-        send("fazer café", "Não reconheci")
+        // Sem a chave do Gemini, pergunta comum recebe aviso claro, e não "comando desconhecido".
+        rule.runOnUiThread { JarvisSettings.deleteGeminiKey(context) }
+        send("qual a capital da França", "Inteligência indisponível")
+        assertFalse(rule.tagText("txt_command_result").contains("Não reconheci"))
         screenshot("16_comando_digitado")
+    }
+
+    @Test
+    fun diagnosticoMostraOEstadoSemExporAChave() {
+        rule.runOnUiThread { JarvisSettings.deleteGeminiKey(context); JarvisNav.go(Screen.MENU) }
+        rule.waitForIdle()
+        open(Screen.DIAGNOSTICO)
+        assertTrue(rule.tagText("diag_ai").contains("falta a chave"))
+        assertTrue(rule.tagText("diag_vault").contains("Nenhuma chave"))
+        assertTrue(rule.tagText("diag_model").contains("gemini-3.8-flash"))
+        rule.onNodeWithTag("diag_tts_model").performScrollTo()
+        assertTrue(rule.tagText("diag_tts_model").contains("gemini-3.8-flash-tts"))
+        assertTrue(rule.tagText("diag_voice").contains("Charon") || rule.tagText("diag_voice").contains("Android"))
+        rule.onNodeWithTag("diag_stt").performScrollTo().assertExists()
+        rule.onNodeWithTag("diag_error").performScrollTo().assertExists()
+        rule.onNodeWithTag("btn_diag_test_chat").performScrollTo().assertIsNotEnabled()
+        screenshot("17_diagnostico_sem_chave")
+    }
+
+    @Test
+    fun vozPrincipalSemChaveAvisaENaoTrocaPelaDoAndroid() {
+        rule.runOnUiThread {
+            JarvisSettings.deleteGeminiKey(context)
+            JarvisSettings.voice.value = "gemini:Charon"
+            JarvisSettings.systemVoiceFallback.value = false
+            JarvisNav.go(Screen.INICIO)
+            JarvisSpeaker.speak(context, "Teste de voz.", force = true)
+        }
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { JarvisSpeaker.mainVoiceProblem.value != null }
+        assertTrue(rule.tagText("txt_voice_problem").contains("indisponível"))
+        assertTrue("não pode ter falado com a voz do Android", JarvisSpeaker.lastEngine.value.startsWith("nenhuma"))
+        assertTrue(JarvisDiagnostics.voice.value.level == JarvisDiagnostics.Level.BAD)
+        screenshot("18_voz_principal_indisponivel")
     }
 
     @Test

@@ -58,6 +58,9 @@ object SecretStore {
 
     fun has(context: Context, name: String): Boolean = prefs(context).contains("$name.data")
 
+    /** Para o diagnóstico: diz se o cofre consegue abrir o segredo, sem devolver o valor. */
+    fun canOpen(context: Context, name: String): Boolean = (read(context, name)?.length ?: 0) >= 20
+
     fun delete(context: Context, name: String) {
         prefs(context).edit().remove("$name.iv").remove("$name.data").apply()
     }

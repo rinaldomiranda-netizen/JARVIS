@@ -51,7 +51,36 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Compilar APK, testes unitários e APK de testes
+        env:
+          # Só para o teste real com o Gemini (GeminiRealTest). Sem este segredo o teste é pulado.
+          # É diferente de JARVIS_RELEASE_SENHA, que é só a senha da assinatura do APK.
+          GEMINI_TESTE_CHAVE: ${{ secrets.GEMINI_TESTE_CHAVE }}
         run: ./gradlew --no-daemon --stacktrace assembleDebug testDebugUnitTest assembleDebugAndroidTest
+
+      - name: Resultado do teste real com o Gemini
+        if: always()
+        run: |
+          f=app/build/test-results/testDebugUnitTest/TEST-br.com.jarvis.assistant.core.GeminiRealTest.xml
+          {
+            echo "### Teste real com o Gemini"
+            if [ ! -f "$f" ]; then echo "Não rodou."; 
+            elif grep -q '<skipped' "$f"; then echo "Pulado: o segredo GEMINI_TESTE_CHAVE não existe neste repositório."; 
+            else
+              grep -q '<failure' "$f" && echo "**FALHOU**" || echo "**Passou**"
+              echo '```'
+              grep -o '\[GEMINI REAL\][^<]*' "$f" || true
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload da voz Charon gravada no teste real
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-voz-charon-teste
+          path: android/app/build/voz-teste/
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: SHA-256 do APK
         run: |

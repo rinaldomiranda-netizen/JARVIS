@@ -45,12 +45,20 @@ data class BrainConfig(
     val allowed: Set<MobileAction> = MobileAction.entries.toSet()
 ) {
     companion object {
-        const val DEFAULT_MODEL = "gemini-flash-latest"
+        /**
+         * Modelos conferidos na documentação oficial (ai.google.dev, páginas "Models" e
+         * "Text-to-speech generation", lidas em 17/12/2026). O apelido antigo "gemini-flash-latest"
+         * não aparece mais na lista oficial; quem tinha ele guardado passa para o padrão.
+         */
+        const val DEFAULT_MODEL = "gemini-3.8-flash"
         const val DEFAULT_TTS_MODEL = "gemini-3.8-flash-tts"
-        val MODELS = listOf("gemini-flash-latest", "gemini-3.8-flash", "gemini-3.5-flash-lite")
+        val MODELS = listOf("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
         val TTS_MODELS = listOf("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")
         private val MODEL_NAME = Regex("^[a-z0-9][a-z0-9.\\-]{2,60}$")
         fun isValidModel(name: String) = MODEL_NAME.matches(name)
+        /** Modelo de conversa guardado no aparelho: se não está na lista conferida, volta ao padrão. */
+        fun chatModelOrDefault(saved: String?) = saved?.takeIf { it in MODELS } ?: DEFAULT_MODEL
+        fun ttsModelOrDefault(saved: String?) = saved?.takeIf { it in TTS_MODELS } ?: DEFAULT_TTS_MODEL
     }
 }
 
@@ -73,8 +81,13 @@ data class BrainAction(val action: MobileAction, val argument: String?)
 
 data class BrainReply(val speech: String, val action: BrainAction?, val confirm: Boolean, val blocked: Boolean)
 
-/** Por que a conversa com o Gemini falhou. A fala já vem pronta, em português. */
-class BrainError(val reason: String, val speech: String) : Exception(reason)
+/**
+ * Por que a conversa com o Gemini falhou. A fala já vem pronta, em português.
+ * [detail] é o motivo técnico para a tela de diagnóstico, já sem chave (ver [SecretScrub]).
+ */
+class BrainError(val reason: String, val speech: String, detail: String = reason) : Exception(reason) {
+    val detail: String = SecretScrub.clean(detail).take(300)
+}
 
 /**
  * Protocolo da conversa com o Gemini: monta o pedido e confere a resposta.
@@ -82,6 +95,7 @@ class BrainError(val reason: String, val speech: String) : Exception(reason)
  */
 object BrainProtocol {
     const val API_BASE = "https://generativelanguage.googleapis.com/v1beta/models/"
+    const val MAX_OUTPUT_TOKENS = 4096
     private val SENSITIVE = Regex("\\b(enviar|envia|mandar|apagar|apaga|excluir|exclui|deletar|remover|pagar|paga|pagamento|comprar|compra|transferir|transferencia|pix|confirmar|finalizar|desinstalar|sair da conta)\\b")
 
     fun systemInstruction(config: BrainConfig): String {
@@ -89,12 +103,20 @@ object BrainProtocol {
         return "Você é o JARVIS, um mordomo digital educado, calmo e eficiente, que trabalha no celular Android de ${config.userName.ifBlank { "seu usuário" }}. " +
             "Chame o usuário sempre de \"${config.title.ifBlank { "senhor" }}\". " +
             "Responda SEMPRE em português do Brasil, em no máximo 2 frases curtas, porque a resposta será falada em voz alta. " +
-            "Não use listas, emojis nem markdown. Não invente fatos: se não souber, diga que não sabe. " +
+            "Não use listas, emojis nem markdown. Converse com naturalidade e lembre do que foi dito antes nesta conversa. " +
+            "Responda perguntas gerais com o seu conhecimento. Não invente fatos: se não souber ou faltar informação, diga isso e pergunte o que falta. " +
+            "Você não tem acesso à internet em tempo real: para notícias, clima ou cotações de hoje, diga que não tem essa informação atualizada. " +
+            "Para pedidos com várias etapas, explique o plano em poucas palavras e faça só a primeira ação. " +
             "Quando o pedido for uma tarefa no celular, escolha UMA ação no campo acao; se for só conversa, use tipo \"nenhuma\". " +
             "Ações liberadas agora: $allowed. Nunca use ação fora dessa lista; se o pedido precisar de outra coisa, explique com educação que ainda não pode fazer isso. " +
             "abrir_app usa argumento com o nome do aplicativo. tocar_texto usa argumento com o texto do botão. digitar usa argumento com o texto. rota usa argumento com o destino. " +
             "Marque sensivel=true quando a ação apagar algo, enviar mensagem, pagar, comprar ou não puder ser desfeita."
     }
+
+    fun simpleInstruction(config: BrainConfig): String =
+        "Você é o JARVIS, um mordomo digital educado e calmo no celular de ${config.userName.ifBlank { "seu usuário" }}. " +
+            "Chame o usuário de \"${config.title.ifBlank { "senhor" }}\". Responda em português do Brasil, em texto simples, " +
+            "no máximo 2 frases curtas, sem listas nem markdown. Lembre do que foi dito antes. Se não souber, diga que não sabe."
 
     fun schema(): JSONObject = JSONObject().apply {
         put("type", "OBJECT")
@@ -113,19 +135,36 @@ object BrainProtocol {
         put("required", JSONArray(listOf("resposta", "acao", "sensivel")))
     }
 
-    fun chatRequest(text: String, history: List<ConversationHistory.Item>, config: BrainConfig): String {
+    /**
+     * [device] descreve o aparelho agora (data, hora, bateria, Android), para o JARVIS responder
+     * perguntas sobre o próprio celular. Não leva chave, senha nem dados de outras pessoas.
+     */
+    fun chatRequest(text: String, history: List<ConversationHistory.Item>, config: BrainConfig, device: String = "", simple: Boolean = false): String {
         val contents = JSONArray()
         history.takeLast(10).forEach { item ->
             contents.put(JSONObject().put("role", if (item.fromJarvis) "model" else "user")
                 .put("parts", JSONArray().put(JSONObject().put("text", item.text.take(600)))))
         }
         contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", text.take(1000)))))
+        val situation = if (device.isBlank()) "" else " Situação do aparelho agora: ${device.take(400)}"
+        if (simple) {
+            // Modo simples: usado só se o Gemini recusar o pedido completo (HTTP 400). Texto puro, sem ações.
+            return JSONObject()
+                .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text",
+                    simpleInstruction(config) + situation))))
+                .put("contents", contents)
+                .put("generationConfig", JSONObject().put("maxOutputTokens", MAX_OUTPUT_TOKENS))
+                .toString()
+        }
         return JSONObject()
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemInstruction(config)))))
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text",
+                systemInstruction(config) + situation))))
             .put("contents", contents)
             .put("generationConfig", JSONObject()
-                .put("temperature", 0.4)
-                .put("maxOutputTokens", 400)
+                // Nos modelos Gemini 3.x o raciocínio interno conta dentro de maxOutputTokens.
+                // Com 400 (valor antigo) a resposta podia vir cortada ou vazia (finishReason MAX_TOKENS).
+                .put("maxOutputTokens", MAX_OUTPUT_TOKENS)
+                .put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
                 .put("responseMimeType", "application/json")
                 .put("responseSchema", schema()))
             .toString()
@@ -139,12 +178,36 @@ object BrainProtocol {
         return sb.toString()
     }
 
-    /** Confere a resposta do Gemini e devolve só ações liberadas. */
+    private fun finishReason(raw: String): String = runCatching {
+        JSONObject(raw).optJSONArray("candidates")?.optJSONObject(0)?.optString("finishReason", "").orEmpty()
+    }.getOrDefault("")
+
+    private fun blockReason(raw: String): String = runCatching {
+        JSONObject(raw).optJSONObject("promptFeedback")?.optString("blockReason", "").orEmpty()
+    }.getOrDefault("")
+
+    /**
+     * Confere a resposta do Gemini e devolve só ações liberadas.
+     * Resposta vazia, cortada ou fora do formato vira erro claro, nunca um "Pronto" inventado.
+     */
     fun parseChat(raw: String, config: BrainConfig): BrainReply {
+        val title = config.title.ifBlank { "senhor" }
         val text = runCatching { firstText(raw) }.getOrDefault("").trim()
         val obj = runCatching { JSONObject(text) }.getOrNull()
-            ?: return BrainReply(text.take(600).ifBlank { "Pronto, ${config.title}." }, null, confirm = false, blocked = false)
-        var speech = obj.optString("resposta", "").trim().take(600).ifBlank { "Pronto, ${config.title}." }
+        if (obj == null) {
+            val finish = finishReason(raw)
+            val blocked = blockReason(raw)
+            when {
+                blocked.isNotEmpty() -> throw BrainError("bloqueado", "O Gemini não quis responder a esse pedido, $title.", "promptFeedback.blockReason=$blocked")
+                text.isEmpty() -> throw BrainError("resposta_vazia", "O Gemini devolveu uma resposta vazia, $title. Tente de novo.", "sem texto; finishReason=${finish.ifEmpty { "?" }}")
+                text.startsWith("{") || finish == "MAX_TOKENS" ->
+                    throw BrainError("resposta_cortada", "A resposta do Gemini veio cortada, $title. Tente de novo.", "JSON incompleto; finishReason=${finish.ifEmpty { "?" }}")
+                // Texto comum (sem o formato pedido): fala o texto, sem ação.
+                else -> return BrainReply(text.take(600), null, confirm = false, blocked = false)
+            }
+        }
+        var speech = obj.optString("resposta", "").trim().take(600)
+        if (speech.isEmpty()) throw BrainError("resposta_vazia", "O Gemini devolveu uma resposta vazia, $title. Tente de novo.", "campo resposta vazio")
         val acao = obj.optJSONObject("acao")
         val tipo = acao?.optString("tipo", "nenhuma")?.trim().orEmpty()
         if (tipo.isEmpty() || tipo == "nenhuma") return BrainReply(speech, null, confirm = false, blocked = false)
@@ -159,43 +222,95 @@ object BrainProtocol {
         return BrainReply(speech, BrainAction(action, if (action.needsArgument) argument else null), confirm, blocked = false)
     }
 
+    /** Mensagem técnica que o Google devolve no erro (error.message), sem chave. */
+    fun apiMessage(body: String): String = runCatching {
+        JSONObject(body).optJSONObject("error")?.optString("message", "").orEmpty()
+    }.getOrDefault("").ifEmpty { body.take(160) }.let(SecretScrub::clean).take(240)
+
     /** Traduz o código HTTP do Gemini em um motivo e numa fala educada. */
-    fun errorFor(code: Int, body: String, title: String = "senhor"): BrainError = when {
-        code == 401 || code == 403 || (code == 400 && body.contains("API_KEY")) ->
-            BrainError("chave_recusada", "A chave do Gemini foi recusada, $title. Confira a chave na área Desenvolvedor RMD.")
-        code == 404 -> BrainError("modelo_inexistente", "O modelo de IA escolhido não existe mais, $title. Troque o modelo na área Desenvolvedor RMD.")
-        code == 429 -> BrainError("limite", "O limite de uso do Gemini acabou por agora, $title. Sigo com os comandos fixos.")
-        code == 400 -> BrainError("pedido_recusado", "O Gemini recusou o pedido, $title.")
-        else -> BrainError("falha_servico", "O Gemini não respondeu direito agora, $title. Sigo com os comandos fixos.")
+    fun errorFor(code: Int, body: String, title: String = "senhor"): BrainError {
+        val detail = "HTTP $code: ${apiMessage(body)}"
+        return when {
+            code == 401 || code == 403 || (code == 400 && (body.contains("API_KEY") || body.contains("API key", ignoreCase = true))) ->
+                BrainError("chave_recusada", "A chave do Gemini foi recusada, $title. Confira a chave na área Desenvolvedor RMD.", detail)
+            code == 404 -> BrainError("modelo_inexistente", "O modelo de IA escolhido não existe mais, $title. Troque o modelo na área Desenvolvedor RMD.", detail)
+            code == 429 -> BrainError("limite", "O limite de uso do Gemini acabou por agora, $title. Sigo com os comandos fixos.", detail)
+            code == 400 -> BrainError("pedido_recusado", "O Gemini recusou o pedido, $title.", detail)
+            else -> BrainError("falha_servico", "O Gemini não respondeu direito agora, $title. Sigo com os comandos fixos.", detail)
+        }
     }
 
-    fun offline(title: String = "senhor") =
-        BrainError("sem_internet", "Estou sem internet, $title. Sigo só com os comandos fixos.")
+    fun offline(title: String = "senhor", detail: String = "sem conexão") =
+        BrainError("sem_internet", "Estou sem internet, $title. Sigo só com os comandos fixos.", detail)
 
     fun noKey(title: String = "senhor") =
-        BrainError("sem_chave", "A inteligência artificial ainda não foi ligada, $title. Coloque a chave do Gemini na área Desenvolvedor RMD. Por enquanto entendo só os comandos fixos.")
+        BrainError("sem_chave", "A inteligência artificial ainda não foi ligada, $title. Coloque a chave do Gemini na área Desenvolvedor RMD. Por enquanto entendo só os comandos fixos.",
+            "nenhuma chave do Gemini no cofre do aparelho")
 
+    /** Estilo da fala: instrução separada do texto, como pede a documentação da voz 3.8 do Gemini. */
+    const val TTS_STYLE = "Voz masculina grave, firme e calma, em português do Brasil, natural e sem pressa."
+
+    /**
+     * Pedido de voz no formato da documentação oficial dos modelos gemini-3.8-*-tts:
+     * texto puro em parts[0].text, estilo em parts[0].speech_metadata.style e a voz em
+     * speechConfig.voiceConfig.voice. O formato antigo (prebuiltVoiceConfig.voiceName) só
+     * aparece na documentação atual para várias vozes, e a instrução ia junto do texto.
+     */
     fun ttsRequest(text: String, voice: String): String = JSONObject()
-        .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject()
-            .put("text", "Leia em português do Brasil, com voz calma, grave e natural, sem pressa: " + text.take(800))))))
+        .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject()
+            .put("text", text.take(800))
+            .put("speech_metadata", JSONObject().put("style", TTS_STYLE))))))
         .put("generationConfig", JSONObject()
             .put("responseModalities", JSONArray().put("AUDIO"))
             .put("speechConfig", JSONObject().put("voiceConfig", JSONObject()
-                .put("prebuiltVoiceConfig", JSONObject().put("voiceName", if (GeminiVoices.isValid(voice)) voice else GeminiVoices.DEFAULT)))))
+                .put("voice", if (GeminiVoices.isValid(voice)) voice else GeminiVoices.DEFAULT))))
         .toString()
 
     data class Audio(val pcm: ByteArray, val sampleRate: Int)
 
-    /** Áudio PCM 16 bits mono devolvido pela voz do Gemini. */
+    /**
+     * Áudio devolvido pela voz do Gemini, como PCM 16 bits mono pronto para tocar.
+     * Os modelos 3.8 devolvem WAV completo (cabeçalho RIFF); os antigos, PCM cru (audio/L16).
+     */
     fun parseTts(raw: String): Audio? = runCatching {
         val parts = JSONObject(raw).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
         for (i in 0 until parts.length()) {
             val inline = parts.getJSONObject(i).optJSONObject("inlineData") ?: continue
             val mime = inline.optString("mimeType", "")
+            val bytes = Base64.getDecoder().decode(inline.getString("data"))
+            if (bytes.isEmpty()) continue
+            if (isWav(bytes)) { wavToPcm(bytes)?.let { return@runCatching it }; continue }
             val rate = Regex("rate=(\\d+)").find(mime)?.groupValues?.get(1)?.toIntOrNull() ?: 24_000
-            val pcm = Base64.getDecoder().decode(inline.getString("data"))
-            if (pcm.isNotEmpty()) return@runCatching Audio(pcm, rate)
+            return@runCatching Audio(bytes, rate)
         }
         null
     }.getOrNull()
+
+    private fun isWav(b: ByteArray) = b.size >= 12 && String(b, 0, 4, Charsets.US_ASCII) == "RIFF" && String(b, 8, 4, Charsets.US_ASCII) == "WAVE"
+
+    private fun le16(b: ByteArray, at: Int) = (b[at].toInt() and 0xff) or ((b[at + 1].toInt() and 0xff) shl 8)
+    private fun le32(b: ByteArray, at: Int) = le16(b, at) or (le16(b, at + 2) shl 16)
+
+    /** Lê os blocos "fmt " e "data" do WAV. Só aceita PCM 16 bits mono. */
+    fun wavToPcm(b: ByteArray): Audio? {
+        var at = 12
+        var rate = 24_000
+        var okFormat = false
+        while (at + 8 <= b.size) {
+            val id = String(b, at, 4, Charsets.US_ASCII)
+            val size = le32(b, at + 4)
+            val body = at + 8
+            if (id == "fmt " && body + 16 <= b.size) {
+                val format = le16(b, body); val channels = le16(b, body + 2); val bits = le16(b, body + 14)
+                rate = le32(b, body + 4)
+                okFormat = format == 1 && channels == 1 && bits == 16
+            } else if (id == "data") {
+                if (!okFormat) return null
+                val end = if (size < 0 || body + size > b.size) b.size else body + size
+                return Audio(b.copyOfRange(body, end), rate)
+            }
+            at = body + size + (size and 1)
+        }
+        return null
+    }
 }

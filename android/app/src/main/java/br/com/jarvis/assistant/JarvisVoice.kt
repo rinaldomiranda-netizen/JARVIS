@@ -137,14 +137,21 @@ object JarvisVoice {
 
 /**
  * Respostas faladas em português do Brasil.
- * - "sistema" usa a voz pt-BR instalada no Android (pode escolher qual).
- * - "gemini:<Voz>" usa uma voz masculina do Gemini; sem chave ou sem internet volta para a do sistema.
+ * - "gemini:<Voz>" (padrão: Charon) usa uma voz masculina do Gemini. Se falhar (sem chave,
+ *   sem internet, erro do Google), o JARVIS NÃO troca escondido para a voz do Android:
+ *   mostra o erro na tela e no Diagnóstico. A voz do sistema só entra como reserva se o
+ *   usuário ligar "Usar a voz do Android como reserva" nos Ajustes, e isso fica visível.
+ * - "sistema" / "sistema:<nome>" usa a voz pt-BR instalada no Android, por escolha do usuário.
  * Nenhuma das vozes imita ou clona a voz de uma pessoa real.
  */
 object JarvisSpeaker {
     val status = mutableStateOf("Voz de resposta ainda não iniciada.")
     val ready = mutableStateOf(false)
     val speaking = mutableStateOf(false)
+    /** Problema atual da voz principal (Gemini). Null quando está tudo certo. Fica visível na conversa. */
+    val mainVoiceProblem = mutableStateOf<String?>(null)
+    /** Qual voz falou por último: "Gemini · Charon", "Android (reserva)"... */
+    val lastEngine = mutableStateOf("nenhuma ainda")
     private var tts: TextToSpeech? = null
     private var pending: String? = null
     private var track: AudioTrack? = null
@@ -199,7 +206,7 @@ object JarvisSpeaker {
         val voice = wanted?.let { name -> engine.voices?.firstOrNull { it.name == name } }
         if (voice != null) engine.voice = voice else engine.setLanguage(Locale.forLanguageTag("pt-BR"))
         engine.setSpeechRate(JarvisSettings.rate.floatValue)
-        engine.setPitch(0.9f)
+        engine.setPitch(0.85f)
     }
 
     private fun finished() {
@@ -212,17 +219,49 @@ object JarvisSpeaker {
         if (!force && !JarvisSettings.speakReplies.value) return
         stop()
         val choice = JarvisSettings.voice.value
-        if (choice.startsWith("gemini:") && JarvisSettings.geminiConfigured.value) {
-            val myTurn = ++generation
-            speaking.value = true
-            JarvisBrain.speech(context, text, choice.removePrefix("gemini:")) { result ->
-                if (myTurn != generation) return@speech
-                result.onSuccess { play(it.pcm, it.sampleRate) }
-                    .onFailure { speaking.value = false; speakSystemOrInit(context, text) }
-            }
+        if (!choice.startsWith("gemini:")) {
+            lastEngine.value = "Android (escolhida nos Ajustes)"
+            speakSystemOrInit(context, text)
             return
         }
-        speakSystemOrInit(context, text)
+        val voiceName = choice.removePrefix("gemini:")
+        if (!JarvisSettings.geminiConfigured.value) {
+            mainVoiceFailed(context, text, "falta a chave do Gemini (Desenvolvedor RMD).", "sem_chave", "nenhuma chave no cofre")
+            return
+        }
+        val myTurn = ++generation
+        speaking.value = true
+        JarvisBrain.speech(context, text, voiceName) { result ->
+            if (myTurn != generation) return@speech
+            result.onSuccess {
+                mainVoiceProblem.value = null
+                lastEngine.value = "Gemini · $voiceName"
+                play(it.pcm, it.sampleRate)
+            }.onFailure { e ->
+                speaking.value = false
+                val be = e as? br.com.jarvis.assistant.core.BrainError
+                mainVoiceFailed(context, text, (be?.speech ?: "a voz do Gemini falhou.").removeSuffix(" Sigo com os comandos fixos."),
+                    be?.reason ?: "erro", be?.detail ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    /**
+     * A voz principal falhou: registra o motivo técnico, deixa o aviso visível e só usa a voz
+     * do Android se o usuário tiver ligado a reserva. Nunca finge que a voz principal falou.
+     */
+    private fun mainVoiceFailed(context: Context, text: String, why: String, reason: String, detail: String) {
+        val msg = "Voz principal (Gemini) indisponível: $why"
+        if (mainVoiceProblem.value != msg) JarvisAssistant.voiceWarning(msg)
+        mainVoiceProblem.value = msg
+        JarvisDiagnostics.voiceFail(reason, detail)
+        if (JarvisSettings.systemVoiceFallback.value) {
+            lastEngine.value = "Android (reserva, a voz principal falhou)"
+            speakSystemOrInit(context, text)
+        } else {
+            lastEngine.value = "nenhuma (voz principal indisponível)"
+            finished()
+        }
     }
 
     private fun speakSystemOrInit(context: Context, text: String) {

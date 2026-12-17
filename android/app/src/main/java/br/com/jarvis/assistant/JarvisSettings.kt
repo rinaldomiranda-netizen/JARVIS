@@ -23,11 +23,15 @@ enum class JarvisMenu(val id: String, val label: String, val hint: String) {
     LOCAL("local", "Localização e rotas", "GPS e rotas no mapa"),
     ATUALIZACOES("atualizacoes", "Atualizações", "Versão e atualização automática"),
     AJUSTES("ajustes", "Ajustes", "Tema, empresa, voz e permissões"),
-    DESENVOLVEDOR("desenvolvedor", "Desenvolvedor RMD", "IA, ações liberadas e cliente");
+    DESENVOLVEDOR("desenvolvedor", "Desenvolvedor RMD", "IA, ações liberadas e cliente"),
+    DIAGNOSTICO("diagnostico", "Diagnóstico", "Estado da inteligência, da voz e do microfone");
 
     companion object {
-        /** Ajustes e Desenvolvedor RMD nunca somem, senão não haveria como voltar a mostrar os outros. */
-        val ALWAYS = setOf(AJUSTES, DESENVOLVEDOR)
+        /**
+         * Ajustes e Desenvolvedor RMD nunca somem, senão não haveria como voltar a mostrar os outros.
+         * Diagnóstico também fica sempre, para achar a causa quando algo não funciona.
+         */
+        val ALWAYS = setOf(AJUSTES, DESENVOLVEDOR, DIAGNOSTICO)
     }
 }
 
@@ -43,6 +47,8 @@ object JarvisSettings {
     val wakeWord = mutableStateOf(true)
     val continuousListening = mutableStateOf(true)
     val speakReplies = mutableStateOf(true)
+    /** Usar a voz do Android quando a voz do Gemini falhar. Desligado de fábrica, para não trocar escondido. */
+    val systemVoiceFallback = mutableStateOf(false)
     val brain = mutableStateOf(BrainConfig())
     val menus = mutableStateOf(JarvisMenu.entries.toSet())
     val geminiConfigured = mutableStateOf(false)
@@ -63,11 +69,12 @@ object JarvisSettings {
         wakeWord.value = p.getBoolean("palavra_jarvis", true)
         continuousListening.value = p.getBoolean("escuta_continua", true)
         speakReplies.value = p.getBoolean("falar_respostas", true)
+        systemVoiceFallback.value = p.getBoolean("voz_reserva_android", false)
         val allowedIds = p.getStringSet("acoes", null)
         val menuIds = p.getStringSet("menus", null)
         brain.value = BrainConfig(
-            model = p.getString("modelo_ia", BrainConfig.DEFAULT_MODEL)?.takeIf(BrainConfig::isValidModel) ?: BrainConfig.DEFAULT_MODEL,
-            ttsModel = p.getString("modelo_voz", BrainConfig.DEFAULT_TTS_MODEL)?.takeIf(BrainConfig::isValidModel) ?: BrainConfig.DEFAULT_TTS_MODEL,
+            model = BrainConfig.chatModelOrDefault(p.getString("modelo_ia", null)),
+            ttsModel = BrainConfig.ttsModelOrDefault(p.getString("modelo_voz", null)),
             voice = voice.value.removePrefix("gemini:").takeIf(GeminiVoices::isValid) ?: GeminiVoices.DEFAULT,
             title = p.getString("tratamento", "senhor") ?: "senhor",
             userName = p.getString("nome_usuario", "Rinaldo") ?: "Rinaldo",
@@ -87,6 +94,7 @@ object JarvisSettings {
             .putBoolean("palavra_jarvis", wakeWord.value)
             .putBoolean("escuta_continua", continuousListening.value)
             .putBoolean("falar_respostas", speakReplies.value)
+            .putBoolean("voz_reserva_android", systemVoiceFallback.value)
             .putString("modelo_ia", b.model)
             .putString("modelo_voz", b.ttsModel)
             .putString("tratamento", b.title.take(30))

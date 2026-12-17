@@ -43,6 +43,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Place
@@ -127,7 +128,8 @@ enum class Screen(val title: String, val menu: JarvisMenu?, val icon: ImageVecto
     LOCAL("Localização e rotas", JarvisMenu.LOCAL, Icons.Filled.Place),
     ATUALIZACOES("Atualizações", JarvisMenu.ATUALIZACOES, Icons.Filled.SystemUpdate),
     AJUSTES("Ajustes", JarvisMenu.AJUSTES, Icons.Filled.Settings),
-    DESENVOLVEDOR("Desenvolvedor RMD", JarvisMenu.DESENVOLVEDOR, Icons.Filled.DeveloperMode)
+    DESENVOLVEDOR("Desenvolvedor RMD", JarvisMenu.DESENVOLVEDOR, Icons.Filled.DeveloperMode),
+    DIAGNOSTICO("Diagnóstico", JarvisMenu.DIAGNOSTICO, Icons.Filled.MonitorHeart)
 }
 
 object JarvisNav {
@@ -266,6 +268,7 @@ private fun JarvisApp() {
                                         Screen.ATUALIZACOES -> UpdatesScreen(env)
                                         Screen.AJUSTES -> SettingsScreen(env)
                                         Screen.DESENVOLVEDOR -> DeveloperScreen(env)
+                                        Screen.DIAGNOSTICO -> DiagnosticScreen(env)
                                         else -> Unit
                                     }
                                 }
@@ -387,6 +390,9 @@ private fun HomeScreen(env: JarvisEnv) {
             if (!JarvisSettings.geminiConfigured.value) {
                 Text("Inteligência artificial desligada: entendo só os comandos fixos. A chave do Gemini se coloca em Desenvolvedor RMD.",
                     Modifier.testTag("txt_brain_off"), color = p.warn, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+            }
+            JarvisSpeaker.mainVoiceProblem.value?.let {
+                Text(it, Modifier.testTag("txt_voice_problem"), color = p.bad, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
             }
             JarvisUpdater.available.value?.let { m ->
                 JCard {

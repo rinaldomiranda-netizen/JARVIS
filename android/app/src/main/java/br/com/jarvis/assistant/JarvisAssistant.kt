@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import br.com.jarvis.assistant.core.BrainAction
 import br.com.jarvis.assistant.core.BrainError
+import br.com.jarvis.assistant.core.IntentRouter
 import br.com.jarvis.assistant.core.WakeGate
 import br.com.jarvis.assistant.core.confirmationAnswer
 
@@ -71,16 +72,31 @@ object JarvisAssistant {
         }
 
         val parsed = VoiceCommandParser.parse(text)
-        if (parsed.command != VoiceCommand.UNKNOWN || !JarvisSettings.geminiConfigured.value) {
-            CommandExecutor(app).execute(parsed, speak = spoken, spokenText = text) { r ->
-                add(if (r.success) Kind.ACTION_OK else Kind.ACTION_FAIL, r.message)
-                result.value = (if (r.success) "✓ " else "✕ ") + r.message
-                if (parsed.command == VoiceCommand.UNKNOWN) {
-                    add(Kind.WARNING, "Para conversar livremente, coloque a chave do Gemini na área Desenvolvedor RMD. Sem ela, entendo só os comandos fixos.")
+        val route = IntentRouter.route(
+            isCommand = parsed.command != VoiceCommand.UNKNOWN,
+            strict = parsed.strict,
+            aiReady = JarvisSettings.geminiConfigured.value
+        )
+        when (route) {
+            IntentRouter.Route.COMMAND -> {
+                CommandExecutor(app).execute(parsed, speak = spoken, spokenText = text) { r ->
+                    add(if (r.success) Kind.ACTION_OK else Kind.ACTION_FAIL, r.message)
+                    result.value = (if (r.success) "✓ " else "✕ ") + r.message
+                    wake.follow()
                 }
-                wake.follow()
+                return
             }
-            return
+            IntentRouter.Route.BRAIN_UNAVAILABLE -> {
+                // Pergunta comum sem a inteligência: diz claramente o motivo, não "comando desconhecido".
+                val speech = IntentRouter.unavailableSpeech(title(), "falta a chave do Gemini na área Desenvolvedor RMD.")
+                JarvisDiagnostics.chatFail("sem_chave", "pergunta livre recebida, mas não há chave do Gemini no cofre")
+                result.value = "✕ Inteligência indisponível: falta a chave do Gemini."
+                add(Kind.WARNING, speech)
+                if (spoken) JarvisSpeaker.speak(app, speech)
+                wake.follow()
+                return
+            }
+            IntentRouter.Route.BRAIN -> Unit
         }
 
         thinking.value = true
@@ -104,10 +120,20 @@ object JarvisAssistant {
                 val speech = (e as? BrainError)?.speech ?: "Não consegui falar com o Gemini agora, ${title()}."
                 result.value = "✕ $speech"
                 add(Kind.WARNING, speech)
-                if (spoken) JarvisSpeaker.speak(app, speech)
+                // Recuperação: se a frase também era um comando fixo, faz o comando mesmo sem a IA.
+                if (parsed.command != VoiceCommand.UNKNOWN) {
+                    CommandExecutor(app).execute(parsed, speak = spoken, spokenText = text) { r ->
+                        add(if (r.success) Kind.ACTION_OK else Kind.ACTION_FAIL, r.message)
+                        result.value = (if (r.success) "✓ " else "✕ ") + r.message
+                    }
+                } else if (spoken) JarvisSpeaker.speak(app, speech)
+                wake.follow()
             }
         }
     }
+
+    /** Aviso visível quando a voz principal falha (chamado pelo [JarvisSpeaker]). */
+    fun voiceWarning(text: String) = add(Kind.WARNING, text)
 
     fun confirmPending(context: Context, yes: Boolean) {
         val p = pending.value ?: return

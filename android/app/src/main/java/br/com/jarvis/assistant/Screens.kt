@@ -394,7 +394,8 @@ fun SettingsScreen(env: JarvisEnv) {
     SectionLabel("VOZ DO JARVIS")
     JCard {
         BodyText("Vozes masculinas, calmas, em português do Brasil. Nenhuma imita ou clona a voz de um ator ou pessoa real.")
-        if (!JarvisSettings.geminiConfigured.value) Text("As vozes do Gemini precisam da chave; sem ela uso a voz do sistema.", color = p.warn, style = MaterialTheme.typography.labelSmall)
+        if (!JarvisSettings.geminiConfigured.value) Text("As vozes do Gemini precisam da chave. Sem ela a voz principal fica indisponível, e o aviso aparece na conversa e no Diagnóstico.", Modifier.testTag("txt_voice_needs_key"), color = p.warn, style = MaterialTheme.typography.labelSmall)
+        JarvisSpeaker.mainVoiceProblem.value?.let { Text(it, Modifier.testTag("txt_voice_problem_settings"), color = p.bad, style = MaterialTheme.typography.labelSmall) }
         val current = JarvisSettings.voice.value
         GeminiVoices.MALE.forEach { (name, note) ->
             ChoiceRow("Gemini · $name", note, current == "gemini:$name", "opt_voice_$name") {
@@ -415,6 +416,11 @@ fun SettingsScreen(env: JarvisEnv) {
         BigButton("▶ Ouvir exemplo", "btn_voice_sample", outlined = true) {
             JarvisSpeaker.speak(context, "Às suas ordens, ${JarvisSettings.brain.value.title}. Esta é a minha voz.", force = true)
         }
+        ToggleRow(
+            "Usar a voz do Android como reserva",
+            "Só quando a voz do Gemini falhar. O aviso de falha continua aparecendo.",
+            JarvisSettings.systemVoiceFallback.value, "sw_voice_fallback"
+        ) { JarvisSettings.systemVoiceFallback.value = it; save() }
     }
 
     SectionLabel("ESCUTA")

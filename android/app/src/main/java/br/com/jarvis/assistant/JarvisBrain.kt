@@ -1,85 +1,130 @@
 package br.com.jarvis.assistant
 
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import br.com.jarvis.assistant.core.BrainClient
 import br.com.jarvis.assistant.core.BrainError
 import br.com.jarvis.assistant.core.BrainProtocol
 import br.com.jarvis.assistant.core.BrainReply
 import br.com.jarvis.assistant.core.ConversationHistory
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
  * Cliente do Gemini no celular. A chave vai só no cabeçalho x-goog-api-key, nunca na URL,
- * e é lida do cofre do Android a cada pedido. Nada é guardado na internet pelo JARVIS.
+ * e é lida do cofre do Android a cada pedido. A lógica fica em [BrainClient] (testada fora do celular).
  */
 object JarvisBrain {
     private val worker = Executors.newSingleThreadExecutor()
+    private val voiceWorker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
-    val history = ConversationHistory(10)
+    private val client = BrainClient(BrainClient.HTTP)
+    val history = ConversationHistory(12)
 
-    private fun post(context: Context, path: String, body: String, timeoutMs: Int): String {
-        val key = SecretStore.read(context, JarvisSettings.GEMINI_SECRET)
-            ?: throw BrainProtocol.noKey(JarvisSettings.brain.value.title)
-        val conn = URL(BrainProtocol.API_BASE + path).openConnection() as HttpURLConnection
-        try {
-            conn.requestMethod = "POST"
-            conn.connectTimeout = 10_000
-            conn.readTimeout = timeoutMs
-            conn.doOutput = true
-            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            conn.setRequestProperty("x-goog-api-key", key)
-            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) throw BrainProtocol.errorFor(code, text.take(2000), JarvisSettings.brain.value.title)
-            return text
-        } catch (e: IOException) {
-            throw BrainProtocol.offline(JarvisSettings.brain.value.title)
-        } finally {
-            conn.disconnect()
+    /** Lê a chave do cofre. Chave guardada que o cofre não abre vira um erro próprio, não "sem chave". */
+    private fun key(context: Context): String? {
+        val k = SecretStore.read(context, JarvisSettings.GEMINI_SECRET)
+        if (k == null && SecretStore.has(context, JarvisSettings.GEMINI_SECRET)) {
+            throw BrainError("cofre_falhou", "Não consegui abrir a chave guardada, ${JarvisSettings.brain.value.title}. Guarde a chave de novo em Desenvolvedor RMD.",
+                "o Android Keystore não decifrou a chave guardada")
         }
+        return k
     }
 
-    private fun model(name: String) = URLEncoder.encode(name, "UTF-8")
+    /** Situação do aparelho para perguntas como "quanto tenho de bateria?" ou "que horas são?". */
+    fun deviceInfo(context: Context): String {
+        val now = SimpleDateFormat("EEEE, dd 'de' MMMM 'de' yyyy, HH:mm", Locale.forLanguageTag("pt-BR")).format(Date())
+        val battery = runCatching {
+            val i = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+            val plugged = (i?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+            if (level >= 0) "bateria ${level * 100 / scale.coerceAtLeast(1)}%" + if (plugged) " (carregando)" else "" else null
+        }.getOrNull()
+        return listOfNotNull(
+            "data e hora $now",
+            "aparelho ${Build.MANUFACTURER} ${Build.MODEL}",
+            "Android ${Build.VERSION.RELEASE}",
+            battery,
+            "JARVIS ${BuildConfig.VERSION_NAME}"
+        ).joinToString("; ")
+    }
 
     /** Conversa com o Gemini em segundo plano. A resposta chega na thread principal. */
     fun chat(context: Context, text: String, onDone: (Result<BrainReply>) -> Unit) {
         val app = context.applicationContext
         val config = JarvisSettings.brain.value
-        val past = history.list()
+        val device = runCatching { deviceInfo(app) }.getOrDefault("")
         worker.execute {
-            val result = runCatching {
-                val raw = post(app, model(config.model) + ":generateContent", BrainProtocol.chatRequest(text, past, config), 30_000)
-                BrainProtocol.parseChat(raw, config)
+            val result = runCatching { client.chat(text, history, config, key(app), device) }
+            main.post {
+                result.onSuccess { JarvisDiagnostics.chatOk(config.model, it.millis, it.simpleMode) }
+                    .onFailure { e -> JarvisDiagnostics.chatFail((e as? BrainError)?.reason ?: "erro", (e as? BrainError)?.detail ?: e.javaClass.simpleName) }
+                onDone(result.map { it.reply })
             }
-            result.onSuccess { reply -> history.add(false, text); history.add(true, reply.speech) }
-            main.post { onDone(result) }
         }
     }
 
-    /** Teste da chave guardada: uma pergunta curta. */
+    /** Teste da chave guardada: uma pergunta curta, sem mexer no histórico da conversa. */
     fun test(context: Context, onDone: (String) -> Unit) {
-        chat(context, "Responda apenas: sistema pronto.") { r ->
-            onDone(r.fold({ "✓ O Gemini respondeu: ${it.speech}" }, { "✕ " + ((it as? BrainError)?.speech ?: "Falha no teste.") }))
-        }
-    }
-
-    /** Voz do Gemini: devolve PCM 16 bits mono, ou erro. Roda em segundo plano. */
-    fun speech(context: Context, text: String, voice: String, onDone: (Result<BrainProtocol.Audio>) -> Unit) {
         val app = context.applicationContext
         val config = JarvisSettings.brain.value
         worker.execute {
-            val result = runCatching {
-                val raw = post(app, model(config.ttsModel) + ":generateContent", BrainProtocol.ttsRequest(text, voice), 45_000)
-                BrainProtocol.parseTts(raw) ?: throw BrainError("sem_audio", "A voz do Gemini não devolveu áudio.")
+            val result = runCatching { client.chat("Responda apenas: sistema pronto.", ConversationHistory(2), config, key(app)) }
+            main.post {
+                result.onSuccess { JarvisDiagnostics.chatOk(config.model, it.millis, it.simpleMode) }
+                    .onFailure { e -> JarvisDiagnostics.chatFail((e as? BrainError)?.reason ?: "erro", (e as? BrainError)?.detail ?: e.javaClass.simpleName) }
+                onDone(result.fold({ "✓ O Gemini respondeu: ${it.reply.speech}" }, { "✕ " + ((it as? BrainError)?.speech ?: "Falha no teste.") }))
             }
-            main.post { onDone(result) }
+        }
+    }
+
+    /**
+     * Teste de contexto para a tela Diagnóstico: duas perguntas seguidas numa conversa separada.
+     * Passa se a segunda resposta lembrar a palavra dita na primeira.
+     */
+    fun contextTest(context: Context, onDone: (String) -> Unit) {
+        val app = context.applicationContext
+        val config = JarvisSettings.brain.value
+        worker.execute {
+            val h = ConversationHistory(6)
+            val word = listOf("girassol", "farol", "jangada", "cajueiro").random()
+            val result = runCatching {
+                client.chat("Para um teste de memória, guarde esta palavra: $word. Só confirme que guardou.", h, config, key(app))
+                client.chat("Qual foi a palavra que eu pedi para você guardar?", h, config, key(app))
+            }
+            main.post {
+                onDone(result.fold({ r ->
+                    val ok = r.reply.speech.lowercase().contains(word)
+                    (if (ok) "✓ Lembrou a palavra “$word”: " else "✕ Não lembrou a palavra “$word”: ") + r.reply.speech
+                }, { e ->
+                    JarvisDiagnostics.chatFail((e as? BrainError)?.reason ?: "erro", (e as? BrainError)?.detail ?: e.javaClass.simpleName)
+                    "✕ " + ((e as? BrainError)?.speech ?: "Falha no teste.")
+                }))
+            }
+        }
+    }
+
+    /** Voz do Gemini: devolve PCM 16 bits mono, ou erro. Roda em segundo plano, separada da conversa. */
+    fun speech(context: Context, text: String, voice: String, onDone: (Result<BrainProtocol.Audio>) -> Unit) {
+        val app = context.applicationContext
+        val config = JarvisSettings.brain.value
+        voiceWorker.execute {
+            val started = System.nanoTime()
+            val result = runCatching { client.speech(text, voice, config, key(app)) }
+            val millis = (System.nanoTime() - started) / 1_000_000
+            main.post {
+                result.onSuccess { JarvisDiagnostics.voiceOk(voice, config.ttsModel, millis) }
+                    .onFailure { e -> JarvisDiagnostics.voiceFail((e as? BrainError)?.reason ?: "erro", (e as? BrainError)?.detail ?: e.javaClass.simpleName) }
+                onDone(result)
+            }
         }
     }
 }
