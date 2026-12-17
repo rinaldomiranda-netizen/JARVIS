@@ -152,6 +152,7 @@ object JarvisAssistant {
         CommandExecutor(context).execute(ParsedCommand(command, action.argument), speak = spoken) { r ->
             add(if (r.success) Kind.ACTION_OK else Kind.ACTION_FAIL, (if (r.success) "Ação: " else "Não deu: ") + r.message)
             result.value = (if (r.success) "✓ " else "✕ ") + r.message
+            JarvisListener.resumeAfterResponse()
         }
     }
 
@@ -191,6 +192,8 @@ object JarvisListener {
             detail.value = message
             if (running && !commandInProgress && message == "Aguardando JARVIS") {
                 state.value = State.WAITING
+            } else if (running && message.startsWith("Falha na escuta local:")) {
+                state.value = State.UNAVAILABLE
             }
         }
     }
