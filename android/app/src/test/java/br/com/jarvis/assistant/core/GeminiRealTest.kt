@@ -41,7 +41,7 @@ class GeminiRealTest {
         log("voz ${GeminiVoices.DEFAULT} (${config.ttsModel}): ${"%.1f".format(seconds)} s a ${audio.sampleRate} Hz")
         assertTrue("áudio curto demais", seconds > 1.0)
         val out = File(System.getProperty("user.dir"), "build/voz-teste/charon.wav")
-        out.parentFile.mkdirs()
+        out.parentFile?.mkdirs()
         out.writeBytes(wavOf(audio))
         log("áudio salvo em ${out.path}")
     }

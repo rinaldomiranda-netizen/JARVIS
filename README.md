@@ -72,7 +72,23 @@ A chave é digitada somente na área **Desenvolvedor RMD** (computador ou celula
 2. Clique em **Get API key** e depois em **Create API key**.
 3. Copie a chave e cole no campo **Chave do Gemini** do Desenvolvedor RMD. Toque em **Guardar** e depois em **Testar**.
 
-Sem internet ou sem chave, o JARVIS continua com os comandos fixos e avisa.
+Sem internet ou sem chave, o JARVIS continua com os comandos fixos e avisa com clareza que a inteligência está indisponível (não responde "comando desconhecido" para uma pergunta comum).
+
+A chave do Gemini e a senha da assinatura do APK (`JARVIS_RELEASE_SENHA`) são coisas diferentes e nunca se misturam.
+
+### Voz do JARVIS no celular
+
+- Voz padrão: **Gemini · Charon** (masculina, grave), modelo `gemini-3.8-flash-tts`. Outras vozes masculinas podem ser escolhidas em **Ajustes**, e a escolha fica guardada.
+- Se a voz do Gemini falhar (sem chave, sem internet, erro do Google), o JARVIS **não troca escondido** para a voz do Android: mostra o aviso na conversa e o motivo técnico na tela **Diagnóstico**.
+- A voz do Android só entra como reserva se você ligar **Usar a voz do Android como reserva** em Ajustes.
+
+### Tela Diagnóstico (celular)
+
+Menu → **Diagnóstico**: mostra se a inteligência está configurada, se o cofre abre a chave (sem mostrar a chave), a conexão com o Gemini, o modelo de conversa, o modelo de voz, a voz escolhida, o microfone e o reconhecimento de fala, a síntese de voz e o último erro técnico. Tem botões para testar a conversa, a memória da conversa e a voz.
+
+### Teste real com o Gemini no GitHub (opcional)
+
+Se existir o segredo `GEMINI_TESTE_CHAVE` no repositório, o workflow **Android build and tests** conversa de verdade com o Gemini (pergunta geral, memória, pedido de abrir app) e grava a voz Charon em `jarvis-voz-charon-teste`. Sem o segredo, esse teste é pulado.
 
 ## Senha do Desenvolvedor RMD
 
