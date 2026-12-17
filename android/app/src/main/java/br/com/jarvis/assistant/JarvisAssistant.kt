@@ -1,6 +1,7 @@
 package br.com.jarvis.assistant
 
 import android.content.Context
+import br.com.jarvis.assistant.core.MemoryBook
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -105,6 +106,7 @@ object JarvisAssistant {
             thinking.value = false
             outcome.onSuccess { reply ->
                 result.value = "✓ " + reply.speech
+                reply.remember?.let { if (!MemoryBook.looksSecret(it)) add(Kind.ACTION_OK, "Memória: guardei “$it”.") }
                 val action = reply.action
                 if (action == null) {
                     say(app, reply.speech, spoken)

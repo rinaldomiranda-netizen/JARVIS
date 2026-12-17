@@ -104,6 +104,10 @@ A senha inicial é a padrão da RMD e deve ser trocada no primeiro acesso, na pr
 
 No computador, os campos de senha e de chave não são guardados nem preenchidos pelo navegador (desde a 0.4.5), e se a sessão do Desenvolvedor acabar a área volta sozinha para o campo da senha, com o aviso escrito logo abaixo.
 
+### Memória do JARVIS
+
+Desde a 0.4.6, no computador e no celular, o JARVIS guarda lembranças e a conversa recente no próprio aparelho, cifradas (proteção do Windows no computador, cofre do Android no celular), e elas continuam depois de fechar o JARVIS. Para guardar: "Jarvis, lembre que…". Para tirar: "Jarvis, esqueça…". A lista, o botão de esquecer cada uma e o de apagar tudo ficam em **Ajustes › Memória do JARVIS**. Senhas, chaves e números de documento nunca são guardados. As lembranças do computador e do celular são separadas.
+
 ### Conversa contínua no computador
 
 Desde a 0.4.5, enquanto o JARVIS fala, o reconhecimento de voz pausa e volta sozinho quando ele termina; então há 20 segundos para a próxima pergunta sem precisar dizer "Jarvis" de novo. Falas longas são ditas em frases curtas, e um vigia solta o microfone mesmo se o navegador não avisar o fim da fala.

@@ -79,7 +79,8 @@ object GeminiVoices {
 
 data class BrainAction(val action: MobileAction, val argument: String?)
 
-data class BrainReply(val speech: String, val action: BrainAction?, val confirm: Boolean, val blocked: Boolean)
+data class BrainReply(val speech: String, val action: BrainAction?, val confirm: Boolean, val blocked: Boolean,
+                      val remember: String? = null, val forget: String? = null)
 
 /**
  * Por que a conversa com o Gemini falhou. A fala já vem pronta, em português.
@@ -98,7 +99,17 @@ object BrainProtocol {
     const val MAX_OUTPUT_TOKENS = 4096
     private val SENSITIVE = Regex("\\b(enviar|envia|mandar|apagar|apaga|excluir|exclui|deletar|remover|pagar|paga|pagamento|comprar|compra|transferir|transferencia|pix|confirmar|finalizar|desinstalar|sair da conta)\\b")
 
-    fun systemInstruction(config: BrainConfig): String {
+    /** Explica a memória ao Gemini e entrega o que já está guardado. */
+    fun memoryInstruction(facts: List<String>): String {
+        val known = facts.map { it.trim() }.filter { it.isNotEmpty() }.takeLast(40)
+        return "Você tem memória neste celular: o que estiver abaixo foi guardado em conversas anteriores e vale para sempre, até o usuário pedir para esquecer. Use quando ajudar a resposta. " +
+            (if (known.isEmpty()) "Ainda não há nada guardado. " else "O que você sabe do usuário: " + known.joinToString(" | ") + ". ") +
+            "Quando o usuário pedir para lembrar algo, ou contar algo duradouro sobre ele (nome, gostos, pessoas da vida dele, compromissos, como prefere as coisas), " +
+            "escreva no campo lembrar uma frase curta com esse fato, e diga que guardou. Quando ele pedir para esquecer algo, escreva no campo esquecer só o assunto. " +
+            "Nunca guarde senhas, chaves, códigos, números de cartão, conta ou documentos. Se ele perguntar o que você lembra, responda com o que está guardado. "
+    }
+
+    fun systemInstruction(config: BrainConfig, facts: List<String> = emptyList()): String {
         val allowed = config.allowed.joinToString(", ") { it.id }.ifEmpty { "nenhuma" }
         return "Você é o JARVIS, um mordomo digital educado, calmo e eficiente, que trabalha no celular Android de ${config.userName.ifBlank { "seu usuário" }}. " +
             "Chame o usuário sempre de \"${config.title.ifBlank { "senhor" }}\". " +
@@ -107,16 +118,18 @@ object BrainProtocol {
             "Responda perguntas gerais com o seu conhecimento. Não invente fatos: se não souber ou faltar informação, diga isso e pergunte o que falta. " +
             "Você não tem acesso à internet em tempo real: para notícias, clima ou cotações de hoje, diga que não tem essa informação atualizada. " +
             "Para pedidos com várias etapas, explique o plano em poucas palavras e faça só a primeira ação. " +
+            memoryInstruction(facts) +
             "Quando o pedido for uma tarefa no celular, escolha UMA ação no campo acao; se for só conversa, use tipo \"nenhuma\". " +
             "Ações liberadas agora: $allowed. Nunca use ação fora dessa lista; se o pedido precisar de outra coisa, explique com educação que ainda não pode fazer isso. " +
             "abrir_app usa argumento com o nome do aplicativo. tocar_texto usa argumento com o texto do botão. digitar usa argumento com o texto. rota usa argumento com o destino. " +
             "Marque sensivel=true quando a ação apagar algo, enviar mensagem, pagar, comprar ou não puder ser desfeita."
     }
 
-    fun simpleInstruction(config: BrainConfig): String =
+    fun simpleInstruction(config: BrainConfig, facts: List<String> = emptyList()): String =
         "Você é o JARVIS, um mordomo digital educado e calmo no celular de ${config.userName.ifBlank { "seu usuário" }}. " +
             "Chame o usuário de \"${config.title.ifBlank { "senhor" }}\". Responda em português do Brasil, em texto simples, " +
-            "de 1 a 4 frases completas e úteis, sem listas nem markdown. Lembre do que foi dito antes. Se não souber, diga que não sabe."
+            "de 1 a 4 frases completas e úteis, sem listas nem markdown. Lembre do que foi dito antes. Se não souber, diga que não sabe." +
+            (if (facts.isEmpty()) "" else " O que você sabe do usuário: " + facts.takeLast(40).joinToString(" | ") + ".")
 
     fun schema(): JSONObject = JSONObject().apply {
         put("type", "OBJECT")
@@ -131,6 +144,8 @@ object BrainProtocol {
                 put("required", JSONArray(listOf("tipo")))
             })
             put("sensivel", JSONObject().put("type", "BOOLEAN"))
+            put("lembrar", JSONObject().put("type", "STRING").put("description", "Fato duradouro sobre o usuário para guardar na memória (frase curta), ou vazio."))
+            put("esquecer", JSONObject().put("type", "STRING").put("description", "Assunto que o usuário pediu para esquecer da memória, ou vazio."))
         })
         put("required", JSONArray(listOf("resposta", "acao", "sensivel")))
     }
@@ -139,7 +154,8 @@ object BrainProtocol {
      * [device] descreve o aparelho agora (data, hora, bateria, Android), para o JARVIS responder
      * perguntas sobre o próprio celular. Não leva chave, senha nem dados de outras pessoas.
      */
-    fun chatRequest(text: String, history: List<ConversationHistory.Item>, config: BrainConfig, device: String = "", simple: Boolean = false): String {
+    fun chatRequest(text: String, history: List<ConversationHistory.Item>, config: BrainConfig, device: String = "", simple: Boolean = false,
+                    facts: List<String> = emptyList()): String {
         val contents = JSONArray()
         history.takeLast(10).forEach { item ->
             contents.put(JSONObject().put("role", if (item.fromJarvis) "model" else "user")
@@ -151,14 +167,14 @@ object BrainProtocol {
             // Modo simples: usado só se o Gemini recusar o pedido completo (HTTP 400). Texto puro, sem ações.
             return JSONObject()
                 .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text",
-                    simpleInstruction(config) + situation))))
+                    simpleInstruction(config, facts) + situation))))
                 .put("contents", contents)
                 .put("generationConfig", JSONObject().put("maxOutputTokens", MAX_OUTPUT_TOKENS))
                 .toString()
         }
         return JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text",
-                systemInstruction(config) + situation))))
+                systemInstruction(config, facts) + situation))))
             .put("contents", contents)
             .put("generationConfig", JSONObject()
                 // Nos modelos Gemini 3.x o raciocínio interno conta dentro de maxOutputTokens.
@@ -208,18 +224,20 @@ object BrainProtocol {
         }
         var speech = obj.optString("resposta", "").trim().take(1200)
         if (speech.isEmpty()) throw BrainError("resposta_vazia", "O Gemini devolveu uma resposta vazia, $title. Tente de novo.", "campo resposta vazio")
+        val remember = obj.optString("lembrar", "").trim().take(200).ifEmpty { null }
+        val forget = obj.optString("esquecer", "").trim().take(120).ifEmpty { null }
         val acao = obj.optJSONObject("acao")
         val tipo = acao?.optString("tipo", "nenhuma")?.trim().orEmpty()
-        if (tipo.isEmpty() || tipo == "nenhuma") return BrainReply(speech, null, confirm = false, blocked = false)
+        if (tipo.isEmpty() || tipo == "nenhuma") return BrainReply(speech, null, confirm = false, blocked = false, remember = remember, forget = forget)
         val action = MobileAction.byId(tipo)
         val argument = acao?.optString("argumento", "")?.trim()?.take(300)?.ifBlank { null }
         if (action == null || action !in config.allowed || (action.needsArgument && argument == null)) {
             speech = "Desculpe, ${config.title}, essa ação não está liberada para mim."
-            return BrainReply(speech, null, confirm = false, blocked = true)
+            return BrainReply(speech, null, confirm = false, blocked = true, remember = remember, forget = forget)
         }
         val sensitiveWords = argument != null && SENSITIVE.containsMatchIn(TextNormalizer.normalize(argument))
         val confirm = action.alwaysConfirm || obj.optBoolean("sensivel", false) || sensitiveWords
-        return BrainReply(speech, BrainAction(action, if (action.needsArgument) argument else null), confirm, blocked = false)
+        return BrainReply(speech, BrainAction(action, if (action.needsArgument) argument else null), confirm, blocked = false, remember = remember, forget = forget)
     }
 
     /** Mensagem técnica que o Google devolve no erro (error.message), sem chave. */

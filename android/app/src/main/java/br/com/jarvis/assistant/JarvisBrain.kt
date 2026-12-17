@@ -12,6 +12,8 @@ import br.com.jarvis.assistant.core.BrainError
 import br.com.jarvis.assistant.core.BrainProtocol
 import br.com.jarvis.assistant.core.BrainReply
 import br.com.jarvis.assistant.core.ConversationHistory
+import br.com.jarvis.assistant.core.MemoryBook
+import androidx.compose.runtime.mutableIntStateOf
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -27,6 +29,32 @@ object JarvisBrain {
     private val main = Handler(Looper.getMainLooper())
     private val client = BrainClient(BrainClient.HTTP)
     val history = ConversationHistory(12)
+
+    // Memória que fica no aparelho (cofre do Android): lembranças e a conversa recente.
+    private const val MEMORY_SECRET = "jarvis_memoria"
+    val memory = MemoryBook()
+    /** Quantas lembranças estão guardadas (para a tela). */
+    val memoryCount = mutableIntStateOf(0)
+    @Volatile private var memoryLoaded = false
+
+    @Synchronized fun loadMemory(context: Context) {
+        if (memoryLoaded) return
+        memory.load(SecretStore.read(context.applicationContext, MEMORY_SECRET))
+        if (history.list().isEmpty()) memory.talk().forEach { history.add(it.fromJarvis, it.text) }
+        memoryLoaded = true
+        main.post { memoryCount.intValue = memory.facts().size }
+    }
+
+    fun saveMemory(context: Context) {
+        runCatching { SecretStore.save(context.applicationContext, MEMORY_SECRET, memory.toJson()) }
+        main.post { memoryCount.intValue = memory.facts().size }
+    }
+
+    fun forgetAll(context: Context) {
+        memory.clearAll()
+        history.clear()
+        saveMemory(context)
+    }
 
     /** Lê a chave do cofre. Chave guardada que o cofre não abre vira um erro próprio, não "sem chave". */
     private fun key(context: Context): String? {
@@ -63,7 +91,14 @@ object JarvisBrain {
         val config = JarvisSettings.brain.value
         val device = runCatching { deviceInfo(app) }.getOrDefault("")
         worker.execute {
-            val result = runCatching { client.chat(text, history, config, key(app), device) }
+            loadMemory(app)
+            val result = runCatching { client.chat(text, history, config, key(app), device, memory.facts().map { it.text }) }
+            result.onSuccess { r ->
+                r.reply.forget?.let { memory.forget(it) }
+                r.reply.remember?.let { memory.remember(it, SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) }
+                memory.addTalk(text, r.reply.speech)
+                saveMemory(app)
+            }
             main.post {
                 result.onSuccess { JarvisDiagnostics.chatOk(config.model, it.millis, it.simpleMode) }
                     .onFailure { e -> JarvisDiagnostics.chatFail((e as? BrainError)?.reason ?: "erro", (e as? BrainError)?.detail ?: e.javaClass.simpleName) }

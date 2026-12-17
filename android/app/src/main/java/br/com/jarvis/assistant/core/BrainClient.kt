@@ -44,17 +44,18 @@ class BrainClient(private val transport: Transport) {
      * tenta uma vez no modo simples (texto puro, sem ações), para não deixar o usuário sem resposta.
      * O histórico só é atualizado quando a resposta chega inteira.
      */
-    fun chat(text: String, history: ConversationHistory, config: BrainConfig, key: String?, device: String = ""): ChatResult {
+    fun chat(text: String, history: ConversationHistory, config: BrainConfig, key: String?, device: String = "",
+             facts: List<String> = emptyList()): ChatResult {
         val started = System.nanoTime()
         val past = history.list()
         val path = model(config.model) + ":generateContent"
         var simple = false
         val reply = try {
-            BrainProtocol.parseChat(call(path, BrainProtocol.chatRequest(text, past, config, device), key, config, 30_000), config)
+            BrainProtocol.parseChat(call(path, BrainProtocol.chatRequest(text, past, config, device, facts = facts), key, config, 30_000), config)
         } catch (e: BrainError) {
             if (e.reason !in setOf("pedido_recusado", "resposta_vazia", "resposta_cortada")) throw e
             simple = true
-            BrainProtocol.parseChat(call(path, BrainProtocol.chatRequest(text, past, config, device, simple = true), key, config, 30_000), config)
+            BrainProtocol.parseChat(call(path, BrainProtocol.chatRequest(text, past, config, device, simple = true, facts = facts), key, config, 30_000), config)
         }
         history.add(false, text)
         history.add(true, reply.speech)

@@ -24,6 +24,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -454,9 +455,29 @@ fun SettingsScreen(env: JarvisEnv) {
         }
     }
 
+    SectionLabel("MEMÓRIA DO JARVIS")
+    JCard {
+        LaunchedEffect(Unit) { JarvisBrain.loadMemory(context) }
+        val count = JarvisBrain.memoryCount.intValue
+        var facts by remember(count) { mutableStateOf(JarvisBrain.memory.facts()) }
+        BodyText("Fica guardada só neste celular, cifrada, e continua depois de fechar o JARVIS. Para guardar, diga: “Jarvis, lembre que…”. Para tirar: “Jarvis, esqueça…”. Senhas e números de documento nunca são guardados.")
+        Text(if (facts.isEmpty()) "Ainda não há lembranças guardadas." else "${facts.size} ${if (facts.size == 1) "lembrança" else "lembranças"}:",
+            Modifier.testTag("txt_memory_count"), color = p.text, style = MaterialTheme.typography.bodyMedium)
+        facts.forEachIndexed { i, f ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("• " + f.text, Modifier.weight(1f), color = p.soft, style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = { JarvisBrain.memory.forgetAt(i); JarvisBrain.saveMemory(context); facts = JarvisBrain.memory.facts() }) { Text("Esquecer") }
+            }
+        }
+        if (facts.isNotEmpty()) BigButton("Apagar toda a memória", "btn_memory_clear", outlined = true) {
+            JarvisBrain.forgetAll(context); facts = emptyList()
+        }
+    }
+
     SectionLabel("MÓDULOS")
     JCard {
         StateRow("Inteligência (Gemini)", if (JarvisSettings.geminiConfigured.value) ModuleState.ACTIVE else ModuleState.WAITING_PERMISSION)
+        StateRow("Memória", ModuleState.ACTIVE)
         StateRow("Escuta contínua", when (JarvisListener.state.value) {
             JarvisListener.State.LISTENING -> ModuleState.ACTIVE
             JarvisListener.State.PAUSED -> ModuleState.RUNNING
