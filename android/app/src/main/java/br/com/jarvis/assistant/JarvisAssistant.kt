@@ -180,6 +180,7 @@ object JarvisListener {
         if (!JarvisVoice.isAvailable(app)) { state.value = State.UNAVAILABLE; heard.value = "Este aparelho não tem serviço de reconhecimento de voz."; return }
         if (running) return
         MicSilencer.recover(app)
+        MicSilencer.recover(app)
         running = true
         errors = 0
         schedule(200)

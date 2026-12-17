@@ -28,6 +28,15 @@ class VoiceTest {
     }
 
     @Test
+    fun reconhecimentoUsaPtBrEEsperaFraseCompleta() {
+        val intent = JarvisVoice.recognizerIntent()
+        assertTrue(intent.getBooleanExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, false))
+        assertTrue(intent.getLongExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 0L) >= 1_000L)
+        assertTrue(intent.getLongExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 0L) >= 2_000L)
+        assertTrue(intent.getStringExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE) == "pt-BR")
+    }
+
+    @Test
     fun vozBloqueadaSemSessao() {
         TestSupport.endSession()
         TestSupport.onMain { JarvisVoice.listen(context) { } }
