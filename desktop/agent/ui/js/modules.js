@@ -447,7 +447,9 @@ export function createModules(ctx) {
         h('button', { class: 'hbtn hbtn-sm', type: 'button', text: 'TESTAR', onclick: async () => {
           result.textContent = 'Testando…';
           const test = await devCall('/dev/gemini-teste', 'POST', undefined, 'Testar o Gemini');
-          result.textContent = test ? (test.ok ? '✓ Funcionando. Resposta: ' + test.mensagem : '✗ ' + test.mensagem) : '';
+          result.textContent = test ? (test.ok
+            ? '✓ Funcionando (' + test.modelo + '). Resposta: ' + test.mensagem
+            : '✗ ' + test.mensagem + (test.detalhe ? ' Motivo técnico: ' + test.detalhe : '') + ' (modelo ' + test.modelo + ')') : '';
         } }),
         data.gemini_configurada ? h('button', { class: 'hbtn hbtn-sm hbtn-danger', type: 'button', text: 'APAGAR', onclick: async () => {
           if (!await ctx.confirm('APAGAR A CHAVE DO GEMINI', 'O JARVIS volta a usar só os comandos fixos até uma nova chave ser guardada.', 'APAGAR')) return;
@@ -500,7 +502,7 @@ export function createModules(ctx) {
       data.senha_inicial ? h('p', { class: 'hint', text: 'A senha ainda é a inicial. Troque por uma senha sua no fim desta área.' }) : null,
       keyGroup,
       h('div', { class: 'row', style: 'display:grid;gap:8px' }, h('div', { class: 'group-title', text: 'INTELIGÊNCIA' }),
-        modelSel('modelo_ia', 'Modelo de conversa', [['gemini-flash-latest', 'Gemini Flash (mais novo)'], ['gemini-3.8-flash', 'Gemini 3.8 Flash'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite (mais barato)']]),
+        modelSel('modelo_ia', 'Modelo de conversa', [['gemini-3.8-flash', 'Gemini 3.8 Flash (padrão)'], ['gemini-3.6-flash', 'Gemini 3.6 Flash'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite (mais barato)']]),
         modelSel('modelo_voz', 'Modelo de voz', [['gemini-3.8-flash-tts', 'Gemini 3.8 Flash TTS'], ['gemini-3.8-flash-lite-tts', 'Gemini 3.8 Flash-Lite TTS']]),
         textField('tratamento', 'Como chamar o usuário'),
         textField('nome_usuario', 'Nome do usuário')),

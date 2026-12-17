@@ -78,6 +78,8 @@ const systemSpeaker = createSpeaker(speakingChanged);
 const speaker = createVoiceOut({
   system: systemSpeaker,
   onSpeaking: speakingChanged,
+  onFail: message => setAlert('gvoice', 'warn', 'A voz do Gemini falhou (' + message + '). Falei com a voz do Windows até ela voltar.'),
+  onOk: () => setAlert('gvoice', null),
   async fetchAudio(text, voz) {
     if (!hasToken() || !brainState.configurada) return null;
     const response = await api('/brain/falar', { method: 'POST', body: { texto: text.slice(0, 600), voz }, label: 'Voz do Gemini', kind: 'background' });
@@ -617,7 +619,7 @@ async function think(text) {
     end();
   }
   if (data.origem === 'offline') {
-    setAlert('ai', 'warn', data.resposta);
+    setAlert('ai', 'warn', data.resposta + (data.detalhe && data.motivo !== 'sem_chave' ? ' Motivo técnico: ' + data.detalhe : ''));
     respond(data.resposta + (data.motivo === 'sem_chave' || data.motivo === 'sem_internet' ? ' Diga "ajuda" para ouvir os comandos.' : ''), 'bad');
     return;
   }

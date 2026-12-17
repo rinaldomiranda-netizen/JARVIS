@@ -57,11 +57,28 @@ ESQUEMA = {
 }
 
 
+MODELO_PADRAO = "gemini-3.8-flash"
+MAX_TOKENS = 4096
+ESTILO_VOZ = "Voz masculina grave, firme e calma, em português do Brasil, natural e sem pressa."
+
+
+def limpar_segredos(texto: str, chave: str | None = None) -> str:
+    """Tira chaves e tokens de um texto técnico antes de mostrar ou registrar."""
+    texto = str(texto or "")
+    if chave:
+        texto = texto.replace(chave, "[chave]")
+    texto = re.sub(r"AIza[0-9A-Za-z_\-]{10,}", "[chave]", texto)
+    texto = re.sub(r"(?i)key=[^&\s\"']+", "key=[chave]", texto)
+    texto = re.sub(r"[A-Za-z0-9_\-]{32,}", "[oculto]", texto)
+    return texto
+
+
 class ErroCerebro(Exception):
-    def __init__(self, motivo: str, fala: str):
+    def __init__(self, motivo: str, fala: str, detalhe: str = ""):
         super().__init__(motivo)
         self.motivo = motivo
         self.fala = fala
+        self.detalhe = limpar_segredos(detalhe or motivo)[:300]
 
 
 # ---------------------------------------------------------------------------
@@ -109,27 +126,44 @@ def postar_json(url: str, corpo: dict, chave: str, tempo: int = TEMPO_LIMITE) ->
             corpo_erro = erro.read().decode("utf-8", "replace")[:4000]
         except OSError:
             pass
+        mensagem = ""
+        try:
+            mensagem = json.loads(corpo_erro).get("error", {}).get("message", "")
+        except (ValueError, AttributeError):
+            mensagem = corpo_erro[:160]
+        detalhe = limpar_segredos(f"HTTP {erro.code}: {mensagem}", chave)
         if erro.code in (401, 403) or (erro.code == 400 and "API_KEY" in corpo_erro.upper().replace(" ", "_")):
-            raise ErroCerebro("chave_recusada", "O Gemini recusou a chave, senhor. Confira a chave na área Desenvolvedor RMD.") from None
+            raise ErroCerebro("chave_recusada", "O Gemini recusou a chave, senhor. Confira a chave na área Desenvolvedor RMD.", detalhe) from None
         if erro.code == 400:
-            raise ErroCerebro("pedido_recusado", "O Gemini recusou o pedido, senhor. Confira o modelo na área Desenvolvedor RMD.") from None
+            raise ErroCerebro("pedido_recusado", "O Gemini recusou o pedido, senhor. Confira o modelo na área Desenvolvedor RMD.", detalhe) from None
         if erro.code == 404:
-            raise ErroCerebro("modelo_inexistente", "Esse modelo do Gemini não foi encontrado, senhor. Confira o modelo na área Desenvolvedor RMD.") from None
+            raise ErroCerebro("modelo_inexistente", "Esse modelo do Gemini não foi encontrado, senhor. Confira o modelo na área Desenvolvedor RMD.", detalhe) from None
         if erro.code == 429:
-            raise ErroCerebro("limite", "O limite de uso do Gemini acabou por agora, senhor. Os comandos fixos continuam funcionando.") from None
-        raise ErroCerebro("falha_servico", "O Gemini não respondeu direito agora, senhor. Os comandos fixos continuam funcionando.") from None
-    except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError):
-        raise ErroCerebro("sem_internet", "Estou sem acesso à internet agora, senhor. Os comandos fixos continuam funcionando.") from None
+            raise ErroCerebro("limite", "O limite de uso do Gemini acabou por agora, senhor. Os comandos fixos continuam funcionando.", detalhe) from None
+        raise ErroCerebro("falha_servico", "O Gemini não respondeu direito agora, senhor. Os comandos fixos continuam funcionando.", detalhe) from None
+    except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError) as erro:
+        raise ErroCerebro("sem_internet", "Estou sem acesso à internet agora, senhor. Os comandos fixos continuam funcionando.",
+                          "rede: " + type(erro).__name__) from None
     except ValueError:
-        raise ErroCerebro("falha_servico", "O Gemini respondeu de um jeito que não entendi, senhor.") from None
+        raise ErroCerebro("falha_servico", "O Gemini respondeu de um jeito que não entendi, senhor.", "resposta que não é JSON") from None
 
 
 def _texto_da_resposta(dados: dict) -> str:
+    bloqueio = (dados.get("promptFeedback") or {}).get("blockReason") if isinstance(dados, dict) else None
+    if bloqueio:
+        raise ErroCerebro("bloqueado", "O Gemini não quis responder a esse pedido, senhor.", "bloqueado: " + str(bloqueio))
     try:
-        partes = dados["candidates"][0]["content"]["parts"]
-    except (KeyError, IndexError, TypeError):
-        raise ErroCerebro("resposta_vazia", "O Gemini não respondeu desta vez, senhor. Pode repetir?") from None
-    return "".join(p.get("text", "") for p in partes if isinstance(p, dict) and not p.get("thought"))
+        candidato = dados["candidates"][0]
+        partes = candidato.get("content", {}).get("parts", [])
+    except (KeyError, IndexError, TypeError, AttributeError):
+        raise ErroCerebro("resposta_vazia", "O Gemini não respondeu desta vez, senhor. Pode repetir?", "resposta sem candidates") from None
+    texto = "".join(p.get("text", "") for p in partes if isinstance(p, dict) and not p.get("thought"))
+    fim = candidato.get("finishReason", "")
+    if fim == "MAX_TOKENS":
+        raise ErroCerebro("resposta_cortada", "A resposta do Gemini veio cortada, senhor. Pode repetir?", "finishReason MAX_TOKENS")
+    if not texto.strip():
+        raise ErroCerebro("resposta_vazia", "O Gemini não respondeu desta vez, senhor. Pode repetir?", "resposta sem texto (" + str(fim or "?") + ")")
+    return texto
 
 
 def _url_segura(valor) -> str | None:
@@ -200,31 +234,54 @@ def validar_acao(acao, ajustes: dict, teclas_permitidas: set[str]) -> tuple[dict
     return None, False
 
 
-def conversar(texto: str, historico: list[dict], ajustes: dict, chave: str | None, teclas_permitidas: set[str]) -> dict:
-    if not chave:
-        raise ErroCerebro("sem_chave", "Minha inteligência ainda não foi ligada, senhor: falta a chave do Gemini. Por enquanto entendo só os comandos fixos.")
-    corpo = {
+def _corpo_conversa(texto: str, historico: list[dict], ajustes: dict, teclas_permitidas: set[str], simples: bool) -> dict:
+    if simples:
+        # Modo simples: só texto, sem esquema nem nível de raciocínio (se o pedido completo for recusado).
+        instrucao = instrucao_sistema(ajustes, set()).split(" Quando o pedido for uma tarefa")[0]
+        return {"systemInstruction": {"parts": [{"text": instrucao + " Responda só com o texto a ser falado."}]},
+                "contents": montar_conteudos(texto, historico),
+                "generationConfig": {"maxOutputTokens": MAX_TOKENS}}
+    return {
         "systemInstruction": {"parts": [{"text": instrucao_sistema(ajustes, teclas_permitidas)}]},
         "contents": montar_conteudos(texto, historico),
-        "generationConfig": {"temperature": 0.5, "maxOutputTokens": 1024,
+        # Os modelos Gemini 3 pensam antes de responder, e esse pensamento conta no limite de tokens:
+        # com limite baixo a resposta vinha cortada ou vazia. Raciocínio "low" e limite folgado.
+        "generationConfig": {"maxOutputTokens": MAX_TOKENS, "thinkingConfig": {"thinkingLevel": "low"},
                              "responseMimeType": "application/json", "responseSchema": ESQUEMA},
     }
-    dados = postar_json(API_BASE + quote_plus(ajustes["modelo_ia"]) + ":generateContent", corpo, chave)
-    bruto = _texto_da_resposta(dados).strip()
+
+
+def conversar(texto: str, historico: list[dict], ajustes: dict, chave: str | None, teclas_permitidas: set[str]) -> dict:
+    if not chave:
+        raise ErroCerebro("sem_chave", "Minha inteligência ainda não foi ligada, senhor: falta a chave do Gemini. Por enquanto entendo só os comandos fixos.",
+                          "nenhuma chave do Gemini no cofre do Windows")
+    url = API_BASE + quote_plus(ajustes.get("modelo_ia") or MODELO_PADRAO) + ":generateContent"
+    simples = False
     try:
-        resposta = json.loads(bruto)
+        bruto = _texto_da_resposta(postar_json(url, _corpo_conversa(texto, historico, ajustes, teclas_permitidas, False), chave)).strip()
+    except ErroCerebro as erro:
+        if erro.motivo not in ("pedido_recusado", "resposta_cortada", "resposta_vazia"):
+            raise
+        simples = True
+        bruto = _texto_da_resposta(postar_json(url, _corpo_conversa(texto, historico, ajustes, teclas_permitidas, True), chave)).strip()
+    try:
+        resposta = json.loads(bruto) if not simples else None
     except ValueError:
-        resposta = {"resposta": bruto, "acao": {"tipo": "nenhuma"}, "sensivel": False}
+        resposta = None
     if not isinstance(resposta, dict):
-        resposta = {"resposta": str(resposta)}
-    fala = str(resposta.get("resposta") or "").strip()[:600] or "Pronto, senhor."
+        if bruto.startswith("{"):
+            raise ErroCerebro("resposta_cortada", "A resposta do Gemini veio cortada, senhor. Pode repetir?", "JSON incompleto")
+        resposta = {"resposta": bruto, "acao": {"tipo": "nenhuma"}, "sensivel": False}
+    fala = str(resposta.get("resposta") or "").strip()[:600]
+    if not fala:
+        raise ErroCerebro("resposta_vazia", "O Gemini não respondeu desta vez, senhor. Pode repetir?", "campo resposta vazio")
     comando, confirmar = validar_acao(resposta.get("acao"), ajustes, teclas_permitidas)
     pediu_acao = isinstance(resposta.get("acao"), dict) and resposta["acao"].get("tipo") not in (None, "nenhuma")
     if pediu_acao and comando is None:
         fala = "Desculpe, senhor, essa ação não está liberada para mim."
     return {"resposta": fala, "acao": comando,
             "confirmar": bool(comando) and (confirmar or resposta.get("sensivel") is True),
-            "origem": "gemini"}
+            "origem": "gemini", "modo_simples": simples}
 
 
 # ---------------------------------------------------------------------------
@@ -238,28 +295,39 @@ def wav_de_pcm(pcm: bytes, taxa: int = 24000) -> bytes:
     return saida.getvalue()
 
 
-def falar(texto: str, voz: str, modelo: str, chave: str | None) -> bytes:
-    if not chave:
-        raise ErroCerebro("sem_chave", "Falta a chave do Gemini para usar a voz do Gemini.")
-    corpo = {
-        "contents": [{"parts": [{"text": "Leia em português do Brasil, com voz calma, grave e natural, sem pressa: " + texto[:600]}]}],
-        "generationConfig": {"responseModalities": ["AUDIO"],
-                             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voz}}}},
-    }
-    dados = postar_json(API_BASE + quote_plus(modelo) + ":generateContent", corpo, chave, tempo=40)
+def _corpo_voz(texto: str, voz: str, classico: bool) -> dict:
+    if classico:
+        return {"contents": [{"parts": [{"text": "Fale em português do Brasil, com voz masculina grave, firme e calma: " + texto[:600]}]}],
+                "generationConfig": {"responseModalities": ["AUDIO"],
+                                     "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voz}}}}}
+    # Formato da documentação dos modelos de voz 3.8: texto puro e o estilo separado.
+    return {"contents": [{"role": "user", "parts": [{"text": texto[:600], "speech_metadata": {"style": ESTILO_VOZ}}]}],
+            "generationConfig": {"responseModalities": ["AUDIO"],
+                                 "speechConfig": {"voiceConfig": {"voice": voz}}}}
+
+
+def _audio_da_resposta(dados: dict) -> bytes:
     try:
         partes = dados["candidates"][0]["content"]["parts"]
-        bruto = next(p["inlineData"]["data"] for p in partes if isinstance(p, dict) and "inlineData" in p)
-        pcm = base64.b64decode(bruto)
+        dado = next(p["inlineData"] for p in partes if isinstance(p, dict) and "inlineData" in p)
+        bruto = base64.b64decode(dado["data"])
     except (KeyError, IndexError, TypeError, StopIteration, ValueError):
-        raise ErroCerebro("resposta_vazia", "A voz do Gemini não respondeu.") from None
-    taxa = 24000
-    tipo = ""
+        raise ErroCerebro("sem_audio", "A voz do Gemini não devolveu áudio.", "resposta sem inlineData de áudio") from None
+    if not bruto:
+        raise ErroCerebro("sem_audio", "A voz do Gemini não devolveu áudio.", "áudio vazio")
+    if bruto[:4] == b"RIFF" and bruto[8:12] == b"WAVE":
+        return bruto   # os modelos 3.8 já devolvem WAV completo
+    achado = re.search(r"rate=(\d+)", dado.get("mimeType", "") or "")
+    return wav_de_pcm(bruto, int(achado.group(1)) if achado else 24000)
+
+
+def falar(texto: str, voz: str, modelo: str, chave: str | None) -> bytes:
+    if not chave:
+        raise ErroCerebro("sem_chave", "Falta a chave do Gemini para usar a voz do Gemini.", "nenhuma chave do Gemini no cofre do Windows")
+    url = API_BASE + quote_plus(modelo) + ":generateContent"
     try:
-        tipo = next(p["inlineData"].get("mimeType", "") for p in partes if "inlineData" in p)
-    except StopIteration:
-        pass
-    achado = re.search(r"rate=(\d+)", tipo or "")
-    if achado:
-        taxa = int(achado.group(1))
-    return wav_de_pcm(pcm, taxa)
+        return _audio_da_resposta(postar_json(url, _corpo_voz(texto, voz, False), chave, tempo=40))
+    except ErroCerebro as erro:
+        if erro.motivo not in ("pedido_recusado", "sem_audio"):
+            raise
+    return _audio_da_resposta(postar_json(url, _corpo_voz(texto, voz, True), chave, tempo=40))

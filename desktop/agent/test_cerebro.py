@@ -165,7 +165,7 @@ def test_conversa_usa_chave_so_no_cabecalho_e_persona_em_portugues(ambiente, mon
                                                                {"quem": "jarvis", "texto": "Olá, senhor."}]},
                       headers=auth())
     dados = r.json()
-    assert dados == {"resposta": "Paris, senhor.", "acao": None, "confirmar": False, "origem": "gemini"}
+    assert dados == {"resposta": "Paris, senhor.", "acao": None, "confirmar": False, "origem": "gemini", "modo_simples": False}
     pedido = registro[0]
     assert CHAVE_FALSA not in pedido["url"] and pedido["chave"] == CHAVE_FALSA
     instrucao = pedido["corpo"]["systemInstruction"]["parts"][0]["text"]
@@ -273,8 +273,9 @@ def test_voz_do_gemini_devolve_wav(ambiente, monkeypatch):
     r = client().post("/brain/falar", json={"texto": "Bom dia, senhor.", "voz": "Orus"}, headers=auth())
     assert r.status_code == 200 and r.headers["content-type"] == "audio/wav"
     assert r.content[:4] == b"RIFF" and r.content[8:12] == b"WAVE" and r.content.endswith(pcm)
-    voz = registro[0]["generationConfig"]["speechConfig"]["voiceConfig"]["prebuiltVoiceConfig"]["voiceName"]
-    assert voz == "Orus"
+    assert registro[0]["generationConfig"]["speechConfig"]["voiceConfig"]["voice"] == "Orus"
+    parte = registro[0]["contents"][0]["parts"][0]
+    assert parte["text"] == "Bom dia, senhor." and "masculina" in parte["speech_metadata"]["style"]
 
 
 def test_voz_fora_da_lista_e_recusada(ambiente):
@@ -304,3 +305,79 @@ def test_bilhete_vence(ambiente, monkeypatch):
     ticket = client().post("/session/ticket", headers=auth()).json()["ticket"]
     main._tickets[ticket] = 0.0
     assert client().post("/session/redeem", json={"ticket": ticket}).status_code == 401
+
+
+# ---------------- correções da conversa e da voz (dezembro) ----------------
+def _http(codigo, mensagem):
+    import io as _io
+    return cerebro.urllib.error.HTTPError("u", codigo, "x", {}, _io.BytesIO(json.dumps({"error": {"message": mensagem}}).encode()))
+
+
+def test_pedido_usa_modelo_novo_raciocinio_baixo_e_limite_folgado(ambiente, monkeypatch):
+    cofre.Cofre(ambiente).guardar_segredo("gemini_chave", CHAVE_FALSA)
+    registro = []
+    gemini_responde(monkeypatch, {"resposta": "Oi, senhor.", "acao": {"tipo": "nenhuma"}, "sensivel": False}, registro)
+    client().post("/brain/conversar", json={"texto": "oi"}, headers=auth())
+    config = registro[0]["corpo"]["generationConfig"]
+    assert "gemini-3.8-flash:generateContent" in registro[0]["url"]
+    assert config["maxOutputTokens"] >= 4096 and config["thinkingConfig"] == {"thinkingLevel": "low"}
+    assert "temperature" not in config
+
+
+def test_modelo_antigo_salvo_passa_para_o_novo(ambiente):
+    (ambiente / "desenvolvedor-ajustes.json").write_text(json.dumps({"modelo_ia": "gemini-flash-latest"}), "utf-8")
+    assert cofre.Cofre(ambiente).ajustes()["modelo_ia"] == "gemini-3.8-flash"
+
+
+@pytest.mark.parametrize("resposta, motivo", [
+    ({"candidates": [{"content": {"parts": [{"text": ""}]}, "finishReason": "STOP"}]}, "resposta_vazia"),
+    ({"candidates": [{"content": {"parts": [{"text": '{"resp'}]}, "finishReason": "MAX_TOKENS"}]}, "resposta_cortada"),
+])
+def test_resposta_vazia_ou_cortada_nao_vira_pronto(ambiente, monkeypatch, resposta, motivo):
+    cofre.Cofre(ambiente).guardar_segredo("gemini_chave", CHAVE_FALSA)
+    monkeypatch.setattr(cerebro, "postar_json", lambda *a, **k: resposta)
+    dados = client().post("/brain/conversar", json={"texto": "oi"}, headers=auth()).json()
+    assert dados["origem"] == "offline" and dados["motivo"] == motivo and "Pronto" not in dados["resposta"]
+
+
+def test_pedido_recusado_tenta_modo_simples(ambiente, monkeypatch):
+    cofre.Cofre(ambiente).guardar_segredo("gemini_chave", CHAVE_FALSA)
+    corpos = []
+
+    def falso(url, corpo, chave, tempo=25):
+        corpos.append(corpo)
+        if "responseSchema" in corpo["generationConfig"]:
+            raise cerebro.ErroCerebro("pedido_recusado", "x", "HTTP 400: campo desconhecido")
+        return {"candidates": [{"content": {"parts": [{"text": "Paris, senhor."}]}}]}
+    monkeypatch.setattr(cerebro, "postar_json", falso)
+    dados = client().post("/brain/conversar", json={"texto": "capital da França?"}, headers=auth()).json()
+    assert dados["resposta"] == "Paris, senhor." and dados["modo_simples"] is True and len(corpos) == 2
+
+
+def test_erro_mostra_motivo_tecnico_sem_a_chave(ambiente, monkeypatch):
+    cofre.Cofre(ambiente).guardar_segredo("gemini_chave", CHAVE_FALSA)
+
+    def recusa(*_a, **_k):
+        raise _http(404, "models/x is not found for API version v1beta, key " + CHAVE_FALSA)
+    monkeypatch.setattr(cerebro.urllib.request, "urlopen", recusa)
+    dados = client().post("/brain/conversar", json={"texto": "oi"}, headers=auth()).json()
+    assert dados["motivo"] == "modelo_inexistente" and "HTTP 404" in dados["detalhe"]
+    assert CHAVE_FALSA not in json.dumps(dados)
+    teste = client().post("/dev/gemini-teste", headers=auth(entrar())).json()
+    assert teste["ok"] is False and "HTTP 404" in teste["detalhe"] and CHAVE_FALSA not in json.dumps(teste)
+
+
+def test_voz_aceita_wav_pronto_e_tenta_formato_classico(ambiente, monkeypatch):
+    cofre.Cofre(ambiente).guardar_segredo("gemini_chave", CHAVE_FALSA)
+    wav = cerebro.wav_de_pcm(b"\x01\x02" * 1200)
+    corpos = []
+
+    def falso(url, corpo, chave, tempo=25):
+        corpos.append(corpo)
+        if "voice" in corpo["generationConfig"]["speechConfig"]["voiceConfig"]:
+            raise cerebro.ErroCerebro("pedido_recusado", "x", "HTTP 400")
+        return {"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "audio/wav", "data": base64.b64encode(wav).decode()}}]}}]}
+    monkeypatch.setattr(cerebro, "postar_json", falso)
+    r = client().post("/brain/falar", json={"texto": "Bom dia.", "voz": "Charon"}, headers=auth())
+    assert r.status_code == 200 and r.content == wav   # sem cabeçalho WAV em dobro
+    assert corpos[1]["generationConfig"]["speechConfig"]["voiceConfig"]["prebuiltVoiceConfig"]["voiceName"] == "Charon"

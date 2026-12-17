@@ -32,7 +32,7 @@ MODULOS = ("visao", "controle", "arquivos", "programas", "web", "sessao", "ajust
 VOZES_GEMINI = ("Charon", "Orus", "Algenib", "Iapetus", "Alnilam", "Rasalgethi", "Schedar")
 
 AJUSTES_PADRAO = {
-    "modelo_ia": "gemini-flash-latest",
+    "modelo_ia": "gemini-3.8-flash",
     "modelo_voz": "gemini-3.8-flash-tts",
     "voz_gemini": "Charon",
     "tratamento": "senhor",
@@ -194,6 +194,9 @@ class Cofre:
             salvo = json.loads(self._arquivo_ajustes.read_text("utf-8"))
         except (FileNotFoundError, ValueError):
             return resultado
+        # "gemini-flash-latest" era o padrão antigo e não é um modelo conferido: passa para o padrão novo.
+        if isinstance(salvo, dict) and salvo.get("modelo_ia") == "gemini-flash-latest":
+            salvo["modelo_ia"] = AJUSTES_PADRAO["modelo_ia"]
         try:
             return validar_ajustes(salvo, resultado)
         except ValueError:

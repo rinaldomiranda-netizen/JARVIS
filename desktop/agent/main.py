@@ -31,7 +31,7 @@ import cerebro
 import cofre as cofre_mod
 
 APP_NAME = "JARVIS Desktop Control"
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.4.1"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("JARVIS_DESKTOP_PORT", "8765"))
 TOKEN = os.getenv("JARVIS_CONTROL_TOKEN", "")
@@ -548,7 +548,7 @@ class PedidoFala(BaseModel):
 def _erro_cerebro(erro: cerebro.ErroCerebro, status_code: int = 200):
     return JSONResponse(status_code=status_code,
                         content={"resposta": erro.fala, "acao": None, "confirmar": False,
-                                 "origem": "offline", "motivo": erro.motivo})
+                                 "origem": "offline", "motivo": erro.motivo, "detalhe": erro.detalhe})
 
 
 @app.post("/dev/login")
@@ -642,8 +642,10 @@ def dev_testar_gemini(x_jarvis_token: str | None = Header(default=None), x_jarvi
         resultado = cerebro.conversar("Teste de conexão: cumprimente em uma frase curta.", [], c.ajustes(),
                                       c.ler_segredo(cerebro.NOME_CHAVE), ALLOWED_KEYS)
     except cerebro.ErroCerebro as erro:
-        return {"ok": False, "motivo": erro.motivo, "mensagem": erro.fala}
-    return {"ok": True, "mensagem": resultado["resposta"]}
+        return {"ok": False, "motivo": erro.motivo, "mensagem": erro.fala, "detalhe": erro.detalhe,
+                "modelo": c.ajustes()["modelo_ia"]}
+    return {"ok": True, "mensagem": resultado["resposta"], "modelo": c.ajustes()["modelo_ia"],
+            "modo_simples": resultado.get("modo_simples", False)}
 
 
 @app.get("/brain/estado")

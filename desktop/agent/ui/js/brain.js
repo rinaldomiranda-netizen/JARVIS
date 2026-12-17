@@ -67,9 +67,10 @@ export const GEMINI_VOICE_NOTES = {
 
 /**
  * Saída de voz. "sistema" usa a voz do Windows/Edge; "gemini:<Voz>" usa a voz do Gemini
- * (quando a chave está configurada) e volta para a voz do Windows se falhar.
+ * (quando a chave está configurada). Se falhar, avisa (onFail) e só então fala com a voz do Windows,
+ * para nunca trocar de voz sem avisar.
  */
-export function createVoiceOut({ system, fetchAudio, onSpeaking }) {
+export function createVoiceOut({ system, fetchAudio, onSpeaking, onFail = () => {}, onOk = () => {} }) {
   let choice = 'sistema';
   let rate = 1.0;
   let enabled = false;
@@ -96,8 +97,11 @@ export function createVoiceOut({ system, fetchAudio, onSpeaking }) {
       stopAudio();
       system.stop();
       if (choice.startsWith('gemini:')) {
-        const blob = await fetchAudio(text, choice.slice(7)).catch(() => null);
+        let failure = null;
+        const blob = await fetchAudio(text, choice.slice(7)).catch(error => { failure = error; return null; });
         if (my !== seq) return;
+        if (!blob) onFail(failure ? (failure.message || String(failure)) : 'a chave do Gemini não está configurada');
+        else onOk();
         if (blob) {
           audio = new Audio(URL.createObjectURL(blob));
           audio.playbackRate = rate;

@@ -86,6 +86,14 @@ A chave do Gemini e a senha da assinatura do APK (`JARVIS_RELEASE_SENHA`) são c
 
 Menu → **Diagnóstico**: mostra se a inteligência está configurada, se o cofre abre a chave (sem mostrar a chave), a conexão com o Gemini, o modelo de conversa, o modelo de voz, a voz escolhida, o microfone e o reconhecimento de fala, a síntese de voz e o último erro técnico. Tem botões para testar a conversa, a memória da conversa e a voz.
 
+### Bipe do microfone na escuta do "Jarvis" (celular)
+
+O Android toca um bipe cada vez que abre e fecha o microfone. Na escuta contínua o JARVIS abafa por instantes os sons do sistema, de notificação e de mídia só nesses momentos, e devolve o volume logo depois. Se houver música ou vídeo tocando, a mídia não é abafada. Se o app fechar no meio, o som volta na próxima abertura.
+
+### Gemini no computador
+
+A chave do computador é separada da do celular: **Ajustes › Desenvolvedor RMD** (senha inicial do desenvolvedor) › campo **Chave do Gemini** › **GUARDAR CHAVE** › **TESTAR**. O teste mostra o modelo usado e, se falhar, o motivo técnico (sem mostrar a chave). O modelo padrão agora é o Gemini 3.8 Flash; quem tinha o antigo "gemini-flash-latest" salvo passa para ele sozinho.
+
 ### Teste real com o Gemini no GitHub (opcional)
 
 Se existir o segredo `GEMINI_TESTE_CHAVE` no repositório, o workflow **Android build and tests** conversa de verdade com o Gemini (pergunta geral, memória, pedido de abrir app) e grava a voz Charon em `jarvis-voz-charon-teste`. Sem o segredo, esse teste é pulado.

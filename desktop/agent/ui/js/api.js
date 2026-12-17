@@ -51,6 +51,7 @@ export async function api(path, { method = 'GET', body, label = path, kind = 're
         const data = await response.json();
         if (data && typeof data.detail === 'string') detail = data.detail;
         else if (data && data.detail) detail = 'Dados inválidos para esta ação.';
+        else if (data && typeof data.resposta === 'string') detail = data.resposta + (data.detalhe ? ' Motivo técnico: ' + data.detalhe : '');
       } catch (_) { /* resposta sem JSON */ }
       if (response.status === 401 || response.status === 503) {
         token = '';

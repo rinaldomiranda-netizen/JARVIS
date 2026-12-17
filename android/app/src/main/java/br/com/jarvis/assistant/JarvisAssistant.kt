@@ -179,6 +179,7 @@ object JarvisListener {
         if (!JarvisVoice.hasMicPermission(app)) { state.value = State.OFF; heard.value = "Autorize o microfone em Ajustes para eu ouvir “Jarvis”."; return }
         if (!JarvisVoice.isAvailable(app)) { state.value = State.UNAVAILABLE; heard.value = "Este aparelho não tem serviço de reconhecimento de voz."; return }
         if (running) return
+        MicSilencer.recover(app)
         running = true
         errors = 0
         schedule(200)
@@ -188,6 +189,7 @@ object JarvisListener {
         running = false
         main.removeCallbacksAndMessages(null)
         release()
+        appContext?.let { MicSilencer.restore(it) }
         state.value = State.OFF
     }
 
@@ -202,6 +204,7 @@ object JarvisListener {
     /** Libera o microfone para o botão "Falar comando"; a escuta volta sozinha depois. */
     fun yieldMic() {
         release()
+        appContext?.let { MicSilencer.restore(it) }
         if (running) schedule(600)
     }
 
@@ -221,25 +224,39 @@ object JarvisListener {
         // Não abre o microfone enquanto o JARVIS fala, nem disputa com o botão "Falar comando".
         if (JarvisSpeaker.busy() || JarvisVoice.state.value == JarvisVoice.State.LISTENING || JarvisVoice.state.value == JarvisVoice.State.PROCESSING) {
             state.value = State.PAUSED
+            MicSilencer.restore(app)
             schedule(400)
             return
         }
         release()
         val sr = runCatching { SpeechRecognizer.createSpeechRecognizer(app) }.getOrNull() ?: run { state.value = State.UNAVAILABLE; return }
         recognizer = sr
+        var readyAt = 0L
+        var spoke = false
         sr.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { if (recognizer === sr) state.value = State.LISTENING }
-            override fun onBeginningOfSpeech() = Unit
+            override fun onReadyForSpeech(params: Bundle?) {
+                if (recognizer !== sr) return
+                state.value = State.LISTENING
+                readyAt = android.os.SystemClock.elapsedRealtime()
+                MicSilencer.onReady(app)
+            }
+            override fun onBeginningOfSpeech() { spoke = true }
             override fun onRmsChanged(rmsdB: Float) = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit
-            override fun onEndOfSpeech() = Unit
+            // Fala terminou: o bipe de fechamento vem a seguir, então abafa de novo.
+            override fun onEndOfSpeech() { if (recognizer === sr) MicSilencer.mute(app) }
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
             override fun onPartialResults(partialResults: Bundle?) {
                 partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { heard.value = it }
             }
             override fun onError(error: Int) {
                 if (recognizer !== sr) return
+                if (!spoke && readyAt > 0 && (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) {
+                    MicSilencer.window.recordSilentSession(android.os.SystemClock.elapsedRealtime() - readyAt)
+                }
                 release()
+                // O bipe de fechamento toca agora; o som volta logo depois, se a escuta não reabrir antes.
+                MicSilencer.restoreLater(app, 900)
                 if (!running) return
                 when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT, SpeechRecognizer.ERROR_CLIENT -> schedule(250)
@@ -254,6 +271,8 @@ object JarvisListener {
             override fun onResults(results: Bundle?) {
                 if (recognizer !== sr) return
                 release()
+                // Devolve o som antes de o JARVIS responder falando.
+                MicSilencer.restore(app)
                 errors = 0
                 val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().filter { it.isNotBlank() }
                 if (list.isNotEmpty()) {
@@ -270,9 +289,11 @@ object JarvisListener {
             removeExtra(android.speech.RecognizerIntent.EXTRA_PROMPT)
         }
         try {
+            MicSilencer.mute(app)
             sr.startListening(intent)
         } catch (e: Exception) {
             release()
+            MicSilencer.restore(app)
             errors++
             schedule((1_000L * errors).coerceAtMost(10_000))
         }
