@@ -37,6 +37,38 @@ export function createWake({ attentiveMs = 12000, followMs = 20000, now = () => 
   };
 }
 
+/** Divide uma fala longa em frases de até `max` letras (o navegador corta falas longas). */
+export function splitSpeech(text, max = 220) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  const sentences = clean.match(/[^.!?;:]+[.!?;:]*\s*/g) || [clean];
+  const parts = [];
+  let current = '';
+  const push = piece => {
+    piece = piece.trim();
+    while (piece.length > max) {
+      let cut = piece.lastIndexOf(' ', max);
+      if (cut < max / 2) cut = max;
+      parts.push(piece.slice(0, cut).trim());
+      piece = piece.slice(cut).trim();
+    }
+    if (piece) parts.push(piece);
+  };
+  for (const sentence of sentences) {
+    if ((current + sentence).trim().length <= max) current += sentence;
+    else { if (current.trim()) push(current); current = sentence; }
+  }
+  if (current.trim()) push(current);
+  return parts;
+}
+
+/** Tempo máximo esperado de uma fala (para o microfone nunca ficar preso esperando). */
+export function estimateSpeechMs(text, rate = 1) {
+  const chars = String(text || '').length;
+  const ms = (chars / 12) / Math.max(0.6, Number(rate) || 1) * 1000 + 4000;
+  return Math.round(Math.min(180000, Math.max(4000, ms)));
+}
+
 /** Resposta de voz para uma confirmação: true (sim), false (não) ou null (não entendi). */
 export function confirmationAnswer(text) {
   const t = String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(WAKE, '').trim();
@@ -114,12 +146,21 @@ export function createVoiceOut({ system, fetchAudio, onSpeaking, onFail = () => 
         if (!blob) onFail(failure ? (failure.message || String(failure)) : 'a chave do Gemini não está configurada');
         else onOk();
         if (blob) {
-          audio = new Audio(URL.createObjectURL(blob));
-          audio.playbackRate = rate;
-          audio.preservesPitch = true;
-          audio.onplay = () => onSpeaking(true);
-          audio.onended = audio.onerror = () => stopAudio();
-          try { await audio.play(); return; } catch (_) { stopAudio(); }
+          const el = new Audio(URL.createObjectURL(blob));
+          audio = el;
+          el.playbackRate = rate;
+          el.preservesPitch = true;
+          // Vigia: se o fim do áudio não for avisado, solta o microfone mesmo assim.
+          let guard = setTimeout(() => { if (audio === el) stopAudio(); }, estimateSpeechMs(text, rate) + 15000);
+          const done = () => { clearTimeout(guard); if (audio === el) stopAudio(); };
+          el.onloadedmetadata = () => {
+            if (!isFinite(el.duration) || el.duration <= 0) return;
+            clearTimeout(guard);
+            guard = setTimeout(done, el.duration / rate * 1000 + 2500);
+          };
+          el.onplay = () => onSpeaking(true);
+          el.onended = el.onerror = done;
+          try { await el.play(); return; } catch (_) { done(); }
         }
       }
       system.say(text, force);

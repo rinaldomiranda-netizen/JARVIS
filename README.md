@@ -102,6 +102,12 @@ Se existir o segredo `GEMINI_TESTE_CHAVE` no repositório, o workflow **Android 
 
 A senha inicial é a padrão da RMD e deve ser trocada no primeiro acesso, na própria área Desenvolvedor RMD.
 
+No computador, os campos de senha e de chave não são guardados nem preenchidos pelo navegador (desde a 0.4.5), e se a sessão do Desenvolvedor acabar a área volta sozinha para o campo da senha, com o aviso escrito logo abaixo.
+
+### Conversa contínua no computador
+
+Desde a 0.4.5, enquanto o JARVIS fala, o reconhecimento de voz pausa e volta sozinho quando ele termina; então há 20 segundos para a próxima pergunta sem precisar dizer "Jarvis" de novo. Falas longas são ditas em frases curtas, e um vigia solta o microfone mesmo se o navegador não avisar o fim da fala.
+
 ## Começar
 
 Consulte:

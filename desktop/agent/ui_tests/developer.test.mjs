@@ -28,3 +28,20 @@ test('campos de texto e senha dentro de um rótulo não viram chavinha', () => {
   assert.doesNotMatch(css, /\.toggle input \{/);
   assert.match(css, /\.toggle input\[type="checkbox"\] \{/);
 });
+
+test('nenhum campo secreto é "type=password": o navegador não guarda nem enche a senha sozinho', () => {
+  const js = read('../ui/js/modules.js');
+  const html = read('../dashboard.html');
+  assert.doesNotMatch(js, /type: 'password'/);
+  assert.doesNotMatch(html, /type="password"/);
+  assert.match(js, /function secretInput/);
+  const css = read('../ui/css/hud.css');
+  assert.match(css, /\.field\.secret, #token \{ -webkit-text-security: disc;/);
+});
+
+test('se a sessão do Desenvolvedor acabar, a área volta para a senha (nunca fica em "Carregando…")', () => {
+  const js = read('../ui/js/modules.js');
+  assert.match(js, /forgetDeveloper\(devNotice \|\| 'Não consegui abrir a área agora/);
+  assert.match(js, /error\.status === 401 \|\| error\.status === 503/);
+  assert.match(read('../ui/js/app.js'), /onAuthLost\(detail => \{\n  stopSession\(\);\n  session = null;\n  modules\.forgetDeveloper\(\);/);
+});

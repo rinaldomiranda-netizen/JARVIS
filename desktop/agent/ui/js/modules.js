@@ -96,14 +96,36 @@ export function createModules(ctx) {
   let open = null;   // { id, node, cleanup }
   const state = { dir: '.', parent: null, screenUrl: null, mode: 'click', autoRecapture: true };
   let dev = '';   // sessão da área Desenvolvedor RMD: só na memória desta tela, vence em 30 minutos sem uso
+  let devBoxRef = null;   // a área aberta agora, para voltar à senha quando a sessão acabar
+  let devNotice = '';     // aviso mostrado dentro da própria área (senha errada, sessão vencida...)
   const devHeaders = () => ({ 'X-Jarvis-Dev': dev });
+  // Campo secreto sem "type=password": o Edge/Chrome não oferece salvar nem preenche sozinho.
+  // (Antes, o navegador guardava a chave de acesso ou a chave do Gemini como "senha" e depois
+  // enchia o campo da senha do Desenvolvedor com ela: a senha digitada ia junto e dava "Senha incorreta".)
+  function secretInput(attrs) {
+    const input = h('input', { class: 'field secret', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
+      'data-lpignore': 'true', 'data-1p-ignore': 'true', 'data-form-type': 'other', name: 'j' + Math.random().toString(36).slice(2), ...attrs });
+    input.value = '';
+    return input;
+  }
+  function forgetDeveloper(notice = '') {
+    dev = '';
+    devNotice = notice;
+    if (devBoxRef && devBoxRef.isConnected) renderDeveloper(devBoxRef);
+  }
   async function devCall(path, method = 'GET', body, label = 'Desenvolvedor RMD') {
     try {
       const response = await ctx.api(path, { method, body, label, kind: 'read', headers: devHeaders() });
       return await response.json();
     } catch (error) {
-      if (error.status === 403 && /Entre na área/.test(error.message)) dev = '';
-      ctx.respond(error.message || 'Não foi possível concluir.', 'bad');
+      const message = (error && error.message) || 'Não foi possível concluir.';
+      // Sessão do Desenvolvedor vencida, chave da tela trocada ou JARVIS reiniciado: volta para a senha.
+      if (path !== '/dev/login' && error && (error.status === 401 || error.status === 503 || (error.status === 403 && /Entre na área/.test(message)))) {
+        forgetDeveloper('A área Desenvolvedor RMD foi fechada por segurança. Digite a senha de novo.');
+      } else if (path === '/dev/login') {
+        devNotice = message;
+      }
+      ctx.respond(message, 'bad');
       return null;
     }
   }
@@ -397,15 +419,20 @@ export function createModules(ctx) {
 
   // ---------------- DESENVOLVEDOR RMD ----------------
   function renderDeveloper(box) {
+    devBoxRef = box;
     box.replaceChildren(h('div', { class: 'group-title', text: 'DESENVOLVEDOR RMD' }));
     if (!dev) {
-      const pass = h('input', { class: 'field', type: 'password', autocomplete: 'off', maxlength: '64', 'aria-label': 'Senha do Desenvolvedor RMD', style: 'width:240px' });
+      const pass = secretInput({ maxlength: '64', 'aria-label': 'Senha do Desenvolvedor RMD', style: 'width:240px' });
+      const notice = h('p', { class: 'hint dev-notice', role: 'status', text: devNotice });
       const enter = async () => {
         if (!pass.value) { pass.focus(); return; }
+        devNotice = '';
+        notice.textContent = 'Conferindo…';
         const data = await devCall('/dev/login', 'POST', { senha: pass.value }, 'Entrar no Desenvolvedor RMD');
         pass.value = '';
-        if (!data) return;
+        if (!data) { notice.textContent = devNotice; pass.focus(); return; }
         dev = data.dev;
+        devNotice = '';
         ctx.log('Área Desenvolvedor RMD aberta.', 'info');
         renderDeveloper(box);
       };
@@ -414,11 +441,18 @@ export function createModules(ctx) {
         h('p', { class: 'hint', text: 'Configurações por cliente: inteligência (Gemini), ações permitidas e módulos. Protegido por senha.' }),
         h('div', { class: 'row', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
           h('label', { class: 'toggle' }, 'Senha', pass),
-          h('button', { class: 'hbtn hbtn-sm', type: 'button', text: 'ENTRAR', onclick: enter })));
+          h('button', { class: 'hbtn hbtn-sm', type: 'button', text: 'ENTRAR', onclick: enter })),
+        notice);
+      // Se algo tiver enchido o campo sozinho, ele começa vazio.
+      setTimeout(() => { if (document.activeElement !== pass) pass.value = ''; }, 0);
       return;
     }
     box.append(h('p', { class: 'hint', text: 'Carregando…' }));
-    devCall('/dev/ajustes').then(data => { if (data) drawDeveloper(box, data); else renderDeveloper(box); });
+    devCall('/dev/ajustes').then(data => {
+      if (data) { drawDeveloper(box, data); return; }
+      // Qualquer falha ao abrir: volta para a senha em vez de ficar em "Carregando…".
+      forgetDeveloper(devNotice || 'Não consegui abrir a área agora. Digite a senha de novo.');
+    });
   }
 
   function drawDeveloper(box, data) {
@@ -438,7 +472,7 @@ export function createModules(ctx) {
     // chave do Gemini
     const status = h('span', { class: data.gemini_configurada ? '' : 'muted',
       text: data.gemini_configurada ? '✓ Guardada com proteção do Windows' : 'Ainda não configurada' });
-    const key = h('input', { class: 'field', type: 'password', autocomplete: 'off', spellcheck: 'false', maxlength: '200', 'aria-label': 'Chave do Gemini', style: 'max-width:360px' });
+    const key = secretInput({ maxlength: '200', 'aria-label': 'Chave do Gemini', style: 'max-width:360px' });
     const result = h('p', { class: 'hint' });
     const keyGroup = h('div', { class: 'row', style: 'display:grid;gap:8px' },
       h('div', { class: 'group-title', text: 'CHAVE DO GEMINI' }), status,
@@ -496,9 +530,9 @@ export function createModules(ctx) {
     };
 
     // trocar senha
-    const current = h('input', { class: 'field', type: 'password', autocomplete: 'off', maxlength: '64', 'aria-label': 'Senha atual', style: 'width:200px' });
-    const fresh = h('input', { class: 'field', type: 'password', autocomplete: 'new-password', maxlength: '64', 'aria-label': 'Nova senha', style: 'width:200px' });
-    const again = h('input', { class: 'field', type: 'password', autocomplete: 'new-password', maxlength: '64', 'aria-label': 'Repetir a nova senha', style: 'width:200px' });
+    const current = secretInput({ maxlength: '64', 'aria-label': 'Senha atual', style: 'width:200px' });
+    const fresh = secretInput({ maxlength: '64', 'aria-label': 'Nova senha', style: 'width:200px' });
+    const again = secretInput({ maxlength: '64', 'aria-label': 'Repetir a nova senha', style: 'width:200px' });
     const changePass = async () => {
       if (fresh.value.length < 4) { ctx.respond('A nova senha precisa ter pelo menos 4 caracteres.', 'bad'); return; }
       if (fresh.value !== again.value) { ctx.respond('As duas senhas novas não são iguais.', 'bad'); return; }
@@ -532,6 +566,7 @@ export function createModules(ctx) {
     if (!dev) return;
     try { await ctx.api('/dev/logout', { method: 'POST', label: 'Sair do Desenvolvedor RMD', kind: 'background', headers: devHeaders() }); } catch (_) { /* a sessão já pode ter acabado */ }
     dev = '';
+    devNotice = '';
   }
 
   function setVisible(list) {
@@ -543,6 +578,8 @@ export function createModules(ctx) {
 
   return {
     show, close, setVisible, leaveDeveloper,
+    // A chave da tela acabou (JARVIS reiniciado ou atualizado): a sessão do Desenvolvedor também acabou.
+    forgetDeveloper: () => { dev = ''; devNotice = ''; },
     openDeveloper() { if (open && open.id === 'ajustes') close(); show('ajustes', { dev: true }); },
     isOpen: id => !!open && (!id || open.id === id),
     capture: async () => { show('visao'); return capture(); },

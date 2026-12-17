@@ -68,6 +68,25 @@ def main() -> int:
             for wanted in ("GUARDAR CHAVE", "TESTAR"):
                 if not any(wanted in b for b in buttons):
                     raise SystemExit(f"Botão {wanted} não apareceu")
+            # Segunda vez: sai, fecha, abre de novo pelo botão, erra a senha e entra de novo.
+            page.click("text=SAIR DO DESENVOLVEDOR RMD")
+            page.wait_for_selector("input[aria-label='Senha do Desenvolvedor RMD']", timeout=15_000)
+            page.keyboard.press("Escape")
+            time.sleep(0.6)
+            page.click("#btn-dev")
+            senha = "input[aria-label='Senha do Desenvolvedor RMD']"
+            page.wait_for_selector(senha, timeout=15_000)
+            if page.input_value(senha):
+                raise SystemExit("O campo da senha veio preenchido sozinho")
+            page.fill(senha, "0000")
+            page.keyboard.press("Enter")
+            page.wait_for_selector("text=Senha incorreta.", timeout=15_000)
+            time.sleep(1)
+            page.screenshot(path=str(out / "04-senha-errada.png"), timeout=90_000)
+            page.fill(senha, "1234")
+            page.keyboard.press("Enter")
+            page.wait_for_selector("input[aria-label='Chave do Gemini']", timeout=15_000)
+            print("Segunda entrada no Desenvolvedor RMD: OK")
             body = page.inner_text("body")
             if "1234" in body:
                 raise SystemExit("A senha apareceu na tela")

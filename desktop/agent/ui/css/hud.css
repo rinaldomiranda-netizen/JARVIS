@@ -134,6 +134,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .glyph-btn svg { width: 18px; height: 18px; fill: none; stroke: rgba(var(--c), .95); stroke-width: 1.6; }
 .glyph-btn:hover { border-color: rgba(var(--c), .9); box-shadow: 0 0 16px rgba(var(--c), .45); transform: scale(1.06); }
 
+/* Campos secretos: pontinhos na tela, sem o navegador guardar ou preencher sozinho. */
+.field.secret, #token { -webkit-text-security: disc; text-security: disc; font-family: "Share Tech Mono", monospace; letter-spacing: .14em; }
+.dev-notice:empty { display: none; }
+.dev-notice { color: rgba(255, 190, 120, .95); }
 .dev-btn {
   display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; cursor: pointer;
   font: 600 12px/1 "Orbitron", sans-serif; letter-spacing: .14em; color: rgba(var(--c), 1);

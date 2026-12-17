@@ -67,13 +67,17 @@ const telemetry = createTelemetry(hud);
 createRadar($('radar'), hud, telemetry);
 const voice = createVoice($('wave'), hud);
 let followArmed = false;
+let holdMic = () => {};   // ligado ao reconhecimento de fala logo abaixo
 const wake = createWake();
 const conversation = createHistory(10);
 function speakingChanged(on) {
   setSpeaking(on);
+  // Enquanto fala, o reconhecimento pausa; quando termina, volta a ouvir e abre 20 s para a próxima
+  // pergunta sem precisar dizer "Jarvis" de novo.
+  holdMic(on);
   if (!on) {
     speaker && speaker.markEnded();
-    if (followArmed) { followArmed = false; wake.follow(); }
+    if (followArmed) wake.follow();
   }
 }
 const systemSpeaker = createSpeaker(speakingChanged);
@@ -110,6 +114,7 @@ const listener = createListener({
     renderSubsystems();
   },
 });
+holdMic = on => listener.hold(on);
 function idleMicText() {
   if (wake.attentive()) return 'PODE FALAR, SENHOR · ESTOU ATENTO';
   return prefs.wake ? 'MICROFONE LIGADO · DIGA "JARVIS" E O PEDIDO' : 'MICROFONE LIGADO · FALE COM O JARVIS';
@@ -423,6 +428,7 @@ async function logout(message) {
 onAuthLost(detail => {
   stopSession();
   session = null;
+  modules.forgetDeveloper();
   conversation.clear();
   setAuthorized(false, 'A chave não foi aceita ou expirou. Copie de novo a chave da janela do Iniciar-JARVIS.');
   log('Sessão recusada: ' + detail, 'bad');

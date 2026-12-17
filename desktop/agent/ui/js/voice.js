@@ -5,6 +5,8 @@
 // microfone estiver ligado; quando o microfone é desligado, o reconhecimento para.
 // Voz de resposta (createSpeaker): voz masculina natural em português instalada no Windows/Edge.
 
+import { splitSpeech, estimateSpeechMs } from './brain.js';
+
 export function createVoice(canvas, hud) {
   const ctx = canvas.getContext('2d');
   let stream = null, audio = null, analyser = null, timeData = null, freqData = null;
@@ -118,6 +120,9 @@ export function createSpeaker(onSpeaking) {
   let voice = null;
   let wantedName = '';
   let rate = 1.0;
+  let busy = false;      // falando agora (não confia só em speechSynthesis.speaking, que às vezes fica preso)
+  let gen = 0;
+  let guard = null;
   const waiters = new Set();
   function refresh() {
     if (!supported) return;
@@ -128,29 +133,51 @@ export function createSpeaker(onSpeaking) {
     refresh();
     speechSynthesis.addEventListener('voiceschanged', refresh);
   }
+  function finish(my) {
+    if (my !== gen || !busy) return;
+    busy = false;
+    clearTimeout(guard);
+    onSpeaking(false);
+    waiters.forEach(fn => fn());
+  }
+  function stop() {
+    gen++;
+    if (supported) speechSynthesis.cancel();
+    if (busy) { busy = false; clearTimeout(guard); onSpeaking(false); }
+  }
   return {
     supported,
-    setEnabled(value) { enabled = !!value && supported; if (!enabled && supported) speechSynthesis.cancel(); },
+    setEnabled(value) { enabled = !!value && supported; if (!enabled && supported) stop(); },
     enabled: () => enabled,
     setVoiceName(name) { wantedName = String(name || ''); refresh(); },
     setRate(value) { rate = Math.min(1.5, Math.max(0.6, Number(value) || 1)); },
     voices: () => (supported ? brazilianVoices(speechSynthesis.getVoices()) : []),
     voiceName: () => (voice ? voice.name : ''),
-    speaking: () => supported && speechSynthesis.speaking,
-    stop() { if (supported) speechSynthesis.cancel(); },
+    speaking: () => busy,
+    stop,
     onIdle(fn) { waiters.add(fn); },
     say(text, force = false) {
       if ((!enabled && !force) || !text || !supported) return;
-      speechSynthesis.cancel();
+      stop();
       refresh();
-      const utterance = new SpeechSynthesisUtterance(text);
-      if (voice) utterance.voice = voice;
-      utterance.lang = voice ? voice.lang : 'pt-BR';
-      utterance.rate = rate;
-      utterance.pitch = 0.82;   // mais grave e calmo, no estilo de um mordomo digital
-      utterance.onstart = () => onSpeaking(true);
-      utterance.onend = utterance.onerror = () => { onSpeaking(false); waiters.forEach(fn => fn()); };
-      speechSynthesis.speak(utterance);
+      const my = gen;
+      // Frases curtas, uma atrás da outra: o navegador corta falas longas no meio e às vezes
+      // nem avisa que terminou. O vigia (guard) solta o microfone mesmo assim.
+      const parts = splitSpeech(text);
+      busy = true;
+      let started = false;
+      guard = setTimeout(() => finish(my), estimateSpeechMs(text, rate));
+      parts.forEach((part, i) => {
+        const utterance = new SpeechSynthesisUtterance(part);
+        if (voice) utterance.voice = voice;
+        utterance.lang = voice ? voice.lang : 'pt-BR';
+        utterance.rate = rate;
+        utterance.pitch = 0.82;   // mais grave e calmo, no estilo de um mordomo digital
+        utterance.onstart = () => { if (my === gen && !started) { started = true; onSpeaking(true); } };
+        if (i === parts.length - 1) utterance.onend = () => finish(my);
+        utterance.onerror = () => finish(my);
+        speechSynthesis.speak(utterance);
+      });
     },
   };
 }
@@ -160,7 +187,7 @@ export function createSpeaker(onSpeaking) {
 export function createListener({ onText, onInterim, onStatus, isSpeaking }) {
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
   const supported = !!Rec;
-  let rec = null, wanted = false, restartTimer = null, failures = 0;
+  let rec = null, wanted = false, held = false, restartTimer = null, failures = 0;
 
   function build() {
     const r = new Rec();
@@ -170,6 +197,7 @@ export function createListener({ onText, onInterim, onStatus, isSpeaking }) {
     r.maxAlternatives = 1;
     r.onstart = () => { failures = 0; onStatus && onStatus('ouvindo'); };
     r.onresult = event => {
+      if (held || r !== rec) return;
       let interim = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const res = event.results[i];
@@ -194,16 +222,16 @@ export function createListener({ onText, onInterim, onStatus, isSpeaking }) {
       }
     };
     r.onend = () => {
-      rec = null;
-      if (wanted) {
+      if (rec === r) rec = null;
+      if (wanted && !held) {
         clearTimeout(restartTimer);
         restartTimer = setTimeout(startRec, Math.min(8000, 250 + failures * 1500));
-      } else onStatus && onStatus('parado');
+      } else if (!wanted) onStatus && onStatus('parado');
     };
     return r;
   }
   function startRec() {
-    if (!wanted || rec) return;
+    if (!wanted || held || rec) return;
     try { rec = build(); rec.start(); } catch (_) { rec = null; restartTimer = setTimeout(startRec, 1500); }
   }
   return {
@@ -211,5 +239,21 @@ export function createListener({ onText, onInterim, onStatus, isSpeaking }) {
     start() { if (!supported) return false; wanted = true; startRec(); return true; },
     stop() { wanted = false; clearTimeout(restartTimer); if (rec) { try { rec.stop(); } catch (_) { /* já parado */ } } },
     active: () => wanted,
+    // Enquanto o JARVIS fala, o reconhecimento fica pausado (ele não se ouve e não mistura a própria
+    // voz com a próxima pergunta). Quando a fala acaba, volta a ouvir sozinho.
+    hold(on) {
+      on = !!on;
+      if (on === held) return;
+      held = on;
+      clearTimeout(restartTimer);
+      if (held) {
+        const r = rec;
+        rec = null;
+        if (r) { try { r.abort(); } catch (_) { /* já parado */ } }
+      } else if (wanted) {
+        restartTimer = setTimeout(startRec, 350);
+      }
+    },
+    held: () => held,
   };
 }
