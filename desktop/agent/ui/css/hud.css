@@ -392,10 +392,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .seg button + button { border-left: 1px solid rgba(var(--c), .25); }
 .seg button[aria-pressed="true"] { background: rgba(var(--c), .3); color: var(--ink); text-shadow: 0 0 8px rgba(var(--c), 1); }
 .toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; color: var(--ink2); }
-.toggle input { appearance: none; width: 34px; height: 18px; border: 1px solid rgba(var(--c), .5); position: relative; cursor: pointer; margin: 0; }
-.toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; background: rgba(var(--c), .5); transition: left .2s, background .2s; }
-.toggle input:checked { background: rgba(var(--c), .2); }
-.toggle input:checked::after { left: 18px; background: rgb(var(--c)); box-shadow: 0 0 8px rgb(var(--c)); }
+.toggle input[type="checkbox"] { appearance: none; width: 34px; height: 18px; border: 1px solid rgba(var(--c), .5); position: relative; cursor: pointer; margin: 0; }
+.toggle input[type="checkbox"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; background: rgba(var(--c), .5); transition: left .2s, background .2s; }
+.toggle input[type="checkbox"]:checked { background: rgba(var(--c), .2); }
+.toggle input[type="checkbox"]:checked::after { left: 18px; background: rgb(var(--c)); box-shadow: 0 0 8px rgb(var(--c)); }
 .field.sm { width: 92px; height: 32px; font-size: 13px; }
 textarea.field { height: 86px; padding: 10px 12px; resize: vertical; font-family: "Rajdhani", sans-serif; font-size: 16px; letter-spacing: .02em; }
 .readout { font: 12px "Share Tech Mono", monospace; letter-spacing: .12em; color: var(--ink2); }

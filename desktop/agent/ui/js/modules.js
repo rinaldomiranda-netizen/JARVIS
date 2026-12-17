@@ -393,7 +393,7 @@ export function createModules(ctx) {
   function renderDeveloper(box) {
     box.replaceChildren(h('div', { class: 'group-title', text: 'DESENVOLVEDOR RMD' }));
     if (!dev) {
-      const pass = h('input', { class: 'field', type: 'password', autocomplete: 'off', maxlength: '64', 'aria-label': 'Senha do Desenvolvedor RMD', style: 'max-width:240px' });
+      const pass = h('input', { class: 'field', type: 'password', autocomplete: 'off', maxlength: '64', 'aria-label': 'Senha do Desenvolvedor RMD', style: 'width:240px' });
       const enter = async () => {
         if (!pass.value) { pass.focus(); return; }
         const data = await devCall('/dev/login', 'POST', { senha: pass.value }, 'Entrar no Desenvolvedor RMD');
@@ -424,7 +424,7 @@ export function createModules(ctx) {
       return result;
     };
     const textField = (key, label, max = 40) => {
-      const input = h('input', { class: 'field', type: 'text', maxlength: String(max), value: cfg[key] || '', 'aria-label': label, style: 'max-width:300px' });
+      const input = h('input', { class: 'field', type: 'text', maxlength: String(max), value: cfg[key] || '', 'aria-label': label, style: 'width:300px' });
       input.addEventListener('change', () => save({ [key]: input.value }));
       return h('label', { class: 'toggle' }, h('span', { text: label, style: 'min-width:170px' }), input);
     };
@@ -490,9 +490,9 @@ export function createModules(ctx) {
     };
 
     // trocar senha
-    const current = h('input', { class: 'field', type: 'password', autocomplete: 'off', maxlength: '64', 'aria-label': 'Senha atual', style: 'max-width:200px' });
-    const fresh = h('input', { class: 'field', type: 'password', autocomplete: 'new-password', maxlength: '64', 'aria-label': 'Nova senha', style: 'max-width:200px' });
-    const again = h('input', { class: 'field', type: 'password', autocomplete: 'new-password', maxlength: '64', 'aria-label': 'Repetir a nova senha', style: 'max-width:200px' });
+    const current = h('input', { class: 'field', type: 'password', autocomplete: 'off', maxlength: '64', 'aria-label': 'Senha atual', style: 'width:200px' });
+    const fresh = h('input', { class: 'field', type: 'password', autocomplete: 'new-password', maxlength: '64', 'aria-label': 'Nova senha', style: 'width:200px' });
+    const again = h('input', { class: 'field', type: 'password', autocomplete: 'new-password', maxlength: '64', 'aria-label': 'Repetir a nova senha', style: 'width:200px' });
     const changePass = async () => {
       if (fresh.value.length < 4) { ctx.respond('A nova senha precisa ter pelo menos 4 caracteres.', 'bad'); return; }
       if (fresh.value !== again.value) { ctx.respond('As duas senhas novas não são iguais.', 'bad'); return; }

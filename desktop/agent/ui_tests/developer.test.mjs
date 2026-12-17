@@ -22,3 +22,9 @@ test('a senha não aparece como dica na tela', () => {
   assert.doesNotMatch(js, /1234/);
   assert.doesNotMatch(read('../dashboard.html'), /1234/);
 });
+
+test('campos de texto e senha dentro de um rótulo não viram chavinha', () => {
+  const css = readFileSync(new URL('../ui/css/hud.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /\.toggle input \{/);
+  assert.match(css, /\.toggle input\[type="checkbox"\] \{/);
+});
