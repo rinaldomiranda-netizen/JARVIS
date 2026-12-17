@@ -27,6 +27,8 @@ class CameraTest {
 
     @Test
     fun cameraLigaAnalisaQuadrosEDesliga() {
+        compose.runOnUiThread { JarvisNav.go(Screen.VISAO) }
+        compose.waitForIdle()
         compose.onNodeWithTag("btn_camera_toggle").performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.tagText("txt_camera_state").contains("LIGADA") && !compose.tagText("txt_camera_state").contains("DESLIGADA") }
         val ok = runCatching { compose.waitUntil(60_000) { frames() > 5 } }.isSuccess

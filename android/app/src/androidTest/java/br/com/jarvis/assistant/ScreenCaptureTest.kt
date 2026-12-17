@@ -30,7 +30,7 @@ class ScreenCaptureTest {
     @Before
     fun setUp() {
         if (Build.VERSION.SDK_INT >= 33) TestSupport.shell("pm grant ${TestSupport.context.packageName} android.permission.POST_NOTIFICATIONS")
-        rule.runOnUiThread { JarvisSession.start() }
+        rule.runOnUiThread { JarvisSession.start(); JarvisNav.go(Screen.VISAO) }
         waitUntil { JarvisSession.isActive }
     }
 

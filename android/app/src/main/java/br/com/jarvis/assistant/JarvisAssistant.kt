@@ -1,0 +1,254 @@
+package br.com.jarvis.assistant
+
+import android.content.Context
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.SpeechRecognizer
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import br.com.jarvis.assistant.core.BrainAction
+import br.com.jarvis.assistant.core.BrainError
+import br.com.jarvis.assistant.core.WakeGate
+import br.com.jarvis.assistant.core.confirmationAnswer
+
+/**
+ * O "maestro" da conversa: decide se o que foi dito é um comando fixo, uma conversa para o
+ * Gemini, ou a resposta a uma confirmação. Ações sensíveis sempre esperam um "sim".
+ */
+object JarvisAssistant {
+    enum class Kind { USER, JARVIS, ACTION_OK, ACTION_FAIL, WARNING }
+    data class Line(val kind: Kind, val text: String)
+    data class Pending(val action: BrainAction, val question: String)
+
+    val lines = mutableStateListOf<Line>()
+    val thinking = mutableStateOf(false)
+    val pending = mutableStateOf<Pending?>(null)
+    /** Último resultado, mostrado no topo de todas as telas (✓ deu certo, ✕ não deu). */
+    val result = mutableStateOf("Nenhum comando executado ainda.")
+    val wake = WakeGate(attentiveMs = 8_000, followMs = 8_000)
+
+    private fun add(kind: Kind, text: String) {
+        lines.add(Line(kind, text))
+        while (lines.size > 40) lines.removeAt(0)
+    }
+
+    private fun title() = JarvisSettings.brain.value.title.ifBlank { "senhor" }
+
+    private fun say(context: Context, text: String, spoken: Boolean) {
+        add(Kind.JARVIS, text)
+        if (spoken) JarvisSpeaker.speak(context, text)
+        wake.follow()
+    }
+
+    /** Frases do microfone contínuo: só valem com a palavra "Jarvis" (se ligada nos Ajustes). */
+    fun heard(context: Context, alternatives: List<String>) {
+        val first = alternatives.firstOrNull()?.trim().orEmpty()
+        if (first.isEmpty()) return
+        if (pending.value != null) { handle(context, first, spoken = true); return }
+        val withWake = alternatives.firstOrNull { WakeGate.containsWake(it) } ?: first
+        when (val d = wake.hear(withWake, JarvisSettings.wakeWord.value)) {
+            is WakeGate.Decision.Run -> handle(context, d.text, spoken = true)
+            WakeGate.Decision.Attend -> say(context, "Pois não, ${title()}?", spoken = true)
+            WakeGate.Decision.Ignore -> JarvisListener.heard.value = "Ignorado (sem “Jarvis”): $first"
+        }
+    }
+
+    /** Comando falado ou digitado. */
+    fun handle(context: Context, raw: String, spoken: Boolean) {
+        val text = raw.trim()
+        if (text.isEmpty()) return
+        val app = context.applicationContext
+        add(Kind.USER, text)
+
+        pending.value?.let { p ->
+            when (confirmationAnswer(text)) {
+                true -> { pending.value = null; run(app, p.action, spoken); return }
+                false -> { pending.value = null; say(app, "Cancelado, ${title()}.", spoken); result.value = "✕ Ação cancelada."; return }
+                null -> if (spoken) { say(app, "Diga sim ou não, ${title()}.", true); return } else pending.value = null
+            }
+        }
+
+        val parsed = VoiceCommandParser.parse(text)
+        if (parsed.command != VoiceCommand.UNKNOWN || !JarvisSettings.geminiConfigured.value) {
+            CommandExecutor(app).execute(parsed, speak = spoken, spokenText = text) { r ->
+                add(if (r.success) Kind.ACTION_OK else Kind.ACTION_FAIL, r.message)
+                result.value = (if (r.success) "✓ " else "✕ ") + r.message
+                if (parsed.command == VoiceCommand.UNKNOWN) {
+                    add(Kind.WARNING, "Para conversar livremente, coloque a chave do Gemini na área Desenvolvedor RMD. Sem ela, entendo só os comandos fixos.")
+                }
+                wake.follow()
+            }
+            return
+        }
+
+        thinking.value = true
+        result.value = "… Pensando"
+        JarvisBrain.chat(app, text) { outcome ->
+            thinking.value = false
+            outcome.onSuccess { reply ->
+                result.value = "✓ " + reply.speech
+                val action = reply.action
+                if (action == null) {
+                    say(app, reply.speech, spoken)
+                } else if (reply.confirm) {
+                    val question = "${reply.speech} Posso ${action.action.label.lowercase()}${action.argument?.let { ": \"$it\"" } ?: ""}? Diga sim ou não."
+                    pending.value = Pending(action, question)
+                    say(app, question, spoken)
+                } else {
+                    say(app, reply.speech, spoken)
+                    run(app, action, spoken = false)
+                }
+            }.onFailure { e ->
+                val speech = (e as? BrainError)?.speech ?: "Não consegui falar com o Gemini agora, ${title()}."
+                result.value = "✕ $speech"
+                add(Kind.WARNING, speech)
+                if (spoken) JarvisSpeaker.speak(app, speech)
+            }
+        }
+    }
+
+    fun confirmPending(context: Context, yes: Boolean) {
+        val p = pending.value ?: return
+        pending.value = null
+        if (yes) run(context.applicationContext, p.action, spoken = false)
+        else { add(Kind.JARVIS, "Cancelado, ${title()}."); result.value = "✕ Ação cancelada." }
+    }
+
+    private fun run(context: Context, action: BrainAction, spoken: Boolean) {
+        val command = runCatching { VoiceCommand.valueOf(action.action.command) }.getOrNull() ?: return
+        CommandExecutor(context).execute(ParsedCommand(command, action.argument), speak = spoken) { r ->
+            add(if (r.success) Kind.ACTION_OK else Kind.ACTION_FAIL, (if (r.success) "Ação: " else "Não deu: ") + r.message)
+            result.value = (if (r.success) "✓ " else "✕ ") + r.message
+        }
+    }
+
+    fun clear() {
+        lines.clear()
+        pending.value = null
+        JarvisBrain.history.clear()
+    }
+}
+
+/**
+ * Escuta contínua enquanto a tela do JARVIS está aberta. Pausa sozinha enquanto o JARVIS fala,
+ * para não ouvir a própria voz, e mostra na tela o que está entendendo.
+ */
+object JarvisListener {
+    enum class State(val label: String) { OFF("DESLIGADA"), LISTENING("OUVINDO"), PAUSED("PAUSADA"), UNAVAILABLE("INDISPONÍVEL") }
+
+    val state = mutableStateOf(State.OFF)
+    val heard = mutableStateOf("")
+    private val main = Handler(Looper.getMainLooper())
+    private var recognizer: SpeechRecognizer? = null
+    private var appContext: Context? = null
+    private var running = false
+    private var errors = 0
+    private var forceAttentive = false
+
+    fun start(context: Context) {
+        val app = context.applicationContext
+        appContext = app
+        if (!JarvisVoice.hasMicPermission(app)) { state.value = State.OFF; heard.value = "Autorize o microfone em Ajustes para eu ouvir “Jarvis”."; return }
+        if (!JarvisVoice.isAvailable(app)) { state.value = State.UNAVAILABLE; heard.value = "Este aparelho não tem serviço de reconhecimento de voz."; return }
+        if (running) return
+        running = true
+        errors = 0
+        schedule(200)
+    }
+
+    fun stop() {
+        running = false
+        main.removeCallbacksAndMessages(null)
+        release()
+        state.value = State.OFF
+    }
+
+    /** Toque no microfone: a próxima frase vale mesmo sem dizer "Jarvis". */
+    fun listenNow(context: Context) {
+        JarvisSpeaker.stop()
+        forceAttentive = true
+        JarvisAssistant.wake.follow()
+        if (!running) start(context) else { release(); schedule(50) }
+    }
+
+    /** Libera o microfone para o botão "Falar comando"; a escuta volta sozinha depois. */
+    fun yieldMic() {
+        release()
+        if (running) schedule(600)
+    }
+
+    private fun schedule(delayMs: Long) {
+        main.removeCallbacksAndMessages(null)
+        main.postDelayed({ listenOnce() }, delayMs)
+    }
+
+    private fun release() {
+        recognizer?.let { runCatching { it.cancel() }; runCatching { it.destroy() } }
+        recognizer = null
+    }
+
+    private fun listenOnce() {
+        val app = appContext ?: return
+        if (!running) return
+        // Não abre o microfone enquanto o JARVIS fala, nem disputa com o botão "Falar comando".
+        if (JarvisSpeaker.busy() || JarvisVoice.state.value == JarvisVoice.State.LISTENING || JarvisVoice.state.value == JarvisVoice.State.PROCESSING) {
+            state.value = State.PAUSED
+            schedule(400)
+            return
+        }
+        release()
+        val sr = runCatching { SpeechRecognizer.createSpeechRecognizer(app) }.getOrNull() ?: run { state.value = State.UNAVAILABLE; return }
+        recognizer = sr
+        sr.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { if (recognizer === sr) state.value = State.LISTENING }
+            override fun onBeginningOfSpeech() = Unit
+            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onEndOfSpeech() = Unit
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+            override fun onPartialResults(partialResults: Bundle?) {
+                partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { heard.value = it }
+            }
+            override fun onError(error: Int) {
+                if (recognizer !== sr) return
+                release()
+                if (!running) return
+                when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT, SpeechRecognizer.ERROR_CLIENT -> schedule(250)
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> { stop(); heard.value = "Autorize o microfone em Ajustes para eu ouvir “Jarvis”." }
+                    else -> {
+                        errors++
+                        heard.value = "Escuta: " + JarvisVoice.errorMessage(error)
+                        schedule((1_000L * errors).coerceAtMost(10_000))
+                    }
+                }
+            }
+            override fun onResults(results: Bundle?) {
+                if (recognizer !== sr) return
+                release()
+                errors = 0
+                val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().filter { it.isNotBlank() }
+                if (list.isNotEmpty()) {
+                    heard.value = list.first()
+                    if (forceAttentive) JarvisAssistant.wake.follow()
+                    forceAttentive = false
+                    JarvisAssistant.heard(app, list)
+                }
+                if (running) schedule(300)
+            }
+        })
+        val intent = JarvisVoice.recognizerIntent().apply {
+            putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            removeExtra(android.speech.RecognizerIntent.EXTRA_PROMPT)
+        }
+        try {
+            sr.startListening(intent)
+        } catch (e: Exception) {
+            release()
+            errors++
+            schedule((1_000L * errors).coerceAtMost(10_000))
+        }
+    }
+}

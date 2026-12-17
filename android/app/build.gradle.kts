@@ -11,12 +11,40 @@ android {
         applicationId = "br.com.jarvis.assistant"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Endereço público do arquivo de versão (versao.json). Vem do pipeline de release;
+        // vazio = atualização automática desligada nesta compilação.
+        val updateUrl = (System.getenv("JARVIS_UPDATE_URL") ?: "").trim()
+        require(updateUrl.isEmpty() || updateUrl.startsWith("https://")) { "JARVIS_UPDATE_URL precisa começar com https://" }
+        buildConfigField("String", "UPDATE_MANIFEST_URL", "\"$updateUrl\"")
     }
 
-    buildFeatures { compose = true }
+    // Assinatura fixa de release: o arquivo e as senhas vêm só dos segredos do GitHub Actions.
+    // Sem eles (compilação local ou de testes), o APK de release não é assinado.
+    val releaseKeystore = System.getenv("JARVIS_KEYSTORE_PATH")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = System.getenv("JARVIS_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("JARVIS_KEY_ALIAS") ?: "jarvis"
+                keyPassword = System.getenv("JARVIS_KEY_PASSWORD") ?: System.getenv("JARVIS_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     testOptions {
         animationsDisabled = true
     }
@@ -49,6 +77,8 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
+    // O org.json do Android só existe no aparelho; nos testes no computador usamos a biblioteca original.
+    testImplementation("org.json:json:20250517")
 
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")

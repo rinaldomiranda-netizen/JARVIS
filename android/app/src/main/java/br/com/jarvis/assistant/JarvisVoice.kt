@@ -9,6 +9,14 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.media.PlaybackParams
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import java.util.Locale
@@ -54,6 +62,7 @@ object JarvisVoice {
             JarvisSession.record("Voz indisponível: o Android não informou serviço de reconhecimento", false)
             return
         }
+        JarvisListener.yieldMic()
         cancelListening()
         val sr = SpeechRecognizer.createSpeechRecognizer(app)
         recognizer = sr
@@ -126,12 +135,25 @@ object JarvisVoice {
     }
 }
 
-/** Respostas faladas (TTS) em pt-BR usando o mecanismo de voz instalado no aparelho. */
+/**
+ * Respostas faladas em português do Brasil.
+ * - "sistema" usa a voz pt-BR instalada no Android (pode escolher qual).
+ * - "gemini:<Voz>" usa uma voz masculina do Gemini; sem chave ou sem internet volta para a do sistema.
+ * Nenhuma das vozes imita ou clona a voz de uma pessoa real.
+ */
 object JarvisSpeaker {
     val status = mutableStateOf("Voz de resposta ainda não iniciada.")
     val ready = mutableStateOf(false)
+    val speaking = mutableStateOf(false)
     private var tts: TextToSpeech? = null
     private var pending: String? = null
+    private var track: AudioTrack? = null
+    private var endedAt = 0L
+    private var generation = 0
+    private val main = Handler(Looper.getMainLooper())
+
+    /** Ainda falando, ou acabou de falar (o microfone espera um pouco para não ouvir o eco). */
+    fun busy(): Boolean = speaking.value || SystemClock.elapsedRealtime() - endedAt < 700
 
     fun init(context: Context) {
         if (tts != null) return
@@ -151,24 +173,108 @@ object JarvisSpeaker {
             } else {
                 ready.value = true
                 status.value = "Voz de resposta em português pronta."
-                pending?.let { engine.speak(it, TextToSpeech.QUEUE_FLUSH, null, "jarvis-pending") }
+                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) { main.post { speaking.value = true } }
+                    override fun onDone(utteranceId: String?) { main.post { finished() } }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) { main.post { finished() } }
+                })
+                applySystemVoice()
+                pending?.let { speakSystem(it) }
                 pending = null
             }
         }
     }
 
-    fun speak(context: Context, text: String) {
+    /** Vozes pt-BR do aparelho (nomes técnicos do Android). */
+    fun systemVoices(): List<String> = runCatching {
+        tts?.voices.orEmpty()
+            .filter { it.locale.language == "pt" && (it.locale.country.equals("BR", true)) && !it.isNetworkConnectionRequired }
+            .map { it.name }.sorted()
+    }.getOrDefault(emptyList())
+
+    private fun applySystemVoice() {
+        val engine = tts ?: return
+        val wanted = JarvisSettings.voice.value.removePrefix("sistema:").takeIf { JarvisSettings.voice.value.startsWith("sistema:") }
+        val voice = wanted?.let { name -> engine.voices?.firstOrNull { it.name == name } }
+        if (voice != null) engine.voice = voice else engine.setLanguage(Locale.forLanguageTag("pt-BR"))
+        engine.setSpeechRate(JarvisSettings.rate.floatValue)
+        engine.setPitch(0.9f)
+    }
+
+    private fun finished() {
+        speaking.value = false
+        endedAt = SystemClock.elapsedRealtime()
+    }
+
+    fun speak(context: Context, text: String, force: Boolean = false) {
         if (text.isBlank()) return
-        val engine = tts
-        if (engine == null) {
-            pending = text
-            init(context)
+        if (!force && !JarvisSettings.speakReplies.value) return
+        stop()
+        val choice = JarvisSettings.voice.value
+        if (choice.startsWith("gemini:") && JarvisSettings.geminiConfigured.value) {
+            val myTurn = ++generation
+            speaking.value = true
+            JarvisBrain.speech(context, text, choice.removePrefix("gemini:")) { result ->
+                if (myTurn != generation) return@speech
+                result.onSuccess { play(it.pcm, it.sampleRate) }
+                    .onFailure { speaking.value = false; speakSystemOrInit(context, text) }
+            }
             return
         }
-        if (ready.value) engine.speak(text.take(3900), TextToSpeech.QUEUE_FLUSH, null, "jarvis-${System.currentTimeMillis()}")
+        speakSystemOrInit(context, text)
+    }
+
+    private fun speakSystemOrInit(context: Context, text: String) {
+        if (tts == null) { pending = text; init(context); return }
+        speakSystem(text)
+    }
+
+    private fun speakSystem(text: String) {
+        val engine = tts ?: return
+        if (!ready.value) return
+        applySystemVoice()
+        speaking.value = true
+        engine.speak(text.take(3900), TextToSpeech.QUEUE_FLUSH, null, "jarvis-${System.currentTimeMillis()}")
+    }
+
+    private fun play(pcm: ByteArray, sampleRate: Int) {
+        runCatching {
+            val t = AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .setBufferSizeInBytes(pcm.size)
+                .build()
+            t.write(pcm, 0, pcm.size)
+            val rate = JarvisSettings.rate.floatValue
+            runCatching { t.playbackParams = PlaybackParams().setSpeed(rate).setPitch(1.0f) }
+            track = t
+            speaking.value = true
+            t.play()
+            val millis = (pcm.size / 2L * 1000L / sampleRate / rate).toLong()
+            val myTurn = generation
+            main.postDelayed({ if (myTurn == generation) { releaseTrack(); finished() } }, millis + 150)
+        }.onFailure { releaseTrack(); finished() }
+    }
+
+    private fun releaseTrack() {
+        track?.let { runCatching { it.stop() }; runCatching { it.release() } }
+        track = null
+    }
+
+    /** Para a fala atual (por exemplo, quando o usuário toca no microfone). */
+    fun stop() {
+        generation++
+        releaseTrack()
+        runCatching { tts?.stop() }
+        if (speaking.value) finished()
     }
 
     fun shutdown() {
+        stop()
         tts?.let { try { it.stop(); it.shutdown() } catch (_: Exception) {} }
         tts = null
         ready.value = false

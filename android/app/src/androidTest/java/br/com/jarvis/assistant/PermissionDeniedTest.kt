@@ -47,6 +47,8 @@ class PermissionDeniedTest {
 
         // Câmera: o botão abre o pedido do Android; recusamos e a câmera continua desligada.
         TestSupport.dismissSystemErrorDialogs()
+        rule.runOnUiThread { JarvisNav.go(Screen.VISAO) }
+        rule.waitForIdle()
         rule.onNodeWithTag("btn_camera_toggle").performScrollTo().performClick()
         TestSupport.dismissSystemErrorDialogs()
         val deny = device.wait(Until.findObject(By.text(Pattern.compile("(?i)^(don.t allow|deny|não permitir|negar)$"))), 10_000)

@@ -16,6 +16,7 @@ import io
 import json
 import os
 import secrets
+import shutil
 import subprocess
 import sys
 import time
@@ -198,12 +199,14 @@ def main() -> int:
             context.close()
 
             # Short recording of the animated core (smaller size keeps encoding fast on CI).
+            # The recording is optional: a failure here never fails the check.
+            video_context = None
             try:
                 video_context = browser.new_context(viewport={"width": 1280, "height": 720}, device_scale_factor=1,
                                                     record_video_dir=str(out / "video"),
                                                     record_video_size={"width": 1280, "height": 720})
                 video_page = video_context.new_page()
-                video_page.goto(url)
+                video_page.goto(url, wait_until="domcontentloaded", timeout=60000)
                 video_page.wait_for_selector("#boot.done", state="attached", timeout=30000)
                 video_page.fill("#token", token)
                 video_page.click("#btn-connect")
@@ -212,9 +215,14 @@ def main() -> int:
                 video_page.fill("#cmd", "rolar para baixo 1")
                 video_page.press("#cmd", "Enter")
                 time.sleep(4)
-                video_context.close()
             except Exception as error:
                 print(f"video not recorded: {error}".splitlines()[0], flush=True)
+            finally:
+                if video_context is not None:
+                    try:
+                        video_context.close()
+                    except Exception as error:
+                        print(f"video context not closed: {error}".splitlines()[0], flush=True)
             browser.close()
             if errors:
                 print("Page errors:")
@@ -229,7 +237,10 @@ def main() -> int:
                                                     encoding="utf-8")
             videos = list((out / "video").glob("*.webm"))
             if videos:
-                videos[0].rename(out / "jarvis-interface.webm")
+                try:
+                    shutil.copyfile(videos[0], out / "jarvis-interface.webm")
+                except OSError as error:
+                    print(f"video not copied: {error}", flush=True)
         return 1 if errors else 0
     finally:
         try:
