@@ -43,5 +43,5 @@ test('se a sessão do Desenvolvedor acabar, a área volta para a senha (nunca fi
   const js = read('../ui/js/modules.js');
   assert.match(js, /forgetDeveloper\(devNotice \|\| 'Não consegui abrir a área agora/);
   assert.match(js, /error\.status === 401 \|\| error\.status === 503/);
-  assert.match(read('../ui/js/app.js'), /onAuthLost\(detail => \{\n  stopSession\(\);\n  session = null;\n  modules\.forgetDeveloper\(\);/);
+  assert.match(read('../ui/js/app.js'), /onAuthLost\(detail => \{\r?\n  stopSession\(\);\r?\n  session = null;\r?\n  modules\.forgetDeveloper\(\);/);
 });
