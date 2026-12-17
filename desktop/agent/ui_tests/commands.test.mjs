@@ -62,3 +62,20 @@ test('pastas, módulos e sessão', () => {
   assert.equal(parseCommand('').type, 'empty');
   assert.equal(parseCommand('qual o sentido da vida').type, 'unknown');
 });
+
+test('voz: tira "Jarvis" do começo e a pontuação do fim', async () => {
+  const { cleanSpoken } = await import('../ui/js/commands.js');
+  assert.equal(cleanSpoken('Jarvis, abrir calculadora.'), 'abrir calculadora');
+  assert.equal(cleanSpoken('Ok Jarvis abrir o word'), 'abrir o word');
+  assert.deepEqual(parseCommand('Jarvis, abrir a calculadora.'), { type: 'app', app: 'calculator', label: 'Calculadora' });
+  assert.deepEqual(parseCommand('Jarvis'), { type: 'chat', kind: 'ping' });
+});
+
+test('voz: conversa simples', async () => {
+  const { chatReply } = await import('../ui/js/commands.js');
+  assert.deepEqual(parseCommand('Jarvis, que horas são?'), { type: 'chat', kind: 'time' });
+  assert.deepEqual(parseCommand('bom dia jarvis'), { type: 'chat', kind: 'greet' });
+  assert.deepEqual(parseCommand('quem é você'), { type: 'chat', kind: 'who' });
+  assert.match(chatReply('time', new Date(2026, 11, 16, 9, 5)), /09 horas e 05 minutos/);
+  assert.match(chatReply('greet', new Date(2026, 11, 16, 20, 0)), /^Boa noite, senhor/);
+});

@@ -74,7 +74,7 @@ def test_dashboard_is_served():
     assert html.count("<script") == 1
     for state in ["STANDBY", "LISTENING", "THINKING", "SPEAKING", "EXECUTING", "ALERT"]:
         assert state in html
-    assert "NÃO DISPONÍVEL" in html  # voice transcription is labelled as unavailable
+    assert "DIGA \"JARVIS\"" in html  # voice commands are announced
 
 
 def test_interface_keeps_every_function():

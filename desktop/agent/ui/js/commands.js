@@ -110,12 +110,45 @@ export function parseKeys(spec) {
   return keys;
 }
 
-export function parseCommand(input) {
-  const original = clean(input);
-  const text = original.toLowerCase();
-  if (!text) return { type: 'empty' };
+// Frases faladas chegam com "Jarvis," no começo e ponto no final: limpa antes de interpretar.
+export function cleanSpoken(input) {
+  return String(input || '')
+    .replace(/^\s*(ok|ei|hey|e a[íi]|oi|ol[áa])?[\s,]*(jarvis|j[áa]rvis|jarves|jarbas|javas)[\s,.!?:]*/i, '')
+    .replace(/[.!?…]+\s*$/, '')
+    .trim();
+}
 
-  if (/^(ajuda|comandos|o que voc[êe] faz|help)$/.test(text)) return { type: 'help' };
+const CHAT = [
+  [/^(oi|ol[áa]|e a[íi]|bom dia|boa tarde|boa noite|jarvis|tudo bem|como (voc[êe] )?est[áa]|como vai)( jarvis)?$/, 'greet'],
+  [/^(que horas s[ãa]o|me diga as horas|horas)$/, 'time'],
+  [/^(que dia [ée] hoje|qual (a|[ée] a) data( de hoje)?|data de hoje|hoje [ée] que dia)$/, 'date'],
+  [/^(quem [ée] voc[êe]|o que voc[êe] [ée]|se apresente|apresente-se|qual (o|[ée] o) seu nome)$/, 'who'],
+  [/^(obrigad[oa]|valeu|muito obrigad[oa])$/, 'thanks'],
+  [/^(voc[êe] est[áa] (a[íi]|me ouvindo|ouvindo)|est[áa] me ouvindo|teste|testando)$/, 'ping'],
+];
+
+export function chatReply(kind, now = new Date(), name = 'senhor') {
+  const h = now.getHours();
+  const saud = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  switch (kind) {
+    case 'greet': return `${saud}, ${name}. Todos os sistemas operacionais. Em que posso ajudar?`;
+    case 'time': return `São ${String(h).padStart(2, '0')} horas e ${String(now.getMinutes()).padStart(2, '0')} minutos, ${name}.`;
+    case 'date': return 'Hoje é ' + now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.';
+    case 'who': return `Eu sou o JARVIS, seu assistente pessoal da RMD. Posso abrir programas, pesquisar na internet, digitar, capturar a tela e controlar o computador quando o senhor pedir.`;
+    case 'thanks': return `Às suas ordens, ${name}.`;
+    case 'ping': return `Estou ouvindo, ${name}. Pode falar.`;
+    default: return '';
+  }
+}
+
+export function parseCommand(input) {
+  const raw = clean(input);
+  const original = cleanSpoken(raw);
+  const text = original.toLowerCase();
+  if (!text) return raw ? { type: 'chat', kind: 'ping' } : { type: 'empty' };
+
+  if (/^(ajuda|comandos|o que voc[êe] (faz|sabe fazer)|help)$/.test(text)) return { type: 'help' };
+  for (const [pattern, kind] of CHAT) if (pattern.test(text)) return { type: 'chat', kind };
   if (/^(capturar|mostrar|ver|atualizar) (a )?tela$|^(print|captura de tela)$/.test(text)) return { type: 'capture' };
   if (/^(tela cheia|modo tela cheia|sair da tela cheia)$/.test(text)) return { type: 'fullscreen' };
   if (/^(encerrar|sair da|fechar a) sess[ãa]o$|^bloquear$/.test(text)) return { type: 'logout' };

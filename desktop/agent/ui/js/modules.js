@@ -330,7 +330,7 @@ export function createModules(ctx) {
         h('div', { class: 'group' }, h('div', { class: 'group-title', text: 'COMPORTAMENTO' }),
           h('div', { style: 'display:grid;gap:10px' },
             toggle('fullscreen', 'Entrar em tela cheia ao autorizar'),
-            toggle('speak', 'Responder em voz alta', ctx.canSpeak() ? '(usa a voz instalada no Windows)' : '(não disponível neste navegador)'),
+            toggle('speak', 'Responder em voz alta', ctx.canSpeak() ? '(voz masculina em português do Windows/Edge)' : '(não disponível neste navegador)'),
             toggle('calm', 'Animações reduzidas'))),
         h('p', { class: 'hint', text: 'Estas preferências ficam salvas neste computador. A chave de acesso nunca é salva.' }));
     },

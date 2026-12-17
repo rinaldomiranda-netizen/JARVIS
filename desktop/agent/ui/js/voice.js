@@ -1,7 +1,9 @@
 // Microfone e voz.
-// O microfone é usado só para desenhar a forma de onda e o nível da sua voz;
-// nada é gravado, enviado ou transcrito (a transcrição ainda não existe nesta versão).
-// A voz de resposta usa a síntese de fala do próprio Windows e vem desligada.
+// O microfone desenha a forma de onda e o nível da sua voz. Nada é gravado em arquivo.
+// Reconhecimento de fala (createListener): usa o reconhecimento em português do próprio Edge/Chrome
+// (Web Speech API). No Edge o áudio da fala é processado pelo serviço de voz da Microsoft enquanto o
+// microfone estiver ligado; quando o microfone é desligado, o reconhecimento para.
+// Voz de resposta (createSpeaker): voz masculina natural em português instalada no Windows/Edge.
 
 export function createVoice(canvas, hud) {
   const ctx = canvas.getContext('2d');
@@ -86,28 +88,111 @@ export function createVoice(canvas, hud) {
   };
 }
 
+// Ordem de preferência: vozes masculinas naturais (neurais) do Edge em português, depois as do Windows.
+const MALE_VOICES = [/antonio/i, /donato/i, /fabio/i, /humberto/i, /julio/i, /nicolau/i, /valerio/i, /duarte/i, /daniel/i];
+
+export function pickJarvisVoice(voices) {
+  const pt = voices.filter(v => /^pt/i.test(v.lang));
+  const br = pt.filter(v => /pt-BR/i.test(v.lang));
+  for (const pattern of MALE_VOICES) {
+    const natural = br.find(v => pattern.test(v.name) && /natural|online/i.test(v.name));
+    if (natural) return natural;
+  }
+  for (const pattern of MALE_VOICES) {
+    const any = br.find(v => pattern.test(v.name)) || pt.find(v => pattern.test(v.name));
+    if (any) return any;
+  }
+  return br[0] || pt[0] || null;
+}
+
 export function createSpeaker(onSpeaking) {
   const supported = 'speechSynthesis' in window;
   let enabled = false;
-  function pickVoice() {
-    const voices = supported ? speechSynthesis.getVoices() : [];
-    return voices.find(v => /pt-BR/i.test(v.lang)) || voices.find(v => /^pt/i.test(v.lang)) || null;
+  let voice = null;
+  const waiters = new Set();
+  function refresh() { if (supported) voice = pickJarvisVoice(speechSynthesis.getVoices()); }
+  if (supported) {
+    refresh();
+    speechSynthesis.addEventListener('voiceschanged', refresh);
   }
   return {
     supported,
     setEnabled(value) { enabled = !!value && supported; if (!enabled && supported) speechSynthesis.cancel(); },
     enabled: () => enabled,
+    voiceName: () => (voice ? voice.name : ''),
+    speaking: () => supported && speechSynthesis.speaking,
+    onIdle(fn) { waiters.add(fn); },
     say(text) {
       if (!enabled || !text) return;
       speechSynthesis.cancel();
+      refresh();
       const utterance = new SpeechSynthesisUtterance(text);
-      const voice = pickVoice();
       if (voice) utterance.voice = voice;
       utterance.lang = voice ? voice.lang : 'pt-BR';
-      utterance.rate = 1.02;
+      utterance.rate = 1.0;
+      utterance.pitch = 0.82;   // mais grave e calmo, no estilo de um mordomo digital
       utterance.onstart = () => onSpeaking(true);
-      utterance.onend = utterance.onerror = () => onSpeaking(false);
+      utterance.onend = utterance.onerror = () => { onSpeaking(false); waiters.forEach(fn => fn()); };
       speechSynthesis.speak(utterance);
     },
+  };
+}
+
+// Reconhecimento de fala contínuo em português. Cada frase final vira um comando.
+// Enquanto o JARVIS fala, o que o microfone escuta é ignorado (para ele não ouvir a própria voz).
+export function createListener({ onText, onInterim, onStatus, isSpeaking }) {
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const supported = !!Rec;
+  let rec = null, wanted = false, restartTimer = null, failures = 0;
+
+  function build() {
+    const r = new Rec();
+    r.lang = 'pt-BR';
+    r.continuous = true;
+    r.interimResults = true;
+    r.maxAlternatives = 1;
+    r.onstart = () => { failures = 0; onStatus && onStatus('ouvindo'); };
+    r.onresult = event => {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const res = event.results[i];
+        const text = res[0].transcript.trim();
+        if (res.isFinal) {
+          if (text && !(isSpeaking && isSpeaking())) onText(text);
+        } else interim += text + ' ';
+      }
+      if (onInterim) onInterim(isSpeaking && isSpeaking() ? '' : interim.trim());
+    };
+    r.onerror = event => {
+      const err = event && event.error;
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
+        wanted = false;
+        onStatus && onStatus('negado');
+      } else if (err === 'network') {
+        failures++;
+        onStatus && onStatus('sem-internet');
+      } else if (err !== 'no-speech' && err !== 'aborted') {
+        failures++;
+        onStatus && onStatus('erro:' + err);
+      }
+    };
+    r.onend = () => {
+      rec = null;
+      if (wanted) {
+        clearTimeout(restartTimer);
+        restartTimer = setTimeout(startRec, Math.min(8000, 250 + failures * 1500));
+      } else onStatus && onStatus('parado');
+    };
+    return r;
+  }
+  function startRec() {
+    if (!wanted || rec) return;
+    try { rec = build(); rec.start(); } catch (_) { rec = null; restartTimer = setTimeout(startRec, 1500); }
+  }
+  return {
+    supported,
+    start() { if (!supported) return false; wanted = true; startRec(); return true; },
+    stop() { wanted = false; clearTimeout(restartTimer); if (rec) { try { rec.stop(); } catch (_) { /* já parado */ } } },
+    active: () => wanted,
   };
 }
