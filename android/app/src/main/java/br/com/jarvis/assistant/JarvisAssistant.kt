@@ -41,6 +41,7 @@ object JarvisAssistant {
         add(Kind.JARVIS, text)
         if (spoken) JarvisSpeaker.speak(context, text)
         wake.follow()
+        JarvisListener.resumeAfterResponse()
     }
 
     /** Frases do microfone contínuo: só valem com a palavra "Jarvis" (se ligada nos Ajustes). */
@@ -60,6 +61,7 @@ object JarvisAssistant {
     fun handle(context: Context, raw: String, spoken: Boolean) {
         val text = raw.trim()
         if (text.isEmpty()) return
+        JarvisListener.pauseForProcessing()
         val app = context.applicationContext
         add(Kind.USER, text)
 
@@ -83,6 +85,7 @@ object JarvisAssistant {
                     add(if (r.success) Kind.ACTION_OK else Kind.ACTION_FAIL, r.message)
                     result.value = (if (r.success) "✓ " else "✕ ") + r.message
                     wake.follow()
+                    JarvisListener.resumeAfterResponse()
                 }
                 return
             }
@@ -94,6 +97,7 @@ object JarvisAssistant {
                 add(Kind.WARNING, speech)
                 if (spoken) JarvisSpeaker.speak(app, speech)
                 wake.follow()
+                JarvisListener.resumeAfterResponse()
                 return
             }
             IntentRouter.Route.BRAIN -> Unit
@@ -128,6 +132,7 @@ object JarvisAssistant {
                     }
                 } else if (spoken) JarvisSpeaker.speak(app, speech)
                 wake.follow()
+                JarvisListener.resumeAfterResponse()
             }
         }
     }
