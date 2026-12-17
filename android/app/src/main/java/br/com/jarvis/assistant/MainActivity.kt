@@ -363,7 +363,7 @@ private fun HomeScreen(env: JarvisEnv) {
     fun send() { val t = text.trim(); if (t.isEmpty()) return; text = ""; JarvisAssistant.handle(context, t, spoken = false) }
     Column(Modifier.fillMaxSize().imePadding()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            val status = when { speaking -> "FALANDO"; thinking -> "PENSANDO"; listenState == JarvisListener.State.LISTENING -> "OUVINDO"; else -> listenState.label.takeIf { it != JarvisListener.State.OFF } ?: "PRONTO" }
+            val status = when { speaking -> "FALANDO"; thinking -> "PENSANDO"; listenState == JarvisListener.State.LISTENING -> "OUVINDO"; else -> listenState.label.takeIf { listenState != JarvisListener.State.OFF } ?: "PRONTO" }
             Text(status, Modifier.testTag("txt_listen_state"), color = p.primary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(if (JarvisSettings.wakeWord.value) "Diga “Jarvis” e fale o que precisa" else "Fale naturalmente; estou ouvindo", color = p.soft, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
             if (!env.micGranted) BigButton("Autorizar microfone", "btn_mic_permission", outlined = true) { env.request(Manifest.permission.RECORD_AUDIO) }

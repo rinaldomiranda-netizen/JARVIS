@@ -44,7 +44,7 @@ object JarvisSettings {
     val company = mutableStateOf("RMD")
     val voice = mutableStateOf("gemini:${GeminiVoices.DEFAULT}")
     val rate = mutableFloatStateOf(1.0f)
-    val wakeWord = mutableStateOf(false)
+    val wakeWord = mutableStateOf(true)
     val continuousListening = mutableStateOf(true)
     val speakReplies = mutableStateOf(true)
     /** Usar a voz do Android quando a voz do Gemini falhar. Desligado de fábrica, para não trocar escondido. */
@@ -66,7 +66,7 @@ object JarvisSettings {
         company.value = p.getString("empresa", "RMD") ?: "RMD"
         voice.value = p.getString("voz", voice.value) ?: voice.value
         rate.floatValue = p.getFloat("velocidade", 1.0f).coerceIn(0.6f, 1.5f)
-        wakeWord.value = p.getBoolean("palavra_jarvis", false)
+        wakeWord.value = p.getBoolean("palavra_jarvis", true)
         continuousListening.value = p.getBoolean("escuta_continua", true)
         speakReplies.value = p.getBoolean("falar_respostas", true)
         systemVoiceFallback.value = p.getBoolean("voz_reserva_android", false)
