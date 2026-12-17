@@ -45,3 +45,12 @@ test('se a sessão do Desenvolvedor acabar, a área volta para a senha (nunca fi
   assert.match(js, /error\.status === 401 \|\| error\.status === 503/);
   assert.match(read('../ui/js/app.js'), /onAuthLost\(detail => \{\r?\n  stopSession\(\);\r?\n  session = null;\r?\n  modules\.forgetDeveloper\(\);/);
 });
+
+test('a memória não aparece mais fixa como "não conectada" e tem lugar em Ajustes', () => {
+  const app = read('../ui/js/app.js');
+  assert.doesNotMatch(app, /val: 'não conectada'/);
+  assert.match(app, /function memorySubsystem/);
+  const mod = read('../ui/js/modules.js');
+  assert.match(mod, /MEMÓRIA DO JARVIS/);
+  assert.match(mod, /ctx\.api\('\/memoria'/);
+});

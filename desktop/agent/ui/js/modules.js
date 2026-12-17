@@ -393,6 +393,8 @@ export function createModules(ctx) {
       rate.addEventListener('input', () => { ctx.savePrefs({ rate: +rate.value }); rateOut.textContent = ' ' + (+rate.value).toFixed(2).replace('.', ',') + 'x'; });
 
       const devBox = h('div', { class: 'group dev-area' });
+
+      const memoryBox = h('div', { class: 'group' });
       body.append(
         h('div', { class: 'group' }, h('div', { class: 'group-title', text: 'TEMA' }), seg),
         h('div', { class: 'group' }, h('div', { class: 'group-title', text: 'NOME DA EMPRESA' }), company),
@@ -408,14 +410,57 @@ export function createModules(ctx) {
             toggle('speak', 'Responder em voz alta', ctx.canSpeak() ? '' : '(não disponível neste navegador)'),
             toggle('fullscreen', 'Entrar em tela cheia ao autorizar'),
             toggle('calm', 'Animações reduzidas'))),
+        memoryBox,
         devBox,
         h('p', { class: 'hint', text: 'Estas preferências ficam salvas neste computador. A chave de acesso nunca é salva.' }));
+      renderMemory(memoryBox);
       // Pelo botão DESENVOLVEDOR RMD do alto da tela, esta área vem primeiro e já com o cursor na senha.
       if (options.dev) body.prepend(devBox);
       renderDeveloper(devBox);
       if (options.dev) setTimeout(() => { devBox.scrollIntoView({ block: 'start' }); const f = devBox.querySelector('input'); if (f) f.focus(); }, 50);
     },
   };
+
+  // ---------------- MEMÓRIA ----------------
+  async function renderMemory(box) {
+    box.replaceChildren(h('div', { class: 'group-title', text: 'MEMÓRIA DO JARVIS' }), h('p', { class: 'hint', text: 'Carregando…' }));
+    let data = null;
+    try { data = await (await ctx.api('/memoria', { label: 'Memória', kind: 'background' })).json(); } catch (_) { data = null; }
+    box.replaceChildren(h('div', { class: 'group-title', text: 'MEMÓRIA DO JARVIS' }));
+    if (!data || !data.ativa) { box.append(h('p', { class: 'hint', text: 'A memória não pôde ser aberta neste computador agora.' })); return; }
+    box.append(h('p', { class: 'hint', text: 'Fica guardada só neste computador, protegida pelo Windows, e continua depois de fechar o JARVIS. '
+      + 'Para guardar, diga: "Jarvis, lembre que…". Para tirar: "Jarvis, esqueça…". Senhas e números de documento nunca são guardados.' }));
+    box.append(h('p', { class: 'hint', text: 'Conversa recente guardada: ' + data.conversa + (data.conversa === 1 ? ' troca.' : ' trocas.') }));
+    const list = h('div', { style: 'display:grid;gap:6px' });
+    if (!data.fatos.length) list.append(h('p', { class: 'hint', text: 'Ainda não há lembranças guardadas.' }));
+    data.fatos.forEach((fato, i) => list.append(h('div', { class: 'row', style: 'display:flex;gap:10px;align-items:center' },
+      h('span', { text: '• ' + fato, style: 'flex:1' }),
+      h('button', { class: 'hbtn hbtn-sm', type: 'button', text: 'ESQUECER', onclick: async () => {
+        await ctx.call('/memoria/' + i, { method: 'DELETE', label: 'Esquecer uma lembrança', kind: 'read' });
+        await ctx.reloadBrain();
+        renderMemory(box);
+      } }))));
+    const novo = h('input', { class: 'field', type: 'text', maxlength: '200', 'aria-label': 'Nova lembrança', placeholder: 'ex.: meu filho se chama…', style: 'flex:1;min-width:220px' });
+    const add = async () => {
+      const texto = novo.value.trim();
+      if (texto.length < 3) { novo.focus(); return; }
+      if (await ctx.call('/memoria', { method: 'POST', body: { texto }, label: 'Guardar na memória', kind: 'read' })) {
+        novo.value = '';
+        await ctx.reloadBrain();
+        renderMemory(box);
+      }
+    };
+    novo.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+    box.append(list,
+      h('div', { class: 'row', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, novo,
+        h('button', { class: 'hbtn hbtn-sm', type: 'button', text: 'GUARDAR', onclick: add }),
+        h('button', { class: 'hbtn hbtn-sm hbtn-danger', type: 'button', text: 'APAGAR TUDO', onclick: async () => {
+          if (!await ctx.confirm('APAGAR A MEMÓRIA', 'O JARVIS esquece tudo o que guardou e a conversa recente.', 'APAGAR')) return;
+          await ctx.call('/memoria', { method: 'DELETE', label: 'Apagar a memória', kind: 'read' });
+          await ctx.reloadBrain();
+          renderMemory(box);
+        } })));
+  }
 
   // ---------------- DESENVOLVEDOR RMD ----------------
   function renderDeveloper(box) {

@@ -31,7 +31,7 @@ import cerebro
 import cofre as cofre_mod
 
 APP_NAME = "JARVIS Desktop Control"
-APP_VERSION = "0.4.5"
+APP_VERSION = "0.4.6"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("JARVIS_DESKTOP_PORT", "8765"))
 TOKEN = os.getenv("JARVIS_CONTROL_TOKEN", "")
@@ -655,7 +655,17 @@ def brain_estado(x_jarvis_token: str | None = Header(default=None)):
     ajustes = c.ajustes()
     return {"configurada": c.tem_segredo(cerebro.NOME_CHAVE), "tratamento": ajustes["tratamento"],
             "empresa": ajustes["empresa"], "voz_gemini": ajustes["voz_gemini"],
-            "vozes_gemini": list(cofre_mod.VOZES_GEMINI), "modulos_visiveis": ajustes["modulos_visiveis"]}
+            "vozes_gemini": list(cofre_mod.VOZES_GEMINI), "modulos_visiveis": ajustes["modulos_visiveis"],
+            "memoria": _resumo_memoria(c)}
+
+
+def _resumo_memoria(c) -> dict:
+    try:
+        dados = c.memoria()
+        c.pasta.mkdir(parents=True, exist_ok=True)
+        return {"ativa": True, "fatos": len(dados["fatos"]), "conversa": len(dados["conversa"]) // 2}
+    except Exception:   # sem armazenamento protegido: avisa em vez de fingir
+        return {"ativa": False, "fatos": 0, "conversa": 0}
 
 
 @app.post("/brain/conversar")
@@ -664,9 +674,66 @@ def brain_conversar(body: PedidoCerebro, x_jarvis_token: str | None = Header(def
     c = get_cofre()
     historico = [item.model_dump() for item in body.historico]
     try:
-        return cerebro.conversar(body.texto, historico, c.ajustes(), c.ler_segredo(cerebro.NOME_CHAVE), ALLOWED_KEYS)
+        memoria = c.memoria()
+    except Exception:
+        memoria = {"fatos": [], "conversa": []}
+    # Tela recém-aberta (JARVIS reiniciado ou atualizado): continua a conversa guardada.
+    if not historico:
+        historico = memoria["conversa"]
+    try:
+        dados = cerebro.conversar(body.texto, historico, c.ajustes(), c.ler_segredo(cerebro.NOME_CHAVE), ALLOWED_KEYS,
+                                  memoria["fatos"])
     except cerebro.ErroCerebro as erro:
         return _erro_cerebro(erro)
+    lembrou, esqueceu = "", 0
+    try:
+        if dados.get("esquecer"):
+            esqueceu = c.esquecer(dados["esquecer"])
+        if dados.get("lembrar") and c.lembrar(dados["lembrar"], time.strftime("%Y-%m-%d")):
+            lembrou = dados["lembrar"]
+        c.registrar_conversa(body.texto, dados["resposta"])
+    except Exception:
+        pass
+    dados.pop("lembrar", None)
+    dados.pop("esquecer", None)
+    dados.update(lembrou=lembrou, esqueceu=esqueceu)
+    return dados
+
+
+@app.get("/memoria")
+def memoria_ver(x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    try:
+        dados = get_cofre().memoria()
+    except Exception:
+        return {"ativa": False, "fatos": [], "conversa": 0}
+    return {"ativa": True, "fatos": [f["texto"] for f in dados["fatos"]], "conversa": len(dados["conversa"]) // 2}
+
+
+class PedidoLembrar(BaseModel):
+    texto: str = Field(min_length=3, max_length=200)
+
+
+@app.post("/memoria")
+def memoria_lembrar(body: PedidoLembrar, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    if cofre_mod.parece_segredo(body.texto):
+        raise HTTPException(status_code=422, detail="Senhas, chaves e números de documento não ficam na memória.")
+    get_cofre().lembrar(body.texto, time.strftime("%Y-%m-%d"))
+    return {"ok": True}
+
+
+@app.delete("/memoria/{indice}")
+def memoria_apagar_um(indice: int, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    return {"ok": True, "removidos": get_cofre().esquecer(indice=indice)}
+
+
+@app.delete("/memoria")
+def memoria_apagar_tudo(x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    get_cofre().apagar_memoria()
+    return {"ok": True}
 
 
 @app.post("/brain/falar")

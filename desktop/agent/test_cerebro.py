@@ -165,7 +165,8 @@ def test_conversa_usa_chave_so_no_cabecalho_e_persona_em_portugues(ambiente, mon
                                                                {"quem": "jarvis", "texto": "Olá, senhor."}]},
                       headers=auth())
     dados = r.json()
-    assert dados == {"resposta": "Paris, senhor.", "acao": None, "confirmar": False, "origem": "gemini", "modo_simples": False}
+    assert dados == {"resposta": "Paris, senhor.", "acao": None, "confirmar": False, "origem": "gemini", "modo_simples": False,
+                     "lembrou": "", "esqueceu": 0}
     pedido = registro[0]
     assert CHAVE_FALSA not in pedido["url"] and pedido["chave"] == CHAVE_FALSA
     instrucao = pedido["corpo"]["systemInstruction"]["parts"][0]["text"]
@@ -390,3 +391,56 @@ def test_instrucao_pede_resposta_completa_com_data_e_hora():
     assert "forma completa" in texto
     assert "Data e hora agora" in texto
     assert cerebro.agora_texto(datetime.datetime(2026, 12, 17, 15, 5)) == "quinta-feira, 17 de dezembro de 2026, 15:05"
+
+
+# ---------------- memória ----------------
+def test_memoria_guarda_fato_e_usa_na_proxima_conversa(ambiente, monkeypatch):
+    cofre.Cofre(ambiente).guardar_segredo("gemini_chave", CHAVE_FALSA)
+    gemini_responde(monkeypatch, {"resposta": "Guardado, senhor.", "acao": {"tipo": "nenhuma"}, "sensivel": False,
+                                  "lembrar": "O filho do usuário se chama Cassiano.", "esquecer": ""})
+    dados = client().post("/brain/conversar", json={"texto": "lembre que meu filho se chama Cassiano"}, headers=auth()).json()
+    assert dados["lembrou"] == "O filho do usuário se chama Cassiano."
+    estado = client().get("/brain/estado", headers=auth()).json()
+    assert estado["memoria"] == {"ativa": True, "fatos": 1, "conversa": 1}
+    # JARVIS reiniciado: a tela vem sem histórico, mas a memória e a conversa continuam
+    main.app.state.cofre = cofre.Cofre(ambiente)
+    registro = []
+    gemini_responde(monkeypatch, {"resposta": "Cassiano, senhor.", "acao": {"tipo": "nenhuma"}, "sensivel": False}, registro)
+    client().post("/brain/conversar", json={"texto": "como se chama meu filho?"}, headers=auth())
+    corpo = registro[0]["corpo"]
+    assert "Cassiano" in corpo["systemInstruction"]["parts"][0]["text"]
+    assert [c["role"] for c in corpo["contents"]] == ["user", "model", "user"]
+    assert "meu filho se chama Cassiano" in corpo["contents"][0]["parts"][0]["text"]
+
+
+def test_memoria_fica_protegida_e_nao_guarda_segredos(ambiente):
+    c = cofre.Cofre(ambiente)
+    assert c.lembrar("Prefere respostas curtas.") is True
+    assert c.lembrar("prefere respostas curtas.") is False          # repetido
+    assert c.lembrar("A senha do banco é 4321") is False
+    assert c.lembrar("Meu CPF é 123.456.789-00") is False
+    assert c.lembrar("Chave " + CHAVE_FALSA) is False
+    bruto = (ambiente / "memoria.cofre").read_bytes()
+    assert b"respostas curtas" not in bruto                          # protegida, não em texto aberto
+    r = client().post("/memoria", json={"texto": "minha senha é abcd"}, headers=auth())
+    assert r.status_code == 422
+
+
+def test_memoria_esquecer_e_apagar(ambiente):
+    c = cofre.Cofre(ambiente)
+    c.lembrar("Time do coração: Sergipe.")
+    c.lembrar("Mora em Aracaju.")
+    assert client().get("/memoria", headers=auth()).json()["fatos"] == ["Time do coração: Sergipe.", "Mora em Aracaju."]
+    assert c.esquecer("sergipe") == 1
+    assert client().delete("/memoria/0", headers=auth()).json()["removidos"] == 1
+    c.lembrar("Gosta de café.")
+    client().delete("/memoria", headers=auth())
+    assert client().get("/memoria", headers=auth()).json()["fatos"] == []
+    assert client().get("/memoria").status_code == 401
+
+
+def test_instrucao_explica_a_memoria(ambiente):
+    texto = cerebro.instrucao_sistema({"acoes": {}}, set(), [{"texto": "Mora em Aracaju."}])
+    assert "Mora em Aracaju." in texto and "lembrar" in texto and "esquecer" in texto
+    assert "Nunca guarde senhas" in texto
+    assert "lembrar" in cerebro.ESQUEMA["properties"] and "esquecer" in cerebro.ESQUEMA["properties"]

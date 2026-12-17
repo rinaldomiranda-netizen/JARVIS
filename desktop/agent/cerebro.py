@@ -52,6 +52,8 @@ ESQUEMA = {
             "required": ["tipo"],
         },
         "sensivel": {"type": "BOOLEAN", "description": "true se a ação apaga algo, envia mensagem, paga ou não pode ser desfeita."},
+        "lembrar": {"type": "STRING", "description": "Fato duradouro sobre o usuário para guardar na memória (frase curta), ou vazio."},
+        "esquecer": {"type": "STRING", "description": "Assunto que o usuário pediu para esquecer da memória, ou vazio."},
     },
     "required": ["resposta", "acao", "sensivel"],
 }
@@ -93,7 +95,23 @@ def agora_texto(agora=None) -> str:
     return f"{DIAS_SEMANA[agora.weekday()]}, {agora.day} de {MESES[agora.month - 1]} de {agora.year}, {agora:%H:%M}"
 
 
-def instrucao_sistema(ajustes: dict, teclas_permitidas: set[str]) -> str:
+def texto_memoria(fatos: list | None) -> str:
+    fatos = [str(f.get("texto") if isinstance(f, dict) else f).strip() for f in (fatos or [])]
+    fatos = [f for f in fatos if f]
+    base = ("Você tem memória neste computador: o que estiver abaixo foi guardado em conversas anteriores e vale para sempre, "
+            "até o usuário pedir para esquecer. Use quando ajudar a resposta. ")
+    lista = ("O que você sabe do usuário: " + " | ".join(fatos[-MEMORIA_NO_PEDIDO:]) + ". ") if fatos else "Ainda não há nada guardado. "
+    return base + lista + (
+        "Quando o usuário pedir para lembrar algo, ou contar algo duradouro sobre ele (nome, gostos, pessoas da vida dele, "
+        "compromissos, como prefere as coisas), escreva no campo lembrar uma frase curta com esse fato, e diga que guardou. "
+        "Quando ele pedir para esquecer algo, escreva no campo esquecer só o assunto. Nunca guarde senhas, chaves, códigos, "
+        "números de cartão, conta ou documentos. Se ele perguntar o que você lembra, responda com o que está guardado. ")
+
+
+MEMORIA_NO_PEDIDO = 40
+
+
+def instrucao_sistema(ajustes: dict, teclas_permitidas: set[str], fatos: list | None = None) -> str:
     tratamento = ajustes.get("tratamento") or "senhor"
     nome = ajustes.get("nome_usuario") or ""
     acoes = [nome for nome, ligado in ajustes.get("acoes", {}).items() if ligado]
@@ -104,6 +122,7 @@ def instrucao_sistema(ajustes: dict, teclas_permitidas: set[str]) -> str:
         "Não use listas, emojis nem markdown. Converse com naturalidade e lembre do que foi dito antes nesta conversa. "
         "Responda perguntas gerais com o seu conhecimento. Não invente fatos: se não souber ou faltar informação, diga isso e pergunte o que falta. "
         f"Data e hora agora neste computador: {agora_texto()}. "
+        + texto_memoria(fatos) +
         "Quando o pedido for uma tarefa no computador, escolha UMA ação no campo acao; se for só conversa, use tipo \"nenhuma\". "
         f"Ações liberadas agora: {', '.join(acoes) or 'nenhuma'}. Nunca use ação fora dessa lista; se o pedido precisar de outra coisa, "
         "explique com educação que ainda não pode fazer isso. "
@@ -247,15 +266,16 @@ def validar_acao(acao, ajustes: dict, teclas_permitidas: set[str]) -> tuple[dict
     return None, False
 
 
-def _corpo_conversa(texto: str, historico: list[dict], ajustes: dict, teclas_permitidas: set[str], simples: bool) -> dict:
+def _corpo_conversa(texto: str, historico: list[dict], ajustes: dict, teclas_permitidas: set[str], simples: bool,
+                    fatos: list | None = None) -> dict:
     if simples:
         # Modo simples: só texto, sem esquema nem nível de raciocínio (se o pedido completo for recusado).
-        instrucao = instrucao_sistema(ajustes, set()).split(" Quando o pedido for uma tarefa")[0]
+        instrucao = instrucao_sistema(ajustes, set(), fatos).split(" Quando o pedido for uma tarefa")[0]
         return {"systemInstruction": {"parts": [{"text": instrucao + " Responda só com o texto a ser falado."}]},
                 "contents": montar_conteudos(texto, historico),
                 "generationConfig": {"maxOutputTokens": MAX_TOKENS}}
     return {
-        "systemInstruction": {"parts": [{"text": instrucao_sistema(ajustes, teclas_permitidas)}]},
+        "systemInstruction": {"parts": [{"text": instrucao_sistema(ajustes, teclas_permitidas, fatos)}]},
         "contents": montar_conteudos(texto, historico),
         # Os modelos Gemini 3 pensam antes de responder, e esse pensamento conta no limite de tokens:
         # com limite baixo a resposta vinha cortada ou vazia. Raciocínio "low" e limite folgado.
@@ -264,19 +284,20 @@ def _corpo_conversa(texto: str, historico: list[dict], ajustes: dict, teclas_per
     }
 
 
-def conversar(texto: str, historico: list[dict], ajustes: dict, chave: str | None, teclas_permitidas: set[str]) -> dict:
+def conversar(texto: str, historico: list[dict], ajustes: dict, chave: str | None, teclas_permitidas: set[str],
+              fatos: list | None = None) -> dict:
     if not chave:
         raise ErroCerebro("sem_chave", "Minha inteligência ainda não foi ligada, senhor: falta a chave do Gemini. Por enquanto entendo só os comandos fixos.",
                           "nenhuma chave do Gemini no cofre do Windows")
     url = API_BASE + quote_plus(ajustes.get("modelo_ia") or MODELO_PADRAO) + ":generateContent"
     simples = False
     try:
-        bruto = _texto_da_resposta(postar_json(url, _corpo_conversa(texto, historico, ajustes, teclas_permitidas, False), chave)).strip()
+        bruto = _texto_da_resposta(postar_json(url, _corpo_conversa(texto, historico, ajustes, teclas_permitidas, False, fatos), chave)).strip()
     except ErroCerebro as erro:
         if erro.motivo not in ("pedido_recusado", "resposta_cortada", "resposta_vazia"):
             raise
         simples = True
-        bruto = _texto_da_resposta(postar_json(url, _corpo_conversa(texto, historico, ajustes, teclas_permitidas, True), chave)).strip()
+        bruto = _texto_da_resposta(postar_json(url, _corpo_conversa(texto, historico, ajustes, teclas_permitidas, True, fatos), chave)).strip()
     try:
         resposta = json.loads(bruto) if not simples else None
     except ValueError:
@@ -292,9 +313,12 @@ def conversar(texto: str, historico: list[dict], ajustes: dict, chave: str | Non
     pediu_acao = isinstance(resposta.get("acao"), dict) and resposta["acao"].get("tipo") not in (None, "nenhuma")
     if pediu_acao and comando is None:
         fala = "Desculpe, senhor, essa ação não está liberada para mim."
+    lembrar = resposta.get("lembrar") if isinstance(resposta.get("lembrar"), str) else ""
+    esquecer = resposta.get("esquecer") if isinstance(resposta.get("esquecer"), str) else ""
     return {"resposta": fala, "acao": comando,
             "confirmar": bool(comando) and (confirmar or resposta.get("sensivel") is True),
-            "origem": "gemini", "modo_simples": simples}
+            "origem": "gemini", "modo_simples": simples,
+            "lembrar": lembrar.strip()[:200], "esquecer": esquecer.strip()[:120]}
 
 
 # ---------------------------------------------------------------------------

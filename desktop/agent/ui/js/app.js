@@ -96,7 +96,7 @@ const speaker = createVoiceOut({
     return response.blob();
   },
 });
-let brainState = { configurada: false, vozes_gemini: [], modulos_visiveis: null };
+let brainState = { configurada: false, vozes_gemini: [], modulos_visiveis: null, memoria: null };
 let pendingConfirm = null;
 const listener = createListener({
   onText: text => { setHeard(''); heard(text); },
@@ -239,12 +239,22 @@ onTasks(list => { apiTasks = list; renderTasks(); });
 setInterval(() => { if (apiTasks.length || micTask) renderTasks(); }, 250);
 
 // ---------------- subsistemas ----------------
+// Memória: fica guardada neste computador (protegida pelo Windows) e vale depois de fechar e abrir o JARVIS.
+function memorySubsystem(authed) {
+  const m = brainState.memoria;
+  if (!authed) return { name: 'Memória', s: 'off', val: 'bloqueada', v: 0 };
+  if (!m) return { name: 'Memória', s: 'warn', val: 'carregando', v: 10 };
+  if (!m.ativa) return { name: 'Memória', s: 'warn', val: 'indisponível', v: 10, note: 'armazenamento protegido do Windows indisponível' };
+  const n = m.fatos || 0;
+  return { name: 'Memória', s: 'ok', val: n ? `ativa · ${n} ${n === 1 ? 'lembrança' : 'lembranças'}` : 'ativa · conversa salva',
+    v: Math.min(100, 40 + n * 6), note: 'Diga, por exemplo: "Jarvis, lembre que meu time é o Sergipe".' };
+}
 function subsystems() {
   const authed = hasToken();
   return [
     { name: 'Visão e câmera', s: authed ? 'ok' : 'off', val: authed ? 'tela sob pedido' : 'bloqueado', v: authed ? 60 : 0, note: 'câmera: não disponível' },
     { name: 'Voz', s: voice.active() ? 'live' : 'warn', val: voice.active() ? (listener.active() ? 'ouvindo comandos' : 'microfone ativo') : 'microfone desligado', v: voice.active() ? Math.round(voice.level() * 100) : 25, note: listener.supported ? 'reconhecimento: português' : 'reconhecimento: indisponível neste navegador' },
-    { name: 'Memória', s: 'off', val: 'não conectada', v: 0 },
+    memorySubsystem(authed),
     { name: 'Arquivos', s: authed ? 'ok' : 'off', val: authed ? 'pasta do usuário' : 'bloqueado', v: authed ? 70 : 0 },
     { name: 'Controle do computador', s: authed ? 'ok' : 'off', val: authed ? 'trava ativa' : 'bloqueado', v: authed ? 100 : 0 },
     { name: 'Conectividade', s: linkOk ? 'ok' : 'warn', val: linkOk ? 'canal local' : 'sem resposta', v: linkOk ? 100 : 10 },
@@ -637,6 +647,11 @@ async function think(text) {
     return;
   }
   setAlert('ai', 'ok', 'Inteligência ativa (Gemini). Os comandos fixos continuam valendo.');
+  if (data.lembrou || data.esqueceu) {
+    if (data.lembrou) log('Memória: guardei "' + data.lembrou + '".', 'ok');
+    if (data.esqueceu) log('Memória: esqueci ' + data.esqueceu + (data.esqueceu === 1 ? ' lembrança.' : ' lembranças.'), 'info');
+    loadBrain().then(renderSubsystems);
+  }
   conversation.add('usuario', text);
   conversation.add('jarvis', data.resposta);
   if (!data.acao) { respond(data.resposta); return; }
@@ -659,6 +674,7 @@ async function loadBrain() {
   }
   modules.setVisible(brainState.modulos_visiveis);
   if (brainState.empresa && !prefs.company) $('company-tag').textContent = brainState.empresa.toUpperCase();
+  renderSubsystems();
   setAlert('ai', brainState.configurada ? 'ok' : 'info', brainState.configurada
     ? 'Inteligência ativa (Gemini). Fale "Jarvis" e o pedido; os comandos fixos continuam valendo.'
     : 'Inteligência (Gemini) ainda desligada: falta a chave. Clique em DESENVOLVEDOR RMD, no alto à direita. Os comandos fixos funcionam.');

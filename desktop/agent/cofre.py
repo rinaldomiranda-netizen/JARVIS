@@ -112,6 +112,21 @@ def abrir(blob: bytes) -> bytes:
     raise CofreIndisponivel("Armazenamento protegido disponível só no Windows.")
 
 
+MEMORIA_MAX_FATOS = 60
+MEMORIA_MAX_CONVERSA = 20
+MEMORIA_MAX_LETRAS = 200
+
+
+def parece_segredo(texto: str) -> bool:
+    """Senhas, chaves e números longos (cartão, CPF, conta) não entram na memória."""
+    t = str(texto or "")
+    if re.search(r"(?i)\b(senha|password|pin|token|chave de acesso|cvv)\b", t):
+        return True
+    if re.search(r"AIza[0-9A-Za-z_\-]{10,}", t) or re.search(r"[A-Za-z0-9_\-]{28,}", t):
+        return True
+    return len(re.sub(r"\D", "", t)) >= 9
+
+
 # ---------------------------------------------------------------------------
 class Cofre:
     def __init__(self, pasta: Path | None = None):
@@ -147,6 +162,62 @@ class Cofre:
         arquivo = self._arquivo_segredo(nome)
         if arquivo.exists():
             arquivo.unlink()
+
+    # ----- memória do JARVIS (fatos lembrados e a conversa recente) -----
+    # Fica neste computador, protegida pelo Windows como a chave. Nunca guarda senhas, chaves ou números de documento.
+    def memoria(self) -> dict:
+        bruto = self.ler_segredo("memoria")
+        try:
+            dados = json.loads(bruto) if bruto else {}
+        except ValueError:
+            dados = {}
+        fatos = [f for f in dados.get("fatos", []) if isinstance(f, dict) and isinstance(f.get("texto"), str)][-MEMORIA_MAX_FATOS:]
+        conversa = [c for c in dados.get("conversa", []) if isinstance(c, dict) and c.get("quem") in ("usuario", "jarvis")
+                    and isinstance(c.get("texto"), str)][-MEMORIA_MAX_CONVERSA:]
+        return {"fatos": fatos, "conversa": conversa}
+
+    def _gravar_memoria(self, dados: dict) -> None:
+        self.guardar_segredo("memoria", json.dumps(dados, ensure_ascii=False))
+
+    def lembrar(self, texto: str, quando: str = "") -> bool:
+        texto = re.sub(r"\s+", " ", str(texto or "")).strip()[:MEMORIA_MAX_LETRAS]
+        if len(texto) < 3 or parece_segredo(texto):
+            return False
+        with self._trava:
+            dados = self.memoria()
+            if any(f["texto"].lower() == texto.lower() for f in dados["fatos"]):
+                return False
+            dados["fatos"] = (dados["fatos"] + [{"texto": texto, "quando": quando}])[-MEMORIA_MAX_FATOS:]
+            self._gravar_memoria(dados)
+        return True
+
+    def esquecer(self, assunto: str | None = None, indice: int | None = None) -> int:
+        with self._trava:
+            dados = self.memoria()
+            antes = len(dados["fatos"])
+            if indice is not None:
+                if 0 <= indice < antes:
+                    dados["fatos"].pop(indice)
+            else:
+                termo = re.sub(r"\s+", " ", str(assunto or "")).strip().lower()
+                if len(termo) < 3:
+                    return 0
+                dados["fatos"] = [f for f in dados["fatos"] if termo not in f["texto"].lower()]
+            removidos = antes - len(dados["fatos"])
+            if removidos:
+                self._gravar_memoria(dados)
+            return removidos
+
+    def registrar_conversa(self, pergunta: str, resposta: str) -> None:
+        with self._trava:
+            dados = self.memoria()
+            dados["conversa"] = (dados["conversa"] + [{"quem": "usuario", "texto": str(pergunta)[:600]},
+                                                      {"quem": "jarvis", "texto": str(resposta)[:600]}])[-MEMORIA_MAX_CONVERSA:]
+            self._gravar_memoria(dados)
+
+    def apagar_memoria(self) -> None:
+        with self._trava:
+            self.apagar_segredo("memoria")
 
     # ----- senha do Desenvolvedor RMD -----
     @property
