@@ -88,21 +88,22 @@ export function createVoice(canvas, hud) {
   };
 }
 
-// Ordem de preferência: vozes masculinas naturais (neurais) do Edge em português, depois as do Windows.
-const MALE_VOICES = [/antonio/i, /donato/i, /fabio/i, /humberto/i, /julio/i, /nicolau/i, /valerio/i, /duarte/i, /daniel/i];
+// Só português do Brasil. Ordem: vozes masculinas naturais (neurais) do Edge, depois masculinas do Windows,
+// depois qualquer voz pt-BR. Voz de Portugal (pt-PT) só se o computador não tiver nenhuma pt-BR.
+const MALE_BR = [/antonio/i, /donato/i, /fabio/i, /humberto/i, /julio/i, /nicolau/i, /valerio/i, /daniel/i];
 
 export function pickJarvisVoice(voices) {
-  const pt = voices.filter(v => /^pt/i.test(v.lang));
-  const br = pt.filter(v => /pt-BR/i.test(v.lang));
-  for (const pattern of MALE_VOICES) {
-    const natural = br.find(v => pattern.test(v.name) && /natural|online/i.test(v.name));
-    if (natural) return natural;
+  const br = voices.filter(v => /^pt[-_]BR$/i.test(v.lang) || /brazil|brasil/i.test(v.name));
+  const natural = v => /natural|online/i.test(v.name);
+  for (const pattern of MALE_BR) {
+    const found = br.find(v => pattern.test(v.name) && natural(v));
+    if (found) return found;
   }
-  for (const pattern of MALE_VOICES) {
-    const any = br.find(v => pattern.test(v.name)) || pt.find(v => pattern.test(v.name));
-    if (any) return any;
+  for (const pattern of MALE_BR) {
+    const found = br.find(v => pattern.test(v.name));
+    if (found) return found;
   }
-  return br[0] || pt[0] || null;
+  return br.find(natural) || br[0] || voices.find(v => /^pt/i.test(v.lang)) || null;
 }
 
 export function createSpeaker(onSpeaking) {

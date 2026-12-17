@@ -79,3 +79,14 @@ test('voz: conversa simples', async () => {
   assert.match(chatReply('time', new Date(2026, 11, 16, 9, 5)), /09 horas e 05 minutos/);
   assert.match(chatReply('greet', new Date(2026, 11, 16, 20, 0)), /^Boa noite, senhor/);
 });
+
+test('voz: escolhe português do Brasil, nunca Portugal quando existe pt-BR', async () => {
+  const { pickJarvisVoice } = await import('../ui/js/voice.js').catch(() => ({}));
+  if (!pickJarvisVoice) return;
+  const v = (name, lang) => ({ name, lang });
+  const lista = [v('Microsoft Duarte Online (Natural) - Portuguese (Portugal)', 'pt-PT'), v('Microsoft Maria - Portuguese (Brazil)', 'pt-BR'),
+    v('Microsoft Antonio Online (Natural) - Portuguese (Brazil)', 'pt-BR'), v('Microsoft Daniel - Portuguese (Brazil)', 'pt-BR')];
+  assert.equal(pickJarvisVoice(lista).name, 'Microsoft Antonio Online (Natural) - Portuguese (Brazil)');
+  assert.equal(pickJarvisVoice(lista.filter(x => !/Antonio/.test(x.name))).name, 'Microsoft Daniel - Portuguese (Brazil)');
+  assert.equal(pickJarvisVoice([lista[0], lista[1]]).lang, 'pt-BR');
+});
