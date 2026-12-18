@@ -125,3 +125,5 @@ Consulte:
 ## Licença
 
 Ainda não definida. Não reutilize código de terceiros sem verificar licença, atribuições e compatibilidade.
+
+Desde a 0.4.7, no computador e no celular, o JARVIS usa a Pesquisa Google dentro do Gemini para responder o que muda (clima, notícias, cotações, jogos, preços, horários), pensa mais nas perguntas que pedem explicação ou conta, lembra até 20 falas da conversa e usa Aracaju (SE) como cidade padrão. Se a pesquisa for recusada, ele tenta de novo sem ela, sem deixar o usuário sem resposta.

@@ -31,7 +31,7 @@ import cerebro
 import cofre as cofre_mod
 
 APP_NAME = "JARVIS Desktop Control"
-APP_VERSION = "0.4.6"
+APP_VERSION = "0.4.7"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("JARVIS_DESKTOP_PORT", "8765"))
 TOKEN = os.getenv("JARVIS_CONTROL_TOKEN", "")
@@ -537,7 +537,7 @@ class Conversa(BaseModel):
 
 class PedidoCerebro(BaseModel):
     texto: str = Field(min_length=1, max_length=1000)
-    historico: list[Conversa] = Field(default_factory=list, max_length=16)
+    historico: list[Conversa] = Field(default_factory=list, max_length=24)
 
 
 class PedidoFala(BaseModel):

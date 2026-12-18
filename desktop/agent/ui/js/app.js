@@ -69,7 +69,7 @@ const voice = createVoice($('wave'), hud);
 let followArmed = false;
 let holdMic = () => {};   // ligado ao reconhecimento de fala logo abaixo
 const wake = createWake();
-const conversation = createHistory(10);
+const conversation = createHistory(20);
 function speakingChanged(on) {
   setSpeaking(on);
   // Enquanto fala, o reconhecimento pausa; quando termina, volta a ouvir e abre 20 s para a próxima

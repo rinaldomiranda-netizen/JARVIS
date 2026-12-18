@@ -109,6 +109,22 @@ def texto_memoria(fatos: list | None) -> str:
 
 
 MEMORIA_NO_PEDIDO = 40
+CIDADE_PADRAO = "Aracaju, Sergipe, Brasil"
+HISTORICO_NO_PEDIDO = 20
+
+# Como o JARVIS pensa e responde (vale para o computador; o celular tem o mesmo texto).
+INTELIGENCIA = (
+    "Responda SEMPRE em português do Brasil, porque a resposta será falada em voz alta. "
+    "Seja realmente inteligente e útil: entenda a intenção da pessoa, mesmo com erros de reconhecimento de voz, e responda direto ao ponto, "
+    "com a informação concreta (números, nomes, datas, passos), sem enrolação e sem repetir a pergunta. "
+    "Tamanho: conversa simples em 1 a 3 frases; perguntas que pedem explicação, comparação, receita, plano ou passo a passo podem ter até 10 frases bem organizadas, faladas em sequência natural. "
+    "Nunca responda só \"pronto\" ou \"ok\" a uma pergunta. Não use listas, emojis, asteriscos nem markdown; escreva números e siglas do jeito que se fala. "
+    "Converse com naturalidade, lembre do que foi dito antes e entenda referências como \"e amanhã?\", \"e ele?\" ou \"explica melhor\". "
+    "Você tem a Pesquisa Google: use-a sempre que a resposta depender de algo atual ou que muda (clima, notícias, cotações, resultados de jogos, preços, horários, "
+    "endereços, telefones, pessoas e cargos atuais, lançamentos) ou quando não tiver certeza; responda com o dado encontrado, sem falar de links. "
+    "Faça contas com cuidado e confira. Não invente fatos: se não achar a informação, diga isso claramente. "
+    "Se o pedido for ambíguo e a resposta depender disso, faça uma pergunta curta. Quando fizer sentido, ofereça um próximo passo útil em uma frase. "
+)
 
 
 def instrucao_sistema(ajustes: dict, teclas_permitidas: set[str], fatos: list | None = None) -> str:
@@ -116,12 +132,12 @@ def instrucao_sistema(ajustes: dict, teclas_permitidas: set[str], fatos: list | 
     nome = ajustes.get("nome_usuario") or ""
     acoes = [nome for nome, ligado in ajustes.get("acoes", {}).items() if ligado]
     return (
-        "Você é o JARVIS, um mordomo digital educado, calmo e eficiente, que trabalha no computador Windows "
-        f"de {nome or 'seu usuário'}. Chame o usuário sempre de \"{tratamento}\". "
-        "Responda SEMPRE em português do Brasil, porque a resposta será falada em voz alta. Responda de verdade e de forma completa à pergunta, com informação útil, como um assistente inteligente: de 1 a 4 frases naturais (até 6 se a pessoa pedir explicação ou detalhes). Nunca responda só \"pronto\" ou \"ok\" a uma pergunta. "
-        "Não use listas, emojis nem markdown. Converse com naturalidade e lembre do que foi dito antes nesta conversa. "
-        "Responda perguntas gerais com o seu conhecimento. Não invente fatos: se não souber ou faltar informação, diga isso e pergunte o que falta. "
+        "Você é o JARVIS, o assistente pessoal inteligente do computador Windows "
+        f"de {nome or 'seu usuário'}, no estilo do JARVIS dos filmes: educado, calmo, confiante, prestativo e com um toque leve de humor elegante. "
+        f"Chame o usuário sempre de \"{tratamento}\". "
+        + INTELIGENCIA +
         f"Data e hora agora neste computador: {agora_texto()}. "
+        f"Cidade do usuário (use para clima, horários e lugares, a não ser que ele diga outra): {ajustes.get('cidade') or CIDADE_PADRAO}. "
         + texto_memoria(fatos) +
         "Quando o pedido for uma tarefa no computador, escolha UMA ação no campo acao; se for só conversa, use tipo \"nenhuma\". "
         f"Ações liberadas agora: {', '.join(acoes) or 'nenhuma'}. Nunca use ação fora dessa lista; se o pedido precisar de outra coisa, "
@@ -136,7 +152,7 @@ def instrucao_sistema(ajustes: dict, teclas_permitidas: set[str], fatos: list | 
 
 def montar_conteudos(texto: str, historico: list[dict]) -> list[dict]:
     conteudos = []
-    for item in historico[-10:]:
+    for item in historico[-HISTORICO_NO_PEDIDO:]:
         papel = "model" if item.get("quem") == "jarvis" else "user"
         fala = str(item.get("texto", ""))[:600]
         if fala:
@@ -196,6 +212,12 @@ def _texto_da_resposta(dados: dict) -> str:
     if not texto.strip():
         raise ErroCerebro("resposta_vazia", "O Gemini não respondeu desta vez, senhor. Pode repetir?", "resposta sem texto (" + str(fim or "?") + ")")
     return texto
+
+
+def _so_json(texto: str) -> str:
+    """Com a pesquisa ligada o Gemini às vezes põe texto antes do JSON: fica só o objeto."""
+    inicio, fim = texto.find("{"), texto.rfind("}")
+    return texto[inicio:fim + 1] if inicio >= 0 and fim > inicio else texto
 
 
 def _url_segura(valor) -> str | None:
@@ -266,22 +288,37 @@ def validar_acao(acao, ajustes: dict, teclas_permitidas: set[str]) -> tuple[dict
     return None, False
 
 
+PEDE_RACIOCINIO = re.compile(r"(?i)\b(expli|por que|porque|como funciona|compar|calcul|quanto (d[aá]|fica)|planej|estrat|analis|resum|diferen|passo a passo|melhor op|vale a pena|receita|traduz|escrev|redij|programa|c[oó]digo)")
+
+
+def nivel_raciocinio(texto: str) -> str:
+    """Pedidos que pedem pensar (explicar, calcular, comparar) ganham raciocínio médio; o resto fica rápido."""
+    return "medium" if PEDE_RACIOCINIO.search(texto or "") or len(texto or "") > 140 else "low"
+
+
 def _corpo_conversa(texto: str, historico: list[dict], ajustes: dict, teclas_permitidas: set[str], simples: bool,
-                    fatos: list | None = None) -> dict:
+                    fatos: list | None = None, busca: bool = True) -> dict:
+    ferramentas = {"tools": [{"google_search": {}}]} if busca else {}
     if simples:
-        # Modo simples: só texto, sem esquema nem nível de raciocínio (se o pedido completo for recusado).
+        # Modo simples: só texto, sem esquema (se o pedido completo for recusado).
         instrucao = instrucao_sistema(ajustes, set(), fatos).split(" Quando o pedido for uma tarefa")[0]
         return {"systemInstruction": {"parts": [{"text": instrucao + " Responda só com o texto a ser falado."}]},
                 "contents": montar_conteudos(texto, historico),
-                "generationConfig": {"maxOutputTokens": MAX_TOKENS}}
+                "generationConfig": {"maxOutputTokens": MAX_TOKENS, "thinkingConfig": {"thinkingLevel": nivel_raciocinio(texto)}},
+                **ferramentas}
     return {
         "systemInstruction": {"parts": [{"text": instrucao_sistema(ajustes, teclas_permitidas, fatos)}]},
         "contents": montar_conteudos(texto, historico),
-        # Os modelos Gemini 3 pensam antes de responder, e esse pensamento conta no limite de tokens:
-        # com limite baixo a resposta vinha cortada ou vazia. Raciocínio "low" e limite folgado.
-        "generationConfig": {"maxOutputTokens": MAX_TOKENS, "thinkingConfig": {"thinkingLevel": "low"},
+        # Os modelos Gemini 3 pensam antes de responder, e esse pensamento conta no limite de tokens.
+        "generationConfig": {"maxOutputTokens": MAX_TOKENS, "thinkingConfig": {"thinkingLevel": nivel_raciocinio(texto)},
                              "responseMimeType": "application/json", "responseSchema": ESQUEMA},
+        **ferramentas,
     }
+
+
+# Ordem de tentativas: completo com pesquisa, completo sem pesquisa, simples com pesquisa, simples sem nada.
+TENTATIVAS = ((False, True), (False, False), (True, True), (True, False))
+REPETIVEIS = ("pedido_recusado", "resposta_cortada", "resposta_vazia")
 
 
 def conversar(texto: str, historico: list[dict], ajustes: dict, chave: str | None, teclas_permitidas: set[str],
@@ -291,13 +328,16 @@ def conversar(texto: str, historico: list[dict], ajustes: dict, chave: str | Non
                           "nenhuma chave do Gemini no cofre do Windows")
     url = API_BASE + quote_plus(ajustes.get("modelo_ia") or MODELO_PADRAO) + ":generateContent"
     simples = False
-    try:
-        bruto = _texto_da_resposta(postar_json(url, _corpo_conversa(texto, historico, ajustes, teclas_permitidas, False, fatos), chave)).strip()
-    except ErroCerebro as erro:
-        if erro.motivo not in ("pedido_recusado", "resposta_cortada", "resposta_vazia"):
-            raise
-        simples = True
-        bruto = _texto_da_resposta(postar_json(url, _corpo_conversa(texto, historico, ajustes, teclas_permitidas, True, fatos), chave)).strip()
+    bruto = ""
+    for n, (simples, busca) in enumerate(TENTATIVAS):
+        try:
+            bruto = _texto_da_resposta(postar_json(url, _corpo_conversa(texto, historico, ajustes, teclas_permitidas, simples, fatos, busca), chave)).strip()
+            if not simples and not bruto.lstrip().startswith("{"):
+                bruto = _so_json(bruto)
+            break
+        except ErroCerebro as erro:
+            if erro.motivo not in REPETIVEIS or n == len(TENTATIVAS) - 1:
+                raise
     try:
         resposta = json.loads(bruto) if not simples else None
     except ValueError:

@@ -50,13 +50,20 @@ class BrainClient(private val transport: Transport) {
         val past = history.list()
         val path = model(config.model) + ":generateContent"
         var simple = false
-        val reply = try {
-            BrainProtocol.parseChat(call(path, BrainProtocol.chatRequest(text, past, config, device, facts = facts), key, config, 30_000), config)
-        } catch (e: BrainError) {
-            if (e.reason !in setOf("pedido_recusado", "resposta_vazia", "resposta_cortada")) throw e
-            simple = true
-            BrainProtocol.parseChat(call(path, BrainProtocol.chatRequest(text, past, config, device, simple = true, facts = facts), key, config, 30_000), config)
+        // Tentativas: completo com pesquisa, completo sem pesquisa, simples com pesquisa, simples sem nada.
+        val attempts = listOf(false to true, false to false, true to true, true to false)
+        var got: BrainReply? = null
+        for ((i, attempt) in attempts.withIndex()) {
+            simple = attempt.first
+            try {
+                got = BrainProtocol.parseChat(call(path, BrainProtocol.chatRequest(text, past, config, device, simple = simple,
+                    facts = facts, search = attempt.second), key, config, 40_000), config)
+                break
+            } catch (e: BrainError) {
+                if (e.reason !in setOf("pedido_recusado", "resposta_vazia", "resposta_cortada") || i == attempts.lastIndex) throw e
+            }
         }
+        val reply = got!!
         history.add(false, text)
         history.add(true, reply.speech)
         return ChatResult(reply, simple, (System.nanoTime() - started) / 1_000_000)

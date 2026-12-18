@@ -123,11 +123,25 @@ class BrainClientTest {
     @Test fun pedidoRecusadoTentaModoSimples() {
         val plain = { 200 to JSONObject().put("candidates", JSONArray().put(JSONObject().put("content", JSONObject()
             .put("parts", JSONArray().put(JSONObject().put("text", "Boa noite, senhor.")))))).toString() }
-        val fake = FakeGemini({ 400 to """{"error":{"message":"Invalid JSON payload received. Unknown name \"thinkingConfig\""}}""" }, plain)
+        val refused = { 400 to """{"error":{"message":"Invalid JSON payload received. Unknown name \"thinkingConfig\""}}""" }
+        val fake = FakeGemini(refused, refused, plain)
         val r = BrainClient(fake).chat("boa noite", ConversationHistory(), config, key)
         assertTrue(r.simpleMode)
         assertEquals("Boa noite, senhor.", r.reply.speech)
-        assertFalse(JSONObject(fake.bodies[1]).getJSONObject("generationConfig").has("responseSchema"))
+        assertTrue("1ª tentativa com Pesquisa Google", JSONObject(fake.bodies[0]).has("tools"))
+        assertFalse("2ª tentativa sem pesquisa", JSONObject(fake.bodies[1]).has("tools"))
+        assertFalse(JSONObject(fake.bodies[2]).getJSONObject("generationConfig").has("responseSchema"))
+    }
+
+    @Test fun pesquisaGoogleEJsonComTextoAntes() {
+        val withPrefix = { 200 to JSONObject().put("candidates", JSONArray().put(JSONObject().put("content", JSONObject()
+            .put("parts", JSONArray().put(JSONObject().put("text", "Aqui: {\"resposta\":\"Faz 29 graus em Aracaju, senhor.\",\"acao\":{\"tipo\":\"nenhuma\"},\"sensivel\":false}")))))).toString() }
+        val fake = FakeGemini(withPrefix)
+        val r = BrainClient(fake).chat("como está o tempo?", ConversationHistory(), config, key)
+        assertEquals("Faz 29 graus em Aracaju, senhor.", r.reply.speech)
+        val body = JSONObject(fake.bodies[0])
+        assertTrue(body.getJSONArray("tools").getJSONObject(0).has("google_search"))
+        assertTrue(body.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text").contains("Aracaju"))
     }
 
     @Test fun semChaveNaoChamaAInternet() {

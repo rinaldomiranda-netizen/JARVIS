@@ -352,7 +352,28 @@ def test_pedido_recusado_tenta_modo_simples(ambiente, monkeypatch):
         return {"candidates": [{"content": {"parts": [{"text": "Paris, senhor."}]}}]}
     monkeypatch.setattr(cerebro, "postar_json", falso)
     dados = client().post("/brain/conversar", json={"texto": "capital da França?"}, headers=auth()).json()
-    assert dados["resposta"] == "Paris, senhor." and dados["modo_simples"] is True and len(corpos) == 2
+    # completo com pesquisa, completo sem pesquisa, e então o simples (com pesquisa) responde
+    assert dados["resposta"] == "Paris, senhor." and dados["modo_simples"] is True and len(corpos) == 3
+    assert "tools" in corpos[0] and "tools" not in corpos[1] and "tools" in corpos[2]
+
+
+def test_conversa_usa_pesquisa_google_e_cidade(ambiente, monkeypatch):
+    cofre.Cofre(ambiente).guardar_segredo("gemini_chave", CHAVE_FALSA)
+    corpos = []
+
+    def falso(url, corpo, chave, tempo=25):
+        corpos.append(corpo)
+        return {"candidates": [{"content": {"parts": [{"text": 'Aqui está: {"resposta": "Faz 29 graus em Aracaju, senhor.", "acao": {"tipo": "nenhuma"}, "sensivel": false}'}]}}]}
+    monkeypatch.setattr(cerebro, "postar_json", falso)
+    dados = client().post("/brain/conversar", json={"texto": "como está o tempo?"}, headers=auth()).json()
+    assert dados["resposta"] == "Faz 29 graus em Aracaju, senhor." and len(corpos) == 1
+    assert corpos[0]["tools"] == [{"google_search": {}}]
+    assert "Aracaju" in corpos[0]["systemInstruction"]["parts"][0]["text"]
+
+
+def test_raciocinio_adaptativo():
+    assert cerebro.nivel_raciocinio("que horas são") == "low"
+    assert cerebro.nivel_raciocinio("explique como funciona um motor elétrico") == "medium"
 
 
 def test_erro_mostra_motivo_tecnico_sem_a_chave(ambiente, monkeypatch):
@@ -388,7 +409,7 @@ def test_instrucao_pede_resposta_completa_com_data_e_hora():
     import datetime
     texto = cerebro.instrucao_sistema({"tratamento": "senhor", "acoes": {}}, set())
     assert "2 frases curtas" not in texto
-    assert "forma completa" in texto
+    assert "direto ao ponto" in texto and "Pesquisa Google" in texto
     assert "Data e hora agora" in texto
     assert cerebro.agora_texto(datetime.datetime(2026, 12, 17, 15, 5)) == "quinta-feira, 17 de dezembro de 2026, 15:05"
 

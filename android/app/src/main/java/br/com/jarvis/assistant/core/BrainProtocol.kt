@@ -97,6 +97,26 @@ class BrainError(val reason: String, val speech: String, detail: String = reason
 object BrainProtocol {
     const val API_BASE = "https://generativelanguage.googleapis.com/v1beta/models/"
     const val MAX_OUTPUT_TOKENS = 4096
+    const val CITY = "Aracaju, Sergipe, Brasil"
+    const val HISTORY_IN_REQUEST = 20
+
+    /** Como o JARVIS pensa e responde (mesmo texto do computador). */
+    const val INTELLIGENCE =
+        "Responda SEMPRE em português do Brasil, porque a resposta será falada em voz alta. " +
+        "Seja realmente inteligente e útil: entenda a intenção da pessoa, mesmo com erros de reconhecimento de voz, e responda direto ao ponto, " +
+        "com a informação concreta (números, nomes, datas, passos), sem enrolação e sem repetir a pergunta. " +
+        "Tamanho: conversa simples em 1 a 3 frases; perguntas que pedem explicação, comparação, receita, plano ou passo a passo podem ter até 10 frases bem organizadas, faladas em sequência natural. " +
+        "Nunca responda só \"pronto\" ou \"ok\" a uma pergunta. Não use listas, emojis, asteriscos nem markdown; escreva números e siglas do jeito que se fala. " +
+        "Converse com naturalidade, lembre do que foi dito antes e entenda referências como \"e amanhã?\", \"e ele?\" ou \"explica melhor\". " +
+        "Você tem a Pesquisa Google: use-a sempre que a resposta depender de algo atual ou que muda (clima, notícias, cotações, resultados de jogos, preços, horários, " +
+        "endereços, telefones, pessoas e cargos atuais, lançamentos) ou quando não tiver certeza; responda com o dado encontrado, sem falar de links. " +
+        "Faça contas com cuidado e confira. Não invente fatos: se não achar a informação, diga isso claramente. " +
+        "Se o pedido for ambíguo e a resposta depender disso, faça uma pergunta curta. Quando fizer sentido, ofereça um próximo passo útil em uma frase. "
+
+    private val THINK = Regex("(?i)\\b(expli|por que|porque|como funciona|compar|calcul|quanto (d[aá]|fica)|planej|estrat|analis|resum|diferen|passo a passo|melhor op|vale a pena|receita|traduz|escrev|redij|programa|c[oó]digo)")
+
+    /** Pedidos que pedem pensar ganham raciocínio médio; o resto fica rápido. */
+    fun thinkingLevel(text: String): String = if (THINK.containsMatchIn(text) || text.length > 140) "medium" else "low"
     private val SENSITIVE = Regex("\\b(enviar|envia|mandar|apagar|apaga|excluir|exclui|deletar|remover|pagar|paga|pagamento|comprar|compra|transferir|transferencia|pix|confirmar|finalizar|desinstalar|sair da conta)\\b")
 
     /** Explica a memória ao Gemini e entrega o que já está guardado. */
@@ -111,13 +131,12 @@ object BrainProtocol {
 
     fun systemInstruction(config: BrainConfig, facts: List<String> = emptyList()): String {
         val allowed = config.allowed.joinToString(", ") { it.id }.ifEmpty { "nenhuma" }
-        return "Você é o JARVIS, um mordomo digital educado, calmo e eficiente, que trabalha no celular Android de ${config.userName.ifBlank { "seu usuário" }}. " +
+        return "Você é o JARVIS, o assistente pessoal inteligente do celular Android de ${config.userName.ifBlank { "seu usuário" }}, " +
+            "no estilo do JARVIS dos filmes: educado, calmo, confiante, prestativo e com um toque leve de humor elegante. " +
             "Chame o usuário sempre de \"${config.title.ifBlank { "senhor" }}\". " +
-            "Responda SEMPRE em português do Brasil, porque a resposta será falada em voz alta. Responda de verdade e de forma completa à pergunta, com informação útil, como um assistente inteligente: de 1 a 4 frases naturais (até 6 se a pessoa pedir explicação ou detalhes). Nunca responda só \"pronto\" ou \"ok\" a uma pergunta. " +
-            "Não use listas, emojis nem markdown. Converse com naturalidade e lembre do que foi dito antes nesta conversa. " +
-            "Responda perguntas gerais com o seu conhecimento. Não invente fatos: se não souber ou faltar informação, diga isso e pergunte o que falta. " +
-            "Você não tem acesso à internet em tempo real: para notícias, clima ou cotações de hoje, diga que não tem essa informação atualizada. " +
-            "Para pedidos com várias etapas, explique o plano em poucas palavras e faça só a primeira ação. " +
+            INTELLIGENCE +
+            "Cidade do usuário (use para clima, horários e lugares, a não ser que ele diga outra): $CITY. " +
+            "Para pedidos com várias etapas no celular, explique o plano em poucas palavras e faça só a primeira ação. " +
             memoryInstruction(facts) +
             "Quando o pedido for uma tarefa no celular, escolha UMA ação no campo acao; se for só conversa, use tipo \"nenhuma\". " +
             "Ações liberadas agora: $allowed. Nunca use ação fora dessa lista; se o pedido precisar de outra coisa, explique com educação que ainda não pode fazer isso. " +
@@ -127,8 +146,7 @@ object BrainProtocol {
 
     fun simpleInstruction(config: BrainConfig, facts: List<String> = emptyList()): String =
         "Você é o JARVIS, um mordomo digital educado e calmo no celular de ${config.userName.ifBlank { "seu usuário" }}. " +
-            "Chame o usuário de \"${config.title.ifBlank { "senhor" }}\". Responda em português do Brasil, em texto simples, " +
-            "de 1 a 4 frases completas e úteis, sem listas nem markdown. Lembre do que foi dito antes. Se não souber, diga que não sabe." +
+            "Chame o usuário de \"${config.title.ifBlank { "senhor" }}\". Cidade do usuário: $CITY. " + INTELLIGENCE + "Responda só com o texto a ser falado." +
             (if (facts.isEmpty()) "" else " O que você sabe do usuário: " + facts.takeLast(40).joinToString(" | ") + ".")
 
     fun schema(): JSONObject = JSONObject().apply {
@@ -155,9 +173,10 @@ object BrainProtocol {
      * perguntas sobre o próprio celular. Não leva chave, senha nem dados de outras pessoas.
      */
     fun chatRequest(text: String, history: List<ConversationHistory.Item>, config: BrainConfig, device: String = "", simple: Boolean = false,
-                    facts: List<String> = emptyList()): String {
+                    facts: List<String> = emptyList(), search: Boolean = true): String {
         val contents = JSONArray()
-        history.takeLast(10).forEach { item ->
+        val tools = JSONArray().put(JSONObject().put("google_search", JSONObject()))
+        history.takeLast(HISTORY_IN_REQUEST).forEach { item ->
             contents.put(JSONObject().put("role", if (item.fromJarvis) "model" else "user")
                 .put("parts", JSONArray().put(JSONObject().put("text", item.text.take(600)))))
         }
@@ -169,7 +188,9 @@ object BrainProtocol {
                 .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text",
                     simpleInstruction(config, facts) + situation))))
                 .put("contents", contents)
-                .put("generationConfig", JSONObject().put("maxOutputTokens", MAX_OUTPUT_TOKENS))
+                .put("generationConfig", JSONObject().put("maxOutputTokens", MAX_OUTPUT_TOKENS)
+                    .put("thinkingConfig", JSONObject().put("thinkingLevel", thinkingLevel(text))))
+                .apply { if (search) put("tools", tools) }
                 .toString()
         }
         return JSONObject()
@@ -180,9 +201,10 @@ object BrainProtocol {
                 // Nos modelos Gemini 3.x o raciocínio interno conta dentro de maxOutputTokens.
                 // Com 400 (valor antigo) a resposta podia vir cortada ou vazia (finishReason MAX_TOKENS).
                 .put("maxOutputTokens", MAX_OUTPUT_TOKENS)
-                .put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
+                .put("thinkingConfig", JSONObject().put("thinkingLevel", thinkingLevel(text)))
                 .put("responseMimeType", "application/json")
                 .put("responseSchema", schema()))
+            .apply { if (search) put("tools", tools) }
             .toString()
     }
 
@@ -190,7 +212,11 @@ object BrainProtocol {
         val root = JSONObject(raw)
         val parts = root.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
         val sb = StringBuilder()
-        for (i in 0 until parts.length()) sb.append(parts.optJSONObject(i)?.optString("text", "") ?: "")
+        for (i in 0 until parts.length()) {
+            val part = parts.optJSONObject(i) ?: continue
+            if (part.optBoolean("thought", false)) continue
+            sb.append(part.optString("text", ""))
+        }
         return sb.toString()
     }
 
@@ -209,7 +235,11 @@ object BrainProtocol {
     fun parseChat(raw: String, config: BrainConfig): BrainReply {
         val title = config.title.ifBlank { "senhor" }
         val text = runCatching { firstText(raw) }.getOrDefault("").trim()
-        val obj = runCatching { JSONObject(text) }.getOrNull()
+        // Com a pesquisa ligada o Gemini às vezes põe texto antes do JSON: tenta o objeto inteiro e depois só o trecho entre chaves.
+        val obj = runCatching { JSONObject(text) }.getOrNull() ?: run {
+            val a = text.indexOf('{'); val b = text.lastIndexOf('}')
+            if (a > 0 && b > a) runCatching { JSONObject(text.substring(a, b + 1)) }.getOrNull()?.takeIf { it.has("resposta") } else null
+        }
         if (obj == null) {
             val finish = finishReason(raw)
             val blocked = blockReason(raw)

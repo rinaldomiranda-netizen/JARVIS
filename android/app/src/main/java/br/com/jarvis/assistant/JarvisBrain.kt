@@ -28,7 +28,7 @@ object JarvisBrain {
     private val voiceWorker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val client = BrainClient(BrainClient.HTTP)
-    val history = ConversationHistory(12)
+    val history = ConversationHistory(20)
 
     // Memória que fica no aparelho (cofre do Android): lembranças e a conversa recente.
     private const val MEMORY_SECRET = "jarvis_memoria"
