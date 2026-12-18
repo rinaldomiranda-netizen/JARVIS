@@ -124,10 +124,13 @@ object PcBridge {
         throw IllegalStateException("computador não respondeu")
     }
 
+    /** Procura o endereço que está respondendo agora (do mais novo ao mais antigo). Evita o erro 1033 de túnel já fechado. */
     private fun descobrir(p: Ponte.Pareamento): String? {
-        val url = Ponte.ultimoEndereco(lerCanal(p, "12h"))
-        endereco = url
-        return url
+        val candidatos = Ponte.enderecos(lerCanal(p, "12h")).take(6)
+        val vivo = candidatos.firstOrNull { url -> runCatching { abrir("$url/p/ola", tempo = 8_000).first == 200 }.getOrDefault(false) }
+        endereco = vivo
+        if (vivo == null && candidatos.isNotEmpty()) throw IllegalStateException("O endereço do computador não respondeu. Confira se o JARVIS está aberto no computador.")
+        return vivo
     }
 
     private fun <T> emSegundoPlano(trabalho: () -> T, pronto: (Result<T>) -> Unit) {
@@ -155,6 +158,7 @@ object PcBridge {
 
     private fun motivo(e: Throwable): String = when {
         e.message?.contains("não encontrado") == true -> "O computador ainda não publicou o endereço. Abra o JARVIS no computador."
+        e.message?.contains("não respondeu") == true -> e.message!!
         e is java.net.UnknownHostException -> "Sem internet no celular ou o computador está desligado."
         e is java.net.SocketTimeoutException -> "O computador demorou para responder."
         else -> e.message?.take(160) ?: "Falha na ligação."

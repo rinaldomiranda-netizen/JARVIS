@@ -116,3 +116,33 @@ def test_rotas_do_painel_pedem_token(pareado, monkeypatch):
     r = cli.post("/ponte/parear", headers={"X-Jarvis-Token": main.TOKEN})
     assert r.status_code == 200 and "<svg" in r.json()["svg"] and r.json()["codigo"].startswith(ponte.PREFIXO_QR)
     assert cli.get("/ponte/estado", headers={"X-Jarvis-Token": main.TOKEN}).json()["pareado"] is True
+
+
+def test_nao_publica_endereco_de_tunel_ja_trocado(monkeypatch):
+    publicados = []
+    monkeypatch.setattr(ponte, "publicar", lambda tipo, dados: publicados.append(dados["url"]) or True)
+    monkeypatch.setattr(ponte.time, "sleep", lambda s: None)
+
+    class Resp:
+        status = 200
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    monkeypatch.setattr(ponte.urllib.request, "urlopen", lambda url, timeout=8: Resp())
+    ponte._estado["url"] = "https://novo.trycloudflare.com"
+    ponte._anunciar("https://velho.trycloudflare.com")
+    assert publicados == []
+    ponte._anunciar("https://novo.trycloudflare.com")
+    assert publicados == ["https://novo.trycloudflare.com"]
+
+
+def test_nao_publica_endereco_que_nao_responde(monkeypatch):
+    publicados = []
+    monkeypatch.setattr(ponte, "publicar", lambda tipo, dados: publicados.append(dados["url"]) or True)
+    monkeypatch.setattr(ponte.time, "sleep", lambda s: None)
+
+    def falha(url, timeout=8):
+        raise OSError("530")
+    monkeypatch.setattr(ponte.urllib.request, "urlopen", falha)
+    ponte._estado["url"] = "https://morto.trycloudflare.com"
+    ponte._anunciar("https://morto.trycloudflare.com")
+    assert publicados == []

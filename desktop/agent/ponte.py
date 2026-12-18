@@ -202,7 +202,7 @@ def _rodar_tunel() -> None:
                 achou = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", linha)
                 if achou and achou.group(0) != _estado["url"]:
                     _estado.update(url=achou.group(0), tunel="ligado", erro="")
-                    threading.Thread(target=_anunciar, daemon=True).start()
+                    threading.Thread(target=_anunciar, args=(achou.group(0),), daemon=True).start()
                 if _parar.is_set():
                     break
             _processo.wait(timeout=5)
@@ -214,16 +214,22 @@ def _rodar_tunel() -> None:
             espera = min(espera * 2, 120)
 
 
-def _anunciar() -> None:
-    # Espera o túnel responder antes de avisar o celular do novo endereço.
-    for _ in range(20):
+def _anunciar(url: str | None = None) -> None:
+    """Publica o endereço do túnel só depois de conferir que ele responde, e só se ainda for o atual.
+    (Antes, um endereço de um túnel já fechado podia ser publicado por último e o celular recebia erro 1033.)"""
+    url = url or _estado["url"]
+    for _ in range(24):
+        if url != _estado["url"]:
+            return                         # túnel trocado enquanto esperava: este endereço morreu
         try:
-            with urllib.request.urlopen(_estado["url"] + "/p/ola", timeout=8) as r:
+            with urllib.request.urlopen(url + "/p/ola", timeout=8) as r:
                 if r.status == 200:
                     break
         except Exception:
             time.sleep(3)
-    if publicar("endereco", {"url": _estado["url"]}):
+    else:
+        return                             # nunca respondeu: não publica endereço morto
+    if url == _estado["url"] and publicar("endereco", {"url": url}):
         _estado["publicado"] = time.time()
 
 
@@ -231,11 +237,12 @@ def _reanunciar() -> None:
     # O ntfy guarda as mensagens por 12 horas: republica o endereço a cada 6 horas.
     while not _parar.wait(600):
         if _estado["url"] and time.time() - _estado["publicado"] > 6 * 3600:
-            _anunciar()
+            _anunciar(_estado["url"])
 
 
 def parar_tunel() -> None:
     global _processo
+    _estado["url"] = ""
     if _processo and _processo.poll() is None:
         _processo.terminate()
     _processo = None

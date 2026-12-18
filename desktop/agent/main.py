@@ -33,7 +33,7 @@ import ponte
 import agenda
 
 APP_NAME = "JARVIS Desktop Control"
-APP_VERSION = "0.5.2"
+APP_VERSION = "0.5.3"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("JARVIS_DESKTOP_PORT", "8765"))
 TOKEN = os.getenv("JARVIS_CONTROL_TOKEN", "")

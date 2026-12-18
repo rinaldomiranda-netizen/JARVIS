@@ -33,6 +33,7 @@ class PonteTest {
         assertEquals(1, msgs.size)
         assertEquals("https://abc-def.trycloudflare.com", Ponte.ultimoEndereco(msgs))
         assertTrue(Ponte.lerCanal(ByteArray(32), linha).isEmpty())
+        assertEquals(listOf("https://abc-def.trycloudflare.com"), Ponte.enderecos(msgs + msgs))
     }
 
     @Test fun cifraIdaEVolta() {

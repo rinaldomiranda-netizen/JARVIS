@@ -98,6 +98,10 @@ object Ponte {
         }.getOrNull()
     }.toList()
 
+    /** Todos os endereços publicados, do mais novo para o mais antigo (sem repetir). */
+    fun enderecos(msgs: List<Mensagem>): List<String> = msgs.filter { it.tipo == "endereco" }.sortedByDescending { it.tempo }
+        .mapNotNull { it.dados.optString("url").takeIf { u -> u.matches(Regex("https://[a-z0-9-]+\\.trycloudflare\\.com")) } }.distinct()
+
     /** Endereço mais recente do computador (o túnel muda quando o PC reinicia). */
     fun ultimoEndereco(msgs: List<Mensagem>): String? = msgs.filter { it.tipo == "endereco" }
         .maxByOrNull { it.tempo }?.dados?.optString("url")?.takeIf { it.matches(Regex("https://[a-z0-9-]+\\.trycloudflare\\.com")) }
