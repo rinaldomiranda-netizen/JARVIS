@@ -166,7 +166,7 @@ def test_conversa_usa_chave_so_no_cabecalho_e_persona_em_portugues(ambiente, mon
                       headers=auth())
     dados = r.json()
     assert dados == {"resposta": "Paris, senhor.", "acao": None, "confirmar": False, "origem": "gemini", "modo_simples": False,
-                     "lembrou": "", "esqueceu": 0}
+                     "lembrou": "", "esqueceu": 0, "agendado": None}
     pedido = registro[0]
     assert CHAVE_FALSA not in pedido["url"] and pedido["chave"] == CHAVE_FALSA
     instrucao = pedido["corpo"]["systemInstruction"]["parts"][0]["text"]

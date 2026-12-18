@@ -54,6 +54,16 @@ ESQUEMA = {
         "sensivel": {"type": "BOOLEAN", "description": "true se a ação apaga algo, envia mensagem, paga ou não pode ser desfeita."},
         "lembrar": {"type": "STRING", "description": "Fato duradouro sobre o usuário para guardar na memória (frase curta), ou vazio."},
         "esquecer": {"type": "STRING", "description": "Assunto que o usuário pediu para esquecer da memória, ou vazio."},
+        "agendar": {
+            "type": "OBJECT",
+            "description": "Preencha só quando o usuário pedir despertador, alarme, lembrete ou aviso num horário.",
+            "properties": {
+                "quando": {"type": "STRING", "description": "Data e hora locais no formato AAAA-MM-DDTHH:MM."},
+                "texto": {"type": "STRING", "description": "O que dizer na hora (curto)."},
+                "tipo": {"type": "STRING", "enum": ["despertador", "lembrete"]},
+                "repetir": {"type": "STRING", "enum": ["nunca", "todo_dia", "dias_uteis", "fim_de_semana", "toda_semana"]},
+            },
+        },
     },
     "required": ["resposta", "acao", "sensivel"],
 }
@@ -93,6 +103,16 @@ def agora_texto(agora=None) -> str:
     import datetime as _dt
     agora = agora or _dt.datetime.now()
     return f"{DIAS_SEMANA[agora.weekday()]}, {agora.day} de {MESES[agora.month - 1]} de {agora.year}, {agora:%H:%M}"
+
+
+def texto_agenda(agora=None) -> str:
+    import datetime as _dt
+    agora = agora or _dt.datetime.now()
+    return ("Você tem despertador e lembretes de verdade neste computador. Quando o usuário pedir para acordá-lo, despertar, "
+            "tocar alarme, lembrar de algo num horário ou avisar daqui a X minutos, preencha o campo agendar com a data e hora exatas "
+            f"(agora é {agora:%Y-%m-%dT%H:%M}, {DIAS_SEMANA[agora.weekday()]}), o texto e o tipo; e diga na resposta o dia e a hora "
+            "marcados. Se ele não disser o dia e a hora já passou hoje, marque para amanhã. Se faltar o horário, pergunte. "
+            "Nunca diga que não consegue colocar despertador ou lembrete. ")
 
 
 def texto_memoria(fatos: list | None) -> str:
@@ -138,7 +158,7 @@ def instrucao_sistema(ajustes: dict, teclas_permitidas: set[str], fatos: list | 
         + INTELIGENCIA +
         f"Data e hora agora neste computador: {agora_texto()}. "
         f"Cidade do usuário (use para clima, horários e lugares, a não ser que ele diga outra): {ajustes.get('cidade') or CIDADE_PADRAO}. "
-        + texto_memoria(fatos) +
+        + texto_memoria(fatos) + texto_agenda() +
         "Quando o pedido for uma tarefa no computador, escolha UMA ação no campo acao; se for só conversa, use tipo \"nenhuma\". "
         f"Ações liberadas agora: {', '.join(acoes) or 'nenhuma'}. Nunca use ação fora dessa lista; se o pedido precisar de outra coisa, "
         "explique com educação que ainda não pode fazer isso. "
@@ -358,7 +378,8 @@ def conversar(texto: str, historico: list[dict], ajustes: dict, chave: str | Non
     return {"resposta": fala, "acao": comando,
             "confirmar": bool(comando) and (confirmar or resposta.get("sensivel") is True),
             "origem": "gemini", "modo_simples": simples,
-            "lembrar": lembrar.strip()[:200], "esquecer": esquecer.strip()[:120]}
+            "lembrar": lembrar.strip()[:200], "esquecer": esquecer.strip()[:120],
+            "agendar": resposta.get("agendar") if isinstance(resposta.get("agendar"), dict) else None}
 
 
 # ---------------------------------------------------------------------------

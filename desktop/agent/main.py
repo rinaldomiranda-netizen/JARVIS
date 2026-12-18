@@ -30,9 +30,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import cerebro
 import cofre as cofre_mod
 import ponte
+import agenda
 
 APP_NAME = "JARVIS Desktop Control"
-APP_VERSION = "0.5.0"
+APP_VERSION = "0.5.1"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("JARVIS_DESKTOP_PORT", "8765"))
 TOKEN = os.getenv("JARVIS_CONTROL_TOKEN", "")
@@ -697,7 +698,18 @@ def brain_conversar(body: PedidoCerebro, x_jarvis_token: str | None = Header(def
         pass
     dados.pop("lembrar", None)
     dados.pop("esquecer", None)
-    dados.update(lembrou=lembrou, esqueceu=esqueceu)
+    agendado = None
+    pedido_agenda = dados.pop("agendar", None)
+    if pedido_agenda and pedido_agenda.get("quando"):
+        try:
+            item = agenda.adicionar(pedido_agenda)
+        except Exception:
+            item = None
+        if item:
+            agendado = agenda.descrever(item)
+        else:
+            dados["resposta"] = "Não consegui marcar esse horário, senhor. Pode repetir o dia e a hora?"
+    dados.update(lembrou=lembrou, esqueceu=esqueceu, agendado=agendado)
     return dados
 
 
@@ -755,6 +767,30 @@ def brain_falar(body: PedidoFala, x_jarvis_token: str | None = Header(default=No
 def _request_exit(server) -> None:
     time.sleep(0.2)
     server.should_exit = True
+
+
+# ---------------------------------------------------------------------------
+# Despertadores e lembretes
+@app.get("/agenda")
+def agenda_estado(x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    return agenda.estado()
+
+
+@app.post("/agenda/parar")
+def agenda_parar(x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    return {"parou": agenda.parar()}
+
+
+class CancelarAgenda(BaseModel):
+    id: str = Field(min_length=4, max_length=20)
+
+
+@app.post("/agenda/cancelar")
+def agenda_cancelar(body: CancelarAgenda, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    return {"ok": agenda.cancelar(body.id)}
 
 
 # ---------------------------------------------------------------------------
@@ -829,12 +865,17 @@ def run() -> int:
     app.state.server = server
     print(f"JARVIS Desktop {APP_VERSION} ouvindo somente em http://{HOST}:{PORT}")
     try:
+        agenda.iniciar(ponte.avisar)
+    except Exception as erro:
+        print(f"Agenda não iniciou: {erro}")
+    try:
         ponte.iniciar(sys.modules[__name__])
     except Exception as erro:   # a ponte nunca impede o JARVIS de abrir
         print(f"Ponte com o celular não iniciou: {erro}")
     try:
         server.run()
     finally:
+        agenda.encerrar()
         ponte.encerrar()
     return 0 if server.started else 1
 

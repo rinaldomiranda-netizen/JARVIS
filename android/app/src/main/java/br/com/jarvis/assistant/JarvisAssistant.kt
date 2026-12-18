@@ -130,6 +130,12 @@ object JarvisAssistant {
             outcome.onSuccess { reply ->
                 result.value = "✓ " + reply.speech
                 reply.remember?.let { if (!MemoryBook.looksSecret(it)) add(Kind.ACTION_OK, "Memória: guardei “$it”.") }
+                reply.schedule?.let { pedido ->
+                    val (ok, frase) = AgendaAndroid.agendar(app, pedido)
+                    add(if (ok) Kind.ACTION_OK else Kind.WARNING, if (ok) "Agenda: $frase." else frase)
+                    if (!ok) { say(app, "$frase ${title()}, pode repetir o dia e a hora?", spoken); return@onSuccess }
+                    if (reply.action == null) { say(app, reply.speech, spoken); return@onSuccess }
+                }
                 val action = reply.action
                 if (action == null) {
                     say(app, reply.speech, spoken)

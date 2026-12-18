@@ -347,7 +347,9 @@ export function createModules(ctx) {
           h('button', { class: 'hbtn', type: 'button', text: 'ENCERRAR SESSÃO', onclick: () => ctx.logout('Sessão encerrada. A chave foi apagada desta página.') }),
           h('button', { class: 'hbtn hbtn-danger', type: 'button', text: 'DESLIGAR JARVIS', onclick: ctx.shutdown })),
         h('p', { class: 'hint', text: 'Encerrar sessão apaga a chave desta tela. Desligar JARVIS fecha o agente neste computador; para voltar, abra o Iniciar-JARVIS.' }));
-      return renderCelular(body);
+      const pararAgenda = renderAgenda(body);
+      const pararCelular = renderCelular(body);
+      return () => { pararAgenda(); pararCelular(); };
     },
 
     // ---------------- AJUSTES ----------------
@@ -423,6 +425,28 @@ export function createModules(ctx) {
   };
 
   // ---------------- MEMÓRIA ----------------
+  // ---------------- LEMBRETES E DESPERTADORES ----------------
+  function renderAgenda(body) {
+    const lista = h('div', { class: 'agenda-lista' });
+    async function atualizar() {
+      const r = await ctx.call('/agenda', { label: 'Lembretes', kind: 'background' });
+      if (!r) return;
+      const e = await r.json();
+      const itens = e.proximos || [];
+      if (!itens.length) { lista.replaceChildren(h('p', { class: 'hint', text: 'Nenhum lembrete marcado. Diga, por exemplo: “Jarvis, me acorda amanhã às 6h30” ou “me lembra daqui a 20 minutos de tirar o bolo”.' })); return; }
+      lista.replaceChildren(...itens.map(i => h('div', { class: 'row', style: 'justify-content:space-between;gap:10px;margin:6px 0' },
+        h('span', { class: 'readout', text: i.descricao }),
+        h('button', { class: 'hbtn hbtn-danger', type: 'button', text: 'CANCELAR', onclick: async () => {
+          if (await ctx.act('/agenda/cancelar', { id: i.id }, 'Cancelar lembrete')) atualizar();
+        } }))));
+    }
+    body.append(h('div', { class: 'group', style: 'margin-top:18px' }, h('div', { class: 'group-title', text: 'LEMBRETES E DESPERTADORES' }), lista,
+      h('p', { class: 'hint', text: 'Na hora, o JARVIS toca o alarme, fala o lembrete, mostra o botão PARAR e avisa o celular conectado. O computador precisa estar ligado (se estiver dormindo, avisa assim que acordar).' })));
+    atualizar();
+    const t = setInterval(atualizar, 15000);
+    return () => clearInterval(t);
+  }
+
   // ---------------- CELULAR (ponte com o JARVIS do celular) ----------------
   function renderCelular(body) {
     const status = h('span', { class: 'readout', text: 'verificando…' });

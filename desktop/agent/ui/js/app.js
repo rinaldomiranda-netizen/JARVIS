@@ -477,7 +477,43 @@ async function startSession({ automatic = false } = {}) {
   reactor.ripple && reactor.ripple();
   pollTelemetry();
   telemetryTimer = setInterval(pollTelemetry, 2000);
+  setInterval(pollAgenda, 4000);
   return true;
+}
+
+// ---------------- despertadores e lembretes: falar na hora e mostrar o PARAR ----------------
+const agendaFalados = new Set();
+let agendaBox = null;
+async function pollAgenda() {
+  if (!hasToken()) return;
+  let data;
+  try { data = await apiJson('/agenda', { kind: 'background' }); } catch { return; }
+  if (!data) return;
+  for (const d of data.disparos || []) {
+    const chave = d.id + '@' + d.em;
+    if (agendaFalados.has(chave)) continue;
+    agendaFalados.add(chave);
+    const fala = (d.tipo === 'despertador' ? 'Senhor, está na hora. ' : 'Senhor, lembrete: ') + d.texto;
+    log((d.tipo === 'despertador' ? '⏰ ' : '🔔 ') + d.texto, 'ok');
+    respond(fala);
+  }
+  const tocando = data.tocando;
+  if (tocando && !agendaBox) {
+    agendaBox = document.createElement('div');
+    agendaBox.setAttribute('role', 'alertdialog');
+    agendaBox.style.cssText = 'position:fixed;inset:auto 0 12% 0;margin:auto;width:min(520px,90vw);z-index:9999;padding:22px;border-radius:18px;' +
+      'background:rgba(6,18,34,.96);border:1px solid #29d3ff;box-shadow:0 0 40px #00c8ff88;color:#dff6ff;text-align:center;font:600 18px system-ui';
+    const t = document.createElement('div');
+    t.textContent = (tocando.tipo === 'despertador' ? '⏰ ' : '🔔 ') + tocando.texto;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'hbtn hbtn-prime';
+    b.style.cssText = 'margin-top:16px;font-size:18px;padding:12px 34px';
+    b.textContent = 'PARAR';
+    b.onclick = async () => { try { await api('/agenda/parar', { method: 'POST', kind: 'background' }); } catch {} agendaBox && agendaBox.remove(); agendaBox = null; };
+    agendaBox.append(t, b);
+    document.body.append(agendaBox);
+  } else if (!tocando && agendaBox) { agendaBox.remove(); agendaBox = null; }
 }
 
 async function pollTelemetry() {
@@ -647,6 +683,7 @@ async function think(text) {
     return;
   }
   setAlert('ai', 'ok', 'Inteligência ativa (Gemini). Os comandos fixos continuam valendo.');
+  if (data.agendado) log('Agenda: ' + data.agendado + '.', 'ok');
   if (data.lembrou || data.esqueceu) {
     if (data.lembrou) log('Memória: guardei "' + data.lembrou + '".', 'ok');
     if (data.esqueceu) log('Memória: esqueci ' + data.esqueceu + (data.esqueceu === 1 ? ' lembrança.' : ' lembranças.'), 'info');

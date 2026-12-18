@@ -455,6 +455,25 @@ fun SettingsScreen(env: JarvisEnv) {
         }
     }
 
+    SectionLabel("DESPERTADORES E LEMBRETES")
+    JCard {
+        val v = AgendaAndroid.versao.intValue
+        val itens = remember(v) { AgendaAndroid.lista(context).filter { it.estado == "ativo" }.sortedBy { it.quando } }
+        BodyText("Diga, por exemplo: “Jarvis, me acorda amanhã às 6h30”, “me lembra daqui a 20 minutos de tirar o bolo” ou “todo dia às 8 me lembra do remédio”. Despertador vai direto para o app Relógio do celular.")
+        if (!AgendaAndroid.podeExato(context)) {
+            BodyText("Para os lembretes tocarem na hora exata, permita “Alarmes e lembretes” para o JARVIS.", soft = false)
+            BigButton("PERMITIR ALARMES NA HORA EXATA", "btn_exact_alarm", outlined = true) { AgendaAndroid.pedirExato(context) }
+        }
+        if (itens.isEmpty()) BodyText("Nada marcado.")
+        itens.forEach { i ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("• " + br.com.jarvis.assistant.core.Agenda.descrever(i) + if (i.noRelogio) " (Relógio)" else "", Modifier.weight(1f), color = p.soft, style = MaterialTheme.typography.bodyMedium)
+                if (!i.noRelogio) OutlinedButton(onClick = { AgendaAndroid.cancelar(context, i.id) }) { Text("Cancelar") }
+            }
+        }
+        if (itens.any { it.noRelogio }) BodyText("Os despertadores do Relógio se apagam no próprio app Relógio.")
+    }
+
     SectionLabel("MEMÓRIA DO JARVIS")
     JCard {
         LaunchedEffect(Unit) { JarvisBrain.loadMemory(context) }

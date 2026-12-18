@@ -80,7 +80,7 @@ object GeminiVoices {
 data class BrainAction(val action: MobileAction, val argument: String?)
 
 data class BrainReply(val speech: String, val action: BrainAction?, val confirm: Boolean, val blocked: Boolean,
-                      val remember: String? = null, val forget: String? = null)
+                      val remember: String? = null, val forget: String? = null, val schedule: JSONObject? = null)
 
 /**
  * Por que a conversa com o Gemini falhou. A fala já vem pronta, em português.
@@ -137,7 +137,7 @@ object BrainProtocol {
             INTELLIGENCE +
             "Cidade do usuário (use para clima, horários e lugares, a não ser que ele diga outra): $CITY. " +
             "Para pedidos com várias etapas no celular, explique o plano em poucas palavras e faça só a primeira ação. " +
-            memoryInstruction(facts) +
+            memoryInstruction(facts) + Agenda.instrucao() +
             "Quando o pedido for uma tarefa no celular, escolha UMA ação no campo acao; se for só conversa, use tipo \"nenhuma\". " +
             "Ações liberadas agora: $allowed. Nunca use ação fora dessa lista; se o pedido precisar de outra coisa, explique com educação que ainda não pode fazer isso. " +
             "abrir_app usa argumento com o nome do aplicativo. tocar_texto usa argumento com o texto do botão. digitar usa argumento com o texto. rota usa argumento com o destino. " +
@@ -164,6 +164,13 @@ object BrainProtocol {
             put("sensivel", JSONObject().put("type", "BOOLEAN"))
             put("lembrar", JSONObject().put("type", "STRING").put("description", "Fato duradouro sobre o usuário para guardar na memória (frase curta), ou vazio."))
             put("esquecer", JSONObject().put("type", "STRING").put("description", "Assunto que o usuário pediu para esquecer da memória, ou vazio."))
+            put("agendar", JSONObject().put("type", "OBJECT")
+                .put("description", "Preencha só quando o usuário pedir despertador, alarme, lembrete ou aviso num horário.")
+                .put("properties", JSONObject()
+                    .put("quando", JSONObject().put("type", "STRING").put("description", "Data e hora locais no formato AAAA-MM-DDTHH:MM."))
+                    .put("texto", JSONObject().put("type", "STRING").put("description", "O que dizer na hora (curto)."))
+                    .put("tipo", JSONObject().put("type", "STRING").put("enum", JSONArray(Agenda.TIPOS)))
+                    .put("repetir", JSONObject().put("type", "STRING").put("enum", JSONArray(Agenda.REPETIR)))))
         })
         put("required", JSONArray(listOf("resposta", "acao", "sensivel")))
     }
@@ -255,19 +262,20 @@ object BrainProtocol {
         var speech = obj.optString("resposta", "").trim().take(1200)
         if (speech.isEmpty()) throw BrainError("resposta_vazia", "O Gemini devolveu uma resposta vazia, $title. Tente de novo.", "campo resposta vazio")
         val remember = obj.optString("lembrar", "").trim().take(200).ifEmpty { null }
+        val schedule = obj.optJSONObject("agendar")?.takeIf { it.optString("quando").isNotBlank() }
         val forget = obj.optString("esquecer", "").trim().take(120).ifEmpty { null }
         val acao = obj.optJSONObject("acao")
         val tipo = acao?.optString("tipo", "nenhuma")?.trim().orEmpty()
-        if (tipo.isEmpty() || tipo == "nenhuma") return BrainReply(speech, null, confirm = false, blocked = false, remember = remember, forget = forget)
+        if (tipo.isEmpty() || tipo == "nenhuma") return BrainReply(speech, null, confirm = false, blocked = false, remember = remember, forget = forget, schedule = schedule)
         val action = MobileAction.byId(tipo)
         val argument = acao?.optString("argumento", "")?.trim()?.take(300)?.ifBlank { null }
         if (action == null || action !in config.allowed || (action.needsArgument && argument == null)) {
             speech = "Desculpe, ${config.title}, essa ação não está liberada para mim."
-            return BrainReply(speech, null, confirm = false, blocked = true, remember = remember, forget = forget)
+            return BrainReply(speech, null, confirm = false, blocked = true, remember = remember, forget = forget, schedule = schedule)
         }
         val sensitiveWords = argument != null && SENSITIVE.containsMatchIn(TextNormalizer.normalize(argument))
         val confirm = action.alwaysConfirm || obj.optBoolean("sensivel", false) || sensitiveWords
-        return BrainReply(speech, BrainAction(action, if (action.needsArgument) argument else null), confirm, blocked = false, remember = remember, forget = forget)
+        return BrainReply(speech, BrainAction(action, if (action.needsArgument) argument else null), confirm, blocked = false, remember = remember, forget = forget, schedule = schedule)
     }
 
     /** Mensagem técnica que o Google devolve no erro (error.message), sem chave. */
