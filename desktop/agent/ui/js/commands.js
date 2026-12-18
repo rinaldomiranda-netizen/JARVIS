@@ -30,6 +30,7 @@ const MODULES = [
   [/^programas$/, 'programas'],
   [/^(web|navegador|internet)$/, 'web'],
   [/^sess[ãa]o$/, 'sessao'],
+  [/^(celular|telefone|conectar (o )?celular|qr ?code)$/, 'celular'],
   [/^(ajustes|configura[çc][õo]es|apar[êe]ncia|tema)$/, 'ajustes'],
 ];
 

@@ -52,6 +52,9 @@ _parar = threading.Event()
 
 # ------------------------------------------------------------------ chaves e cifra
 def _cofre():
+    global _main
+    if _main is None:      # rotas do painel chamadas antes de iniciar() (ou nos testes)
+        _main = sys.modules.get("main") or sys.modules["__main__"]
     return _main.get_cofre()
 
 

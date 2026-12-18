@@ -9,6 +9,7 @@ export const ICONS = {
   programas: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   web: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18',
   sessao: 'M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0',
+  celular: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2',
   ajustes: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4',
   folder: 'M3 6h6l2 2h10v11H3z',
   file: 'M6 3h9l4 4v14H6zM15 3v4h4',
@@ -48,6 +49,7 @@ export const MODULE_LIST = [
   { id: 'programas', label: 'PROGRAMAS', angle: 325, title: 'PROGRAMAS PERMITIDOS' },
   { id: 'web', label: 'WEB', angle: 0, title: 'WEB · ENDEREÇOS E PESQUISA' },
   { id: 'sessao', label: 'SESSÃO', angle: 35, title: 'SESSÃO · SEGURANÇA' },
+  { id: 'celular', label: 'CELULAR', angle: 90, title: 'CELULAR · CONECTAR O JARVIS DO CELULAR', wide: true },
 ];
 
 function h(tag, props = {}, ...children) {
@@ -87,7 +89,7 @@ const ACTION_LABELS = {
   digitar: 'Digitar textos', atalho: 'Apertar atalhos de teclado', rolar: 'Rolar a página',
   pastas: 'Abrir pastas', capturar_tela: 'Capturar a tela',
 };
-const MODULE_LABELS = { visao: 'Visão', controle: 'Controle', arquivos: 'Arquivos', programas: 'Programas', web: 'Web', sessao: 'Sessão', ajustes: 'Ajustes' };
+const MODULE_LABELS = { visao: 'Visão', controle: 'Controle', arquivos: 'Arquivos', programas: 'Programas', web: 'Web', sessao: 'Sessão', ajustes: 'Ajustes', celular: 'Celular' };
 
 export function createModules(ctx) {
   const orbit = document.getElementById('orbit');
@@ -333,6 +335,9 @@ export function createModules(ctx) {
     },
 
     // ---------------- SESSÃO ----------------
+    celular(body) {
+      return renderCelular(body);
+    },
     sessao(body) {
       const info = ctx.session();
       const line = (label, value) => h('div', { class: 'row' }, h('span', { class: 'group-title', style: 'margin:0;min-width:180px', text: label }), h('span', { class: 'readout', text: value }));
@@ -347,9 +352,7 @@ export function createModules(ctx) {
           h('button', { class: 'hbtn', type: 'button', text: 'ENCERRAR SESSÃO', onclick: () => ctx.logout('Sessão encerrada. A chave foi apagada desta página.') }),
           h('button', { class: 'hbtn hbtn-danger', type: 'button', text: 'DESLIGAR JARVIS', onclick: ctx.shutdown })),
         h('p', { class: 'hint', text: 'Encerrar sessão apaga a chave desta tela. Desligar JARVIS fecha o agente neste computador; para voltar, abra o Iniciar-JARVIS.' }));
-      const pararAgenda = renderAgenda(body);
-      const pararCelular = renderCelular(body);
-      return () => { pararAgenda(); pararCelular(); };
+      return renderAgenda(body);
     },
 
     // ---------------- AJUSTES ----------------
@@ -451,7 +454,7 @@ export function createModules(ctx) {
   function renderCelular(body) {
     const status = h('span', { class: 'readout', text: 'verificando…' });
     const qrBox = h('div', { class: 'qr-box', style: 'display:none;background:#fff;padding:12px;border-radius:14px;width:260px;margin:12px 0' });
-    const dica = h('p', { class: 'hint', text: 'No celular: JARVIS › Computador › LER QR CODE DO COMPUTADOR. Depois disso funciona em casa e fora de casa, pela internet, com tudo cifrado.' });
+    const dica = h('p', { class: 'hint', text: '1) Aqui: toque em CONECTAR CELULAR (QR CODE). 2) No celular (JARVIS 0.5.0 ou mais novo): Menu › Computador › LER QR CODE DO COMPUTADOR e aponte para este QR. Depois disso funciona em casa e fora de casa, pela internet, com tudo cifrado.' });
     let timer = null;
     async function atualizar() {
       const r = await ctx.call('/ponte/estado', { label: 'Estado do celular', kind: 'background' });

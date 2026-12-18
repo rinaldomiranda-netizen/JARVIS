@@ -28,7 +28,7 @@ SENHA_INICIAL = "1234"
 PBKDF2_ITERACOES = 200_000
 
 ACOES = ("abrir_programa", "abrir_site", "pesquisar", "digitar", "atalho", "rolar", "pastas", "capturar_tela")
-MODULOS = ("visao", "controle", "arquivos", "programas", "web", "sessao", "ajustes")
+MODULOS = ("visao", "controle", "arquivos", "programas", "web", "sessao", "ajustes", "celular")
 VOZES_GEMINI = ("Charon", "Orus", "Algenib", "Iapetus", "Alnilam", "Rasalgethi", "Schedar")
 
 AJUSTES_PADRAO = {
@@ -268,15 +268,20 @@ class Cofre:
         # "gemini-flash-latest" era o padrão antigo e não é um modelo conferido: passa para o padrão novo.
         if isinstance(salvo, dict) and salvo.get("modelo_ia") == "gemini-flash-latest":
             salvo["modelo_ia"] = AJUSTES_PADRAO["modelo_ia"]
+        conhecidos = salvo.pop("modulos_conhecidos", None) if isinstance(salvo, dict) else None
         try:
-            return validar_ajustes(salvo, resultado)
+            final = validar_ajustes(salvo, resultado)
         except ValueError:
             return resultado
+        # Módulos que chegaram numa versão nova aparecem ligados, mesmo para quem já tinha escolhido os seus.
+        novos = [m for m in MODULOS if m not in (conhecidos or ["visao", "controle", "arquivos", "programas", "web", "sessao", "ajustes"])]
+        final["modulos_visiveis"] = [m for m in MODULOS if m in final["modulos_visiveis"] or m in novos]
+        return final
 
     def salvar_ajustes(self, mudancas: dict) -> dict:
         with self._trava:
             novo = validar_ajustes(mudancas, self.ajustes())
-            self._arquivo_ajustes.write_text(json.dumps(novo, ensure_ascii=False, indent=1), "utf-8")
+            self._arquivo_ajustes.write_text(json.dumps({**novo, "modulos_conhecidos": list(MODULOS)}, ensure_ascii=False, indent=1), "utf-8")
             return novo
 
 
