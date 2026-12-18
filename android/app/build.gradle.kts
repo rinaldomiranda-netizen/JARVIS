@@ -11,8 +11,8 @@ android {
         applicationId = "br.com.jarvis.assistant"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.4.7"
+        versionCode = 9
+        versionName = "0.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Endereço público do arquivo de versão (versao.json). Vem do pipeline de release;
         // vazio = atualização automática desligada nesta compilação.
@@ -68,6 +68,8 @@ dependencies {
     implementation("androidx.camera:camera-view:1.5.2")
     implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.3")
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")

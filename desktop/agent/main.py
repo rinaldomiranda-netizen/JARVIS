@@ -29,9 +29,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import cerebro
 import cofre as cofre_mod
+import ponte
 
 APP_NAME = "JARVIS Desktop Control"
-APP_VERSION = "0.4.7"
+APP_VERSION = "0.5.0"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("JARVIS_DESKTOP_PORT", "8765"))
 TOKEN = os.getenv("JARVIS_CONTROL_TOKEN", "")
@@ -756,6 +757,43 @@ def _request_exit(server) -> None:
     server.should_exit = True
 
 
+# ---------------------------------------------------------------------------
+# Ponte com o celular (pareamento por QR Code; funciona em casa e fora de casa)
+class AvisoPonte(BaseModel):
+    titulo: str = Field(default="JARVIS", max_length=80)
+    texto: str = Field(min_length=1, max_length=400)
+
+
+@app.get("/ponte/estado")
+def ponte_estado(x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    return ponte.estado()
+
+
+@app.post("/ponte/parear")
+def ponte_parear(x_jarvis_token: str | None = Header(default=None)):
+    """Cria uma chave nova e devolve o QR Code para o celular ler. A chave anterior deixa de valer."""
+    authorize(x_jarvis_token)
+    dados = ponte.parear()
+    ponte.parar_tunel()          # o túnel reabre sozinho e anuncia o endereço no canal novo
+    texto = ponte.texto_qr(dados)
+    return {"svg": ponte.svg_qr(texto), "codigo": texto, "nome": dados["nome"]}
+
+
+@app.post("/ponte/desparear")
+def ponte_desparear(x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    ponte.desparear()
+    return {"ok": True}
+
+
+@app.post("/ponte/aviso")
+def ponte_aviso(body: AvisoPonte, x_jarvis_token: str | None = Header(default=None)):
+    """Outros programas do computador podem mandar avisos para o celular por aqui."""
+    authorize(x_jarvis_token)
+    return {"ok": ponte.avisar(body.titulo, body.texto)}
+
+
 @app.post("/shutdown")
 def shutdown(background: BackgroundTasks, x_jarvis_token: str | None = Header(default=None)):
     """Stops the agent. Used by the dashboard and by Iniciar-JARVIS.ps1."""
@@ -790,7 +828,14 @@ def run() -> int:
     server = uvicorn.Server(config)
     app.state.server = server
     print(f"JARVIS Desktop {APP_VERSION} ouvindo somente em http://{HOST}:{PORT}")
-    server.run()
+    try:
+        ponte.iniciar(sys.modules[__name__])
+    except Exception as erro:   # a ponte nunca impede o JARVIS de abrir
+        print(f"Ponte com o celular não iniciou: {erro}")
+    try:
+        server.run()
+    finally:
+        ponte.encerrar()
     return 0 if server.started else 1
 
 

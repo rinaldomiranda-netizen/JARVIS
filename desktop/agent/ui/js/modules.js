@@ -347,6 +347,7 @@ export function createModules(ctx) {
           h('button', { class: 'hbtn', type: 'button', text: 'ENCERRAR SESSÃO', onclick: () => ctx.logout('Sessão encerrada. A chave foi apagada desta página.') }),
           h('button', { class: 'hbtn hbtn-danger', type: 'button', text: 'DESLIGAR JARVIS', onclick: ctx.shutdown })),
         h('p', { class: 'hint', text: 'Encerrar sessão apaga a chave desta tela. Desligar JARVIS fecha o agente neste computador; para voltar, abra o Iniciar-JARVIS.' }));
+      return renderCelular(body);
     },
 
     // ---------------- AJUSTES ----------------
@@ -422,6 +423,50 @@ export function createModules(ctx) {
   };
 
   // ---------------- MEMÓRIA ----------------
+  // ---------------- CELULAR (ponte com o JARVIS do celular) ----------------
+  function renderCelular(body) {
+    const status = h('span', { class: 'readout', text: 'verificando…' });
+    const qrBox = h('div', { class: 'qr-box', style: 'display:none;background:#fff;padding:12px;border-radius:14px;width:260px;margin:12px 0' });
+    const dica = h('p', { class: 'hint', text: 'No celular: JARVIS › Computador › LER QR CODE DO COMPUTADOR. Depois disso funciona em casa e fora de casa, pela internet, com tudo cifrado.' });
+    let timer = null;
+    async function atualizar() {
+      const r = await ctx.call('/ponte/estado', { label: 'Estado do celular', kind: 'background' });
+      if (!r) return;
+      const e = await r.json();
+      status.textContent = !e.pareado ? 'NENHUM CELULAR CONECTADO'
+        : (e.celular_ativo ? 'CELULAR USANDO AGORA' : 'CELULAR CONECTADO') + ' · ' +
+          (e.online ? 'ONLINE (em casa e fora)' : e.tunel === 'baixando' ? 'PREPARANDO A LIGAÇÃO…' : e.tunel === 'falhou' ? 'SEM INTERNET, TENTANDO DE NOVO' : 'LIGANDO…');
+      desligar.hidden = !e.pareado;
+      teste.hidden = !e.pareado;
+    }
+    async function conectar() {
+      const r = await ctx.call('/ponte/parear', { method: 'POST', label: 'Gerar QR Code do celular', kind: 'action' });
+      if (!r) return;
+      const data = await r.json();
+      const doc = new DOMParser().parseFromString(data.svg, 'image/svg+xml');
+      const svg = doc.documentElement;
+      svg.setAttribute('width', '236'); svg.setAttribute('height', '236');
+      qrBox.replaceChildren(svg);
+      qrBox.style.display = 'block';
+      ctx.log('QR Code do celular gerado. O celular conectado antes precisa ler este novo código.', 'ok');
+      atualizar();
+    }
+    const conectarBtn = h('button', { class: 'hbtn hbtn-prime', type: 'button', text: 'CONECTAR CELULAR (QR CODE)', onclick: conectar });
+    const desligar = h('button', { class: 'hbtn hbtn-danger', type: 'button', text: 'DESCONECTAR CELULAR', hidden: true, onclick: async () => {
+      if (await ctx.act('/ponte/desparear', undefined, 'Desconectar o celular')) { qrBox.style.display = 'none'; atualizar(); }
+    } });
+    const teste = h('button', { class: 'hbtn', type: 'button', text: 'MANDAR AVISO DE TESTE', hidden: true, onclick: () =>
+      ctx.act('/ponte/aviso', { titulo: 'JARVIS', texto: 'Teste: o computador está falando com o seu celular.' }, 'Aviso de teste para o celular') });
+    body.append(
+      h('div', { class: 'group', style: 'margin-top:18px' }, h('div', { class: 'group-title', text: 'CELULAR' }),
+        h('div', { class: 'row' }, status),
+        h('div', { class: 'row', style: 'margin-top:10px' }, conectarBtn, teste, desligar),
+        qrBox, dica));
+    atualizar();
+    timer = setInterval(atualizar, 5000);
+    return () => clearInterval(timer);
+  }
+
   async function renderMemory(box) {
     box.replaceChildren(h('div', { class: 'group-title', text: 'MEMÓRIA DO JARVIS' }), h('p', { class: 'hint', text: 'Carregando…' }));
     let data = null;

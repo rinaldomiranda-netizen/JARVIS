@@ -187,7 +187,7 @@ jobs:
         run: python -m pytest -q
       - name: Gerar executável
         working-directory: desktop/agent
-        run: pyinstaller --noconfirm --clean --onefile --name JARVIS-Desktop --add-data "dashboard.html;." --add-data "ui;ui" --collect-submodules uvicorn --hidden-import psutil main.py
+        run: pyinstaller --noconfirm --clean --onefile --name JARVIS-Desktop --add-data "dashboard.html;." --add-data "ui;ui" --collect-submodules uvicorn --collect-submodules qrcode --hidden-import psutil --hidden-import ponte main.py
       - name: Montar pacote
         id: pacote
         shell: pwsh

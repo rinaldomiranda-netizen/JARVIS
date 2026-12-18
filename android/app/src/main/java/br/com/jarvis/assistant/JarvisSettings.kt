@@ -18,6 +18,7 @@ enum class JarvisTheme(val id: String, val label: String) {
 enum class JarvisMenu(val id: String, val label: String, val hint: String) {
     CONVERSA("conversa", "Conversa", "Falar e escrever para o JARVIS"),
     CONTROLE("controle", "Controle do celular", "Sessão, voltar, início, tocar e rolar"),
+    COMPUTADOR("computador", "Computador", "Ver e controlar o computador, dar ordens e receber avisos"),
     APPS("apps", "Abrir aplicativos", "Procurar e abrir apps instalados"),
     VISAO("visao", "Visão", "Ler a tela e usar a câmera"),
     LOCAL("local", "Localização e rotas", "GPS e rotas no mapa"),
@@ -80,7 +81,10 @@ object JarvisSettings {
             userName = p.getString("nome_usuario", "Rinaldo") ?: "Rinaldo",
             allowed = allowedIds?.mapNotNull(MobileAction::byId)?.toSet() ?: MobileAction.entries.toSet()
         )
-        menus.value = (menuIds?.mapNotNull { id -> JarvisMenu.entries.firstOrNull { it.id == id } }?.toSet() ?: JarvisMenu.entries.toSet()) + JarvisMenu.ALWAYS
+        // Menus que surgiram numa versão nova aparecem ligados, mesmo para quem já tinha escolhido os seus.
+        val conhecidos = p.getStringSet("menus_conhecidos", null) ?: JarvisMenu.entries.filter { it != JarvisMenu.COMPUTADOR }.map { it.id }.toSet()
+        val novos = JarvisMenu.entries.filter { it.id !in conhecidos }.toSet()
+        menus.value = (menuIds?.mapNotNull { id -> JarvisMenu.entries.firstOrNull { it.id == id } }?.toSet()?.plus(novos) ?: JarvisMenu.entries.toSet()) + JarvisMenu.ALWAYS
         geminiConfigured.value = SecretStore.has(context, GEMINI_SECRET)
     }
 
@@ -101,6 +105,7 @@ object JarvisSettings {
             .putString("nome_usuario", b.userName.take(40))
             .putStringSet("acoes", b.allowed.map { it.id }.toSet())
             .putStringSet("menus", (menus.value + JarvisMenu.ALWAYS).map { it.id }.toSet())
+            .putStringSet("menus_conhecidos", JarvisMenu.entries.map { it.id }.toSet())
             .apply()
     }
 

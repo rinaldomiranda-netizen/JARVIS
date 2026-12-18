@@ -127,3 +127,7 @@ Consulte:
 Ainda não definida. Não reutilize código de terceiros sem verificar licença, atribuições e compatibilidade.
 
 Desde a 0.4.7, no computador e no celular, o JARVIS usa a Pesquisa Google dentro do Gemini para responder o que muda (clima, notícias, cotações, jogos, preços, horários), pensa mais nas perguntas que pedem explicação ou conta, lembra até 20 falas da conversa e usa Aracaju (SE) como cidade padrão. Se a pesquisa for recusada, ele tenta de novo sem ela, sem deixar o usuário sem resposta.
+
+### Celular conectado ao computador (0.5.0)
+No computador: **SESSÃO › CONECTAR CELULAR (QR CODE)**. No celular: **Menu › Computador › LER QR CODE DO COMPUTADOR**. Depois disso o celular, em casa ou fora de casa, pode ver a tela do computador ao vivo, tocar (clique, duplo, direito), rolar, digitar, usar atalhos, mandar ordens ("Jarvis, no computador abre o RMD Móveis") e receber avisos do computador como notificação.
+Segurança: a chave do pareamento (256 bits) vai só pelo QR Code e fica no cofre do Windows e do Android. O caminho é um túnel HTTPS gratuito da Cloudflare (cloudflared, baixado na primeira vez); o endereço do túnel é publicado cifrado (AES-256-GCM) num canal aleatório do ntfy.sh. Cada pedido é assinado (HMAC-SHA256 com hora e número único; vale 2 minutos e não pode ser repetido). DESCONECTAR CELULAR no computador apaga a chave na hora. Outros programas do computador podem mandar avisos ao celular pela rota local `POST /ponte/aviso`.

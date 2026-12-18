@@ -1,0 +1,288 @@
+package br.com.jarvis.assistant
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import br.com.jarvis.assistant.core.Ponte
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/**
+ * Ligação do JARVIS do celular com o JARVIS do computador (em casa e fora de casa).
+ * O pareamento vem do QR Code do computador; a chave fica no cofre do Android.
+ */
+object PcBridge {
+    private const val SEGREDO = "ponte_pc"
+    private const val NTFY = "https://ntfy.sh"
+    private const val CANAL_AVISOS = "jarvis_avisos_pc"
+    private val io = Executors.newFixedThreadPool(3)
+    private val main = Handler(Looper.getMainLooper())
+
+    enum class Estado(val label: String) { SEM_PAR("Nenhum computador conectado"), PROCURANDO("Procurando o computador…"),
+        ONLINE("Computador online"), OFFLINE("Computador desligado ou sem internet") }
+
+    val estado = mutableStateOf(Estado.SEM_PAR)
+    val nome = mutableStateOf("")
+    val tela = mutableStateOf<Bitmap?>(null)
+    val ultimaResposta = mutableStateOf("")
+    val confirmar = mutableStateOf<String?>(null)
+    val avisos = mutableStateListOf<String>()
+    val erro = mutableStateOf("")
+    @Volatile private var endereco: String? = null
+    @Volatile private var par: Ponte.Pareamento? = null
+
+    fun pareamento(context: Context): Ponte.Pareamento? {
+        par?.let { return it }
+        return Ponte.Pareamento.ler(SecretStore.read(context, SEGREDO))?.also { par = it; nome.value = it.nome }
+    }
+
+    fun conectado(context: Context) = pareamento(context) != null
+
+    /** Guarda o pareamento lido do QR Code. */
+    fun parear(context: Context, qr: String): Boolean {
+        val p = Ponte.lerQr(qr) ?: return false
+        SecretStore.save(context, SEGREDO, p.guardar())
+        par = p; endereco = null; nome.value = p.nome
+        prefs(context).edit().remove("ultimo_aviso").apply()
+        JarvisSession.record("Computador conectado: ${p.nome}", true)
+        agendarAvisos(context)
+        procurar(context)
+        return true
+    }
+
+    fun desconectar(context: Context) {
+        SecretStore.delete(context, SEGREDO)
+        par = null; endereco = null; tela.value = null; nome.value = ""
+        estado.value = Estado.SEM_PAR
+        WorkManager.getInstance(context).cancelUniqueWork("avisos_pc")
+        JarvisSession.record("Computador desconectado", true)
+    }
+
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("jarvis_ponte", Context.MODE_PRIVATE)
+
+    // ------------------------------------------------------------ rede
+    private fun abrir(url: String, metodo: String = "GET", corpo: ByteArray? = null, cab: Map<String, String> = emptyMap(), tempo: Int = 20_000): Pair<Int, ByteArray> {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = metodo
+        c.connectTimeout = tempo; c.readTimeout = tempo
+        c.setRequestProperty("User-Agent", "JARVIS-Android")
+        cab.forEach { (k, v) -> c.setRequestProperty(k, v) }
+        if (corpo != null) { c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.outputStream.use { it.write(corpo) } }
+        val code = c.responseCode
+        val dados = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes() } ?: ByteArray(0)
+        c.disconnect()
+        return code to dados
+    }
+
+    private fun lerCanal(p: Ponte.Pareamento, desde: String): List<Ponte.Mensagem> {
+        val (code, dados) = abrir("$NTFY/${p.canal}/json?poll=1&since=${URLEncoder.encode(desde, "UTF-8")}")
+        if (code !in 200..299) throw IllegalStateException("canal respondeu $code")
+        return Ponte.lerCanal(p.chave, String(dados, Charsets.UTF_8))
+    }
+
+    /** Pedido assinado ao computador. Se o endereço mudou (PC reiniciou), procura de novo e repete uma vez. */
+    private fun pedir(context: Context, metodo: String, caminho: String, corpo: JSONObject? = null, tempo: Int = 30_000): Pair<Int, ByteArray> {
+        val p = pareamento(context) ?: throw IllegalStateException("sem pareamento")
+        repeat(2) { tentativa ->
+            val base = endereco ?: descobrir(p) ?: throw IllegalStateException("computador não encontrado")
+            val bytes = corpo?.toString()?.toByteArray(Charsets.UTF_8) ?: ByteArray(0)
+            val h = Ponte.assinar(p.chave, metodo, caminho, bytes)
+            try {
+                val r = abrir(base + caminho, metodo, if (corpo != null) bytes else null,
+                    mapOf("X-J-Ts" to h.ts, "X-J-Nonce" to h.nonce, "X-J-Sig" to h.sig), tempo)
+                if (r.first == 530 || r.first == 502 || r.first == 404) { endereco = null; if (tentativa == 0) return@repeat }
+                main.post { estado.value = Estado.ONLINE }
+                return r
+            } catch (e: java.io.IOException) {
+                endereco = null
+                if (tentativa == 1) throw e
+            }
+        }
+        throw IllegalStateException("computador não respondeu")
+    }
+
+    private fun descobrir(p: Ponte.Pareamento): String? {
+        val url = Ponte.ultimoEndereco(lerCanal(p, "12h"))
+        endereco = url
+        return url
+    }
+
+    private fun <T> emSegundoPlano(trabalho: () -> T, pronto: (Result<T>) -> Unit) {
+        io.execute {
+            val r = runCatching(trabalho)
+            main.post { pronto(r) }
+        }
+    }
+
+    fun procurar(context: Context, depois: (() -> Unit)? = null) {
+        val app = context.applicationContext
+        if (!conectado(app)) { estado.value = Estado.SEM_PAR; return }
+        estado.value = Estado.PROCURANDO
+        emSegundoPlano({
+            endereco = null
+            val (code, dados) = pedir(app, "GET", "/p/estado", tempo = 15_000)
+            if (code != 200) throw IllegalStateException(String(dados))
+            JSONObject(String(dados))
+        }) { r ->
+            r.onSuccess { estado.value = Estado.ONLINE; nome.value = it.optString("nome", nome.value); erro.value = "" }
+                .onFailure { estado.value = Estado.OFFLINE; erro.value = motivo(it) }
+            depois?.invoke()
+        }
+    }
+
+    private fun motivo(e: Throwable): String = when {
+        e.message?.contains("não encontrado") == true -> "O computador ainda não publicou o endereço. Abra o JARVIS no computador."
+        e is java.net.UnknownHostException -> "Sem internet no celular ou o computador está desligado."
+        e is java.net.SocketTimeoutException -> "O computador demorou para responder."
+        else -> e.message?.take(160) ?: "Falha na ligação."
+    }
+
+    /** Pega a imagem da tela do computador. */
+    fun atualizarTela(context: Context, largura: Int = 1280, pronto: (() -> Unit)? = null) {
+        val app = context.applicationContext
+        emSegundoPlano({
+            val (code, dados) = pedir(app, "GET", "/p/tela?largura=$largura&qualidade=55")
+            if (code != 200) throw IllegalStateException("tela: $code")
+            BitmapFactory.decodeByteArray(dados, 0, dados.size)
+        }) { r ->
+            r.onSuccess { tela.value = it; erro.value = "" }.onFailure { erro.value = motivo(it); estado.value = Estado.OFFLINE }
+            pronto?.invoke()
+        }
+    }
+
+    private fun acao(context: Context, caminho: String, corpo: JSONObject, rotulo: String, depois: ((Boolean) -> Unit)? = null) {
+        val app = context.applicationContext
+        emSegundoPlano({
+            val (code, dados) = pedir(app, "POST", caminho, corpo)
+            if (code != 200) throw IllegalStateException(runCatching { JSONObject(String(dados)).optString("detail") }.getOrNull() ?: "erro $code")
+        }) { r ->
+            r.onSuccess { JarvisAssistant.result.value = "✓ Computador: $rotulo" }
+                .onFailure { erro.value = motivo(it); JarvisAssistant.result.value = "✕ Computador: ${motivo(it)}" }
+            depois?.invoke(r.isSuccess)
+        }
+    }
+
+    fun clicar(context: Context, x: Float, y: Float, botao: String = "left", cliques: Int = 1) =
+        acao(context, "/p/clique", JSONObject().put("x", x.toDouble()).put("y", y.toDouble()).put("botao", botao).put("cliques", cliques), "clique") {
+            if (it) main.postDelayed({ atualizarTela(context) }, 500)
+        }
+
+    fun rolar(context: Context, cliques: Int) = acao(context, "/p/rolar", JSONObject().put("cliques", cliques), "rolar") {
+        if (it) main.postDelayed({ atualizarTela(context) }, 400)
+    }
+
+    fun digitar(context: Context, texto: String) = acao(context, "/p/digitar", JSONObject().put("texto", texto), "texto digitado") {
+        if (it) main.postDelayed({ atualizarTela(context) }, 500)
+    }
+
+    fun tecla(context: Context, teclas: List<String>, rotulo: String) = acao(context, "/p/tecla", JSONObject().put("teclas", JSONArray(teclas)), rotulo) {
+        if (it) main.postDelayed({ atualizarTela(context) }, 500)
+    }
+
+    /** Ordem em português para o computador (o JARVIS de lá entende e faz). */
+    fun ordem(context: Context, texto: String, resposta: (Result<String>) -> Unit) {
+        val app = context.applicationContext
+        emSegundoPlano({
+            val (code, dados) = pedir(app, "POST", "/p/ordem", JSONObject().put("texto", texto), tempo = 60_000)
+            val o = JSONObject(String(dados, Charsets.UTF_8))
+            if (code != 200) throw IllegalStateException(o.optString("detail", "erro $code"))
+            o
+        }) { r ->
+            r.onSuccess { o ->
+                confirmar.value = o.optString("confirmar").takeIf { it.isNotBlank() }
+                ultimaResposta.value = o.optString("resposta")
+                resposta(Result.success(o.optString("resposta")))
+                if (o.optBoolean("feito")) main.postDelayed({ atualizarTela(app) }, 1200)
+            }.onFailure { resposta(Result.failure(IllegalStateException(motivo(it)))) }
+        }
+    }
+
+    fun confirmarPendente(context: Context, sim: Boolean, resposta: (String) -> Unit) {
+        val id = confirmar.value ?: return
+        confirmar.value = null
+        if (!sim) { resposta("Cancelado no computador."); return }
+        val app = context.applicationContext
+        emSegundoPlano({
+            val (code, dados) = pedir(app, "POST", "/p/confirmar", JSONObject().put("id", id))
+            val o = JSONObject(String(dados, Charsets.UTF_8))
+            if (code != 200) throw IllegalStateException(o.optString("detail", "erro $code"))
+            o.optString("resposta", "Feito.")
+        }) { r -> resposta(r.getOrElse { motivo(it) }) }
+    }
+
+    // ------------------------------------------------------------ avisos do computador
+    fun agendarAvisos(context: Context) {
+        val req = PeriodicWorkRequestBuilder<AvisosWorker>(15, TimeUnit.MINUTES)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork("avisos_pc", ExistingPeriodicWorkPolicy.KEEP, req)
+    }
+
+    /** Busca avisos novos no canal e mostra como notificação. Também atualiza o endereço do PC. */
+    fun buscarAvisos(context: Context): Int {
+        val app = context.applicationContext
+        val p = pareamento(app) ?: return 0
+        val pr = prefs(app)
+        val desde = pr.getString("ultimo_aviso", null) ?: "1h"
+        val msgs = lerCanal(p, desde)
+        Ponte.ultimoEndereco(msgs)?.let { endereco = it }
+        val novos = msgs.filter { it.tipo == "aviso" }
+        novos.forEach { m ->
+            val titulo = m.dados.optString("titulo", "JARVIS")
+            val texto = m.dados.optString("texto")
+            notificar(app, titulo, texto, m.id.hashCode())
+            main.post { avisos.add(0, "$titulo: $texto"); while (avisos.size > 20) avisos.removeAt(avisos.lastIndex) }
+        }
+        msgs.lastOrNull()?.let { pr.edit().putString("ultimo_aviso", it.id).apply() }
+        return novos.size
+    }
+
+    fun buscarAvisosAgora(context: Context) {
+        if (!conectado(context)) return
+        io.execute { runCatching { buscarAvisos(context) } }
+    }
+
+    private fun notificar(context: Context, titulo: String, texto: String, id: Int) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CANAL_AVISOS) == null) {
+            nm.createNotificationChannel(NotificationChannel(CANAL_AVISOS, "Avisos do computador", NotificationManager.IMPORTANCE_HIGH))
+        }
+        val abrir = PendingIntent.getActivity(context, 7, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(context, CANAL_AVISOS)
+            .setSmallIcon(android.R.drawable.stat_notify_more)
+            .setContentTitle(titulo.ifBlank { "JARVIS" }).setContentText(texto)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
+            .setAutoCancel(true).setContentIntent(abrir)
+            .setPriority(NotificationCompat.PRIORITY_HIGH).build()
+        runCatching { NotificationManagerCompat.from(context).notify(id, n) }
+    }
+}
+
+/** Trabalho periódico do Android que busca os avisos do computador mesmo com o JARVIS fechado. */
+class AvisosWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = runCatching { PcBridge.buscarAvisos(applicationContext) }
+        .fold({ Result.success() }, { Result.retry() })
+}

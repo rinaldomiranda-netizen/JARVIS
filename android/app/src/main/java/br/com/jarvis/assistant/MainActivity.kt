@@ -41,6 +41,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MonitorHeart
@@ -101,6 +102,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // A escuta contínua só funciona com a tela do JARVIS aberta.
         if (JarvisSettings.continuousListening.value) JarvisListener.start(this)
+        PcBridge.buscarAvisosAgora(this)
     }
 
     override fun onPause() {
@@ -124,6 +126,7 @@ enum class Screen(val title: String, val menu: JarvisMenu?, val icon: ImageVecto
     INICIO("Conversa", JarvisMenu.CONVERSA, Icons.AutoMirrored.Filled.Chat),
     MENU("Menu", null, Icons.Filled.Menu),
     CONTROLE("Controle do celular", JarvisMenu.CONTROLE, Icons.Filled.PhoneAndroid),
+    COMPUTADOR("Computador", JarvisMenu.COMPUTADOR, Icons.Filled.Computer),
     APPS("Abrir aplicativos", JarvisMenu.APPS, Icons.Filled.Apps),
     VISAO("Visão", JarvisMenu.VISAO, Icons.Filled.Visibility),
     LOCAL("Localização e rotas", JarvisMenu.LOCAL, Icons.Filled.Place),
@@ -263,6 +266,7 @@ private fun JarvisApp() {
                                 else -> ScrollScreen(screen) {
                                     when (screen) {
                                         Screen.CONTROLE -> ControlScreen(env)
+                                        Screen.COMPUTADOR -> ComputerScreen(env)
                                         Screen.APPS -> AppsScreen(env)
                                         Screen.VISAO -> VisionScreen(env)
                                         Screen.LOCAL -> LocationScreen(env)
