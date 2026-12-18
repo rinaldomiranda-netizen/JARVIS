@@ -5,11 +5,17 @@ on:
     branches: [main]
     paths:
       - "desktop/**"
+      - "!**/*.md"
       - ".github/workflows/desktop.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# Economia de minutos: se chegar um envio novo, cancela a checagem antiga que ainda estava rodando.
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test-windows:

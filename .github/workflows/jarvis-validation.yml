@@ -1,12 +1,8 @@
 name: JARVIS validation
 
+# Economia de minutos: não roda mais a cada envio (repetia o que android.yml e desktop.yml já fazem,
+# inclusive no Windows, que custa o dobro). Roda em pull request ou manualmente.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "android/**"
-      - "desktop/**"
-      - ".github/workflows/**"
   pull_request:
     branches: [main]
     paths:

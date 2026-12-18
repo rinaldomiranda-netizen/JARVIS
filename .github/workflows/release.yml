@@ -17,8 +17,8 @@ on:
   push:
     branches: [main]
     paths:
-      - "android/**"
-      - "desktop/**"
+      - "android/app/build.gradle.kts"
+      - "desktop/agent/main.py"
       - ".github/workflows/release.yml"
 
 permissions:
@@ -38,10 +38,32 @@ jobs:
     outputs:
       ok: ${{ steps.segredo.outputs.ok }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            android/app/build.gradle.kts
+            desktop/agent/main.py
+          sparse-checkout-cone-mode: false
       - id: segredo
         env:
           SENHA: ${{ secrets.JARVIS_RELEASE_SENHA }}
+          EVENTO: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # Economia de minutos: só monta e publica quando o número da versão subiu
+          # (no celular ou no computador). Publicação manual (workflow_dispatch) sempre roda.
+          code=$(grep -oP 'versionCode\s*=\s*\K[0-9]+' android/app/build.gradle.kts | head -1)
+          desk=$(grep -oP 'APP_VERSION = "\K[^"]+' desktop/agent/main.py | head -1)
+          # Pela API (sem o cache de alguns minutos do raw.githubusercontent.com).
+          pub=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/${ATUALIZACOES_REPO}/contents/versao.json" || echo '{}')
+          pubcode=$(echo "$pub" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("android",{}).get("versionCode",0))' 2>/dev/null || echo 0)
+          pubdesk=$(echo "$pub" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("versao",""))' 2>/dev/null || echo "")
+          echo "celular: $code (publicado $pubcode) / computador: $desk (publicado $pubdesk)"
+          if [ "$EVENTO" != "workflow_dispatch" ] && [ "$code" -le "$pubcode" ] && [ "$desk" = "$pubdesk" ]; then
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "### Nada publicado: a versão não mudou (economia de minutos). Suba versionCode ou APP_VERSION para publicar." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if [ "${#SENHA}" -ge 8 ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else

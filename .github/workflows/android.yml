@@ -5,11 +5,13 @@ on:
     branches: [main]
     paths:
       - "android/**"
+      - "!**/*.md"
       - ".github/workflows/android.yml"
   pull_request:
     branches: [main]
     paths:
       - "android/**"
+      - "!**/*.md"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
