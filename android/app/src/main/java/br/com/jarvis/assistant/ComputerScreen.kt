@@ -75,7 +75,7 @@ fun ComputerScreen(env: JarvisEnv) {
     if (!conectado) {
         JCard {
             Text("Conectar ao computador", color = p.text, fontWeight = FontWeight.Bold)
-            BodyText("1. No computador, abra o JARVIS › SESSÃO › CONECTAR CELULAR (QR CODE).")
+            BodyText("1. No computador, abra o JARVIS › botão CELULAR › CONECTAR CELULAR (QR CODE).")
             BodyText("2. Aqui, toque em LER QR CODE e aponte para a tela do computador.")
             BodyText("Depois disso funciona em casa e fora de casa, pela internet, com tudo cifrado. Só este celular passa a mandar no computador.")
             BigButton("LER QR CODE DO COMPUTADOR", "btn_pc_qr") { lerQr() }
@@ -98,6 +98,25 @@ fun ComputerScreen(env: JarvisEnv) {
             style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
         if (PcBridge.erro.value.isNotBlank() && estado != PcBridge.Estado.ONLINE) BodyText(PcBridge.erro.value)
         BigButton("PROCURAR O COMPUTADOR", "btn_pc_find", outlined = true) { PcBridge.procurar(context) }
+    }
+
+    SectionLabel("CASA")
+    LaunchedEffect(estado) { if (estado == PcBridge.Estado.ONLINE) PcBridge.atualizarCasa(context) }
+    JCard {
+        BodyText("Luzes da sua casa, pela central ligada ao computador. Por voz: “apaga as luzes”, “acende a luz da sala”, “o que está aceso?”.")
+        if (PcBridge.casaEstado.value.isNotBlank()) Text(PcBridge.casaEstado.value, Modifier.testTag("txt_casa_state"), color = p.text,
+            style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+        PcBridge.casa.forEach { luz ->
+            BigButton((if (luz.ligado) "💡 " else "○ ") + luz.nome.uppercase() + if (!luz.disponivel) " · SEM RESPOSTA" else if (luz.ligado) " · ACESA" else " · APAGADA",
+                "btn_casa_" + luz.id.substringAfterLast('_'), enabled = luz.disponivel, outlined = !luz.ligado) {
+                PcBridge.comandarCasa(context, luz.id, "alternar")
+            }
+        }
+        if (PcBridge.casa.isNotEmpty()) {
+            BigButton("ACENDER TODAS", "btn_casa_on", outlined = true) { PcBridge.comandarCasa(context, "todas", "ligar") }
+            BigButton("APAGAR TODAS", "btn_casa_off", outlined = true) { PcBridge.comandarCasa(context, "todas", "desligar") }
+        }
+        BigButton("ATUALIZAR A CASA", "btn_casa_refresh", outlined = true) { PcBridge.atualizarCasa(context) }
     }
 
     SectionLabel("ORDEM PARA O COMPUTADOR")

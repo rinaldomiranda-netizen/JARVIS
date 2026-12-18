@@ -10,6 +10,8 @@ export const ICONS = {
   web: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18',
   sessao: 'M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0',
   celular: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2',
+  casa: 'M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-5h4v5',
+  luz: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z',
   ajustes: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4',
   folder: 'M3 6h6l2 2h10v11H3z',
   file: 'M6 3h9l4 4v14H6zM15 3v4h4',
@@ -49,7 +51,8 @@ export const MODULE_LIST = [
   { id: 'programas', label: 'PROGRAMAS', angle: 325, title: 'PROGRAMAS PERMITIDOS' },
   { id: 'web', label: 'WEB', angle: 0, title: 'WEB · ENDEREÇOS E PESQUISA' },
   { id: 'sessao', label: 'SESSÃO', angle: 35, title: 'SESSÃO · SEGURANÇA' },
-  { id: 'celular', label: 'CELULAR', angle: 90, title: 'CELULAR · CONECTAR O JARVIS DO CELULAR', wide: true },
+  { id: 'casa', label: 'CASA', angle: 110, title: 'CASA · LUZES DA AUTOMAÇÃO RESIDENCIAL', wide: true },
+  { id: 'celular', label: 'CELULAR', angle: 70, title: 'CELULAR · CONECTAR O JARVIS DO CELULAR', wide: true },
 ];
 
 function h(tag, props = {}, ...children) {
@@ -89,7 +92,7 @@ const ACTION_LABELS = {
   digitar: 'Digitar textos', atalho: 'Apertar atalhos de teclado', rolar: 'Rolar a página',
   pastas: 'Abrir pastas', capturar_tela: 'Capturar a tela',
 };
-const MODULE_LABELS = { visao: 'Visão', controle: 'Controle', arquivos: 'Arquivos', programas: 'Programas', web: 'Web', sessao: 'Sessão', ajustes: 'Ajustes', celular: 'Celular' };
+const MODULE_LABELS = { visao: 'Visão', controle: 'Controle', arquivos: 'Arquivos', programas: 'Programas', web: 'Web', sessao: 'Sessão', ajustes: 'Ajustes', celular: 'Celular', casa: 'Casa' };
 
 export function createModules(ctx) {
   const orbit = document.getElementById('orbit');
@@ -338,6 +341,9 @@ export function createModules(ctx) {
     celular(body) {
       return renderCelular(body);
     },
+    casa(body) {
+      return renderCasa(body);
+    },
     sessao(body) {
       const info = ctx.session();
       const line = (label, value) => h('div', { class: 'row' }, h('span', { class: 'group-title', style: 'margin:0;min-width:180px', text: label }), h('span', { class: 'readout', text: value }));
@@ -491,6 +497,56 @@ export function createModules(ctx) {
         qrBox, dica));
     atualizar();
     timer = setInterval(atualizar, 5000);
+    return () => clearInterval(timer);
+  }
+
+  function renderCasa(body) {
+    const status = h('span', { class: 'readout', text: 'verificando a central…' });
+    const grade = h('div', { class: 'casa-grade' });
+    const dica = h('p', { class: 'hint', text: 'Toque numa luz para acender ou apagar. Por voz: "JARVIS, apaga as luzes", "acende a luz da sala", "o que está aceso?". No celular: Menu › Computador › CASA.' });
+    let timer = null;
+    let ocupado = false;
+    function desenhar(e) {
+      if (!e.ligada) {
+        status.textContent = 'CASA AINDA NÃO LIGADA AO JARVIS (falta a chave da central)';
+        grade.replaceChildren();
+        return;
+      }
+      if (!e.online) {
+        status.textContent = 'CENTRAL DA CASA SEM RESPOSTA · ' + (e.motivo || '') + ' · tentando de novo';
+        grade.replaceChildren();
+        return;
+      }
+      const acesos = e.dispositivos.filter(d => d.ligado).length;
+      status.textContent = 'CENTRAL ONLINE · ' + (acesos ? acesos + ' ACESO' + (acesos > 1 ? 'S' : '') : 'TUDO APAGADO');
+      grade.replaceChildren(...e.dispositivos.map(d => h('button', {
+        class: 'casa-luz' + (d.ligado ? ' on' : '') + (d.disponivel ? '' : ' off-line'), type: 'button', disabled: !d.disponivel,
+        'aria-pressed': String(d.ligado), 'aria-label': (d.ligado ? 'Apagar ' : 'Acender ') + d.nome,
+        onclick: () => comandar('/casa/comando', { id: d.id, acao: 'alternar' }, (d.ligado ? 'Apagar ' : 'Acender ') + d.nome),
+      }, icon(ICONS.luz), h('span', { class: 'casa-nome', text: d.nome }),
+         h('span', { class: 'casa-sub', text: (d.comodo && d.comodo !== d.nome ? d.comodo + ' · ' : '') + (d.disponivel ? (d.ligado ? 'ACESA' : 'APAGADA') : 'SEM RESPOSTA') }))));
+    }
+    async function atualizar() {
+      if (ocupado) return;
+      const r = await ctx.call('/casa', { label: 'Estado da casa', kind: 'background' });
+      if (r) desenhar(await r.json());
+    }
+    async function comandar(caminho, corpo, rotulo) {
+      ocupado = true;
+      try {
+        const r = await ctx.call(caminho, { method: 'POST', body: corpo, label: rotulo, kind: 'action' });
+        if (r) { desenhar(await r.json()); ctx.log(rotulo + ': feito.', 'ok'); }
+      } finally { ocupado = false; }
+    }
+    body.append(
+      h('div', { class: 'group', style: 'margin-top:6px' }, h('div', { class: 'group-title', text: 'CASA' }),
+        h('div', { class: 'row' }, status),
+        h('div', { class: 'row', style: 'margin-top:10px' },
+          h('button', { class: 'hbtn hbtn-prime', type: 'button', text: 'ACENDER TODAS', onclick: () => comandar('/casa/todas', { acao: 'ligar' }, 'Acender todas as luzes') }),
+          h('button', { class: 'hbtn', type: 'button', text: 'APAGAR TODAS', onclick: () => comandar('/casa/todas', { acao: 'desligar' }, 'Apagar todas as luzes') })),
+        grade, dica));
+    atualizar();
+    timer = setInterval(atualizar, 4000);
     return () => clearInterval(timer);
   }
 

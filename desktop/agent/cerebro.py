@@ -27,7 +27,7 @@ PROGRAMAS = {"notepad": "Bloco de Notas", "calculator": "Calculadora", "explorer
 PASTAS = {"documentos": ("Documents", "Documentos"), "downloads": ("Downloads", "Downloads"),
           "area_de_trabalho": ("Desktop", "Área de Trabalho"), "imagens": ("Pictures", "Imagens"),
           "musicas": ("Music", "Músicas"), "videos": ("Videos", "Vídeos"), "usuario": (".", "pasta do usuário")}
-MODULOS = ("visao", "controle", "arquivos", "programas", "web", "sessao", "ajustes", "celular")
+MODULOS = ("visao", "controle", "arquivos", "programas", "web", "sessao", "ajustes", "celular", "casa")
 TECLAS_SENSIVEIS = {"enter", "delete", "backspace"}
 TIPOS = ("nenhuma", "abrir_programa", "abrir_site", "pesquisar", "digitar", "atalho", "rolar", "pastas",
          "capturar_tela", "abrir_modulo")

@@ -80,16 +80,17 @@ object JarvisAssistant {
             }
         }
         // "Jarvis, no computador abre o RMD Móveis" → ordem para o JARVIS do computador.
-        br.com.jarvis.assistant.core.Ponte.ordemParaComputador(text)?.let { ordem ->
+        val paraCasa = br.com.jarvis.assistant.core.Ponte.falaDeCasa(text) && PcBridge.conectado(app)
+        (if (paraCasa) text else br.com.jarvis.assistant.core.Ponte.ordemParaComputador(text))?.let { ordem ->
             if (!PcBridge.conectado(app)) {
                 say(app, "Ainda não estou conectado ao computador, ${title()}. Abra o menu Computador e leia o QR Code.", spoken)
                 return
             }
             thinking.value = true
-            result.value = "… Falando com o computador"
+            result.value = if (paraCasa) "… Falando com a casa" else "… Falando com o computador"
             PcBridge.ordem(app, ordem) { r ->
                 thinking.value = false
-                r.onSuccess { fala -> result.value = "✓ Computador: $fala"; say(app, fala, spoken) }
+                r.onSuccess { fala -> result.value = (if (paraCasa) "✓ Casa: " else "✓ Computador: ") + fala; say(app, fala, spoken); if (paraCasa) PcBridge.atualizarCasa(app) }
                     .onFailure { e -> result.value = "✕ Computador: ${e.message}"; add(Kind.WARNING, e.message ?: "Falhou."); if (spoken) JarvisSpeaker.speak(app, e.message ?: "Falhou.") }
             }
             return

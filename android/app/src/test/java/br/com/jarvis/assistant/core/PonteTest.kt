@@ -1,6 +1,7 @@
 package br.com.jarvis.assistant.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -46,5 +47,17 @@ class PonteTest {
         assertEquals("pesquisa previsão do tempo", Ponte.ordemParaComputador("no PC, pesquisa previsão do tempo."))
         assertEquals("abre o Excel", Ponte.ordemParaComputador("abre o Excel no computador"))
         assertNull(Ponte.ordemParaComputador("abre o WhatsApp"))
+    }
+
+    @Test
+    fun falaDeCasaReconheceLuzesENaoConfundeLanterna() {
+        assertTrue(Ponte.falaDeCasa("Jarvis, apaga as luzes"))
+        assertTrue(Ponte.falaDeCasa("acende a luz da sala"))
+        assertTrue(Ponte.falaDeCasa("desliga a lâmpada da cozinha"))
+        assertTrue(Ponte.falaDeCasa("o que está aceso?"))
+        assertTrue(Ponte.falaDeCasa("tem alguma luz acesa"))
+        assertFalse(Ponte.falaDeCasa("liga a lanterna"))
+        assertFalse(Ponte.falaDeCasa("abre o WhatsApp"))
+        assertFalse(Ponte.falaDeCasa("liga para a Marlene"))
     }
 }

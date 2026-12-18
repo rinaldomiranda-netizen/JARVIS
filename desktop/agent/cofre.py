@@ -28,7 +28,7 @@ SENHA_INICIAL = "1234"
 PBKDF2_ITERACOES = 200_000
 
 ACOES = ("abrir_programa", "abrir_site", "pesquisar", "digitar", "atalho", "rolar", "pastas", "capturar_tela")
-MODULOS = ("visao", "controle", "arquivos", "programas", "web", "sessao", "ajustes", "celular")
+MODULOS = ("visao", "controle", "arquivos", "programas", "web", "sessao", "ajustes", "celular", "casa")
 VOZES_GEMINI = ("Charon", "Orus", "Algenib", "Iapetus", "Alnilam", "Rasalgethi", "Schedar")
 
 AJUSTES_PADRAO = {

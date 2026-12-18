@@ -301,6 +301,13 @@ def executar_ordem(texto: str) -> dict:
     texto = re.sub(r"\s+", " ", str(texto or "")).strip()[:500]
     if not texto:
         raise HTTPException(422, "Ordem vazia.")
+    try:
+        da_casa = _main.casa.executar(_main.get_cofre(), texto)
+    except Exception:
+        da_casa = None
+    if da_casa:
+        _main_log("Celular: " + da_casa["resposta"])
+        return {"resposta": da_casa["resposta"], "feito": bool(da_casa.get("feito"))}
     norm = _normalizar(texto)
     m = ABRIR.match(norm)
     if m:
@@ -473,6 +480,22 @@ async def p_ordem(request: Request):
     corpo = await request.json()
     import anyio
     return await anyio.to_thread.run_sync(executar_ordem, str(corpo.get("texto", "")))
+
+
+@ponte.get("/p/casa")
+def p_casa():
+    return _main.casa.estado(_main.get_cofre())
+
+
+@ponte.post("/p/casa/comando")
+async def p_casa_comando(request: Request):
+    corpo = await request.json()
+    import anyio
+    if corpo.get("id") == "todas":
+        acao = _main.ComandoCasaTodas(acao=corpo.get("acao", ""))
+        return await anyio.to_thread.run_sync(lambda: _main.casa_todas(acao, _main.TOKEN))
+    pedido = _main.ComandoCasa(id=str(corpo.get("id", "")), acao=corpo.get("acao", ""))
+    return await anyio.to_thread.run_sync(lambda: _main.casa_comando(pedido, _main.TOKEN))
 
 
 @ponte.post("/p/confirmar")

@@ -31,9 +31,10 @@ import cerebro
 import cofre as cofre_mod
 import ponte
 import agenda
+import casa
 
 APP_NAME = "JARVIS Desktop Control"
-APP_VERSION = "0.5.3"
+APP_VERSION = "0.5.4"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("JARVIS_DESKTOP_PORT", "8765"))
 TOKEN = os.getenv("JARVIS_CONTROL_TOKEN", "")
@@ -682,6 +683,19 @@ def brain_conversar(body: PedidoCerebro, x_jarvis_token: str | None = Header(def
     # Tela recém-aberta (JARVIS reiniciado ou atualizado): continua a conversa guardada.
     if not historico:
         historico = memoria["conversa"]
+    # Casa (luzes): resolve aqui mesmo, rápido e sem depender da internet.
+    try:
+        da_casa = casa.executar(c, body.texto)
+    except Exception:
+        da_casa = None
+    if da_casa:
+        try:
+            c.registrar_conversa(body.texto, da_casa["resposta"])
+        except Exception:
+            pass
+        return {"resposta": da_casa["resposta"], "acao": None,
+                "confirmar": False, "origem": "casa", "modo_simples": False, "lembrou": "", "esqueceu": 0,
+                "agendado": None, "casa": da_casa.get("dispositivos")}
     try:
         dados = cerebro.conversar(body.texto, historico, c.ajustes(), c.ler_segredo(cerebro.NOME_CHAVE), ALLOWED_KEYS,
                                   memoria["fatos"])
@@ -828,6 +842,50 @@ def ponte_aviso(body: AvisoPonte, x_jarvis_token: str | None = Header(default=No
     """Outros programas do computador podem mandar avisos para o celular por aqui."""
     authorize(x_jarvis_token)
     return {"ok": ponte.avisar(body.titulo, body.texto)}
+
+
+# ---------------------------------------------------------------------------
+# Casa (Home Assistant do sistema RM Automação)
+class ComandoCasa(BaseModel):
+    id: str = Field(min_length=3, max_length=120, pattern=r"^(light|switch|fan)\.[a-z0-9_]+$")
+    acao: Literal["ligar", "desligar", "alternar"]
+
+
+class ComandoCasaTodas(BaseModel):
+    acao: Literal["ligar", "desligar"]
+
+
+@app.get("/casa")
+def casa_estado(x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    return casa.estado(get_cofre())
+
+
+def _casa_fazer(acao: str, alvos: list[str]) -> dict:
+    c = get_cofre()
+    try:
+        casa.comandar(c, acao, alvos)
+    except casa.CasaIndisponivel as erro:
+        raise HTTPException(503, f"A central da casa não respondeu ({erro}).") from None
+    except KeyError:
+        raise HTTPException(422, "Ação inválida.") from None
+    return casa.estado(c)
+
+
+@app.post("/casa/comando")
+def casa_comando(body: ComandoCasa, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    return _casa_fazer(body.acao, [body.id])
+
+
+@app.post("/casa/todas")
+def casa_todas(body: ComandoCasaTodas, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    est = casa.estado(get_cofre())
+    alvos = [d["id"] for d in est.get("dispositivos", []) if d["tipo"] == "luz"]
+    if not alvos:
+        raise HTTPException(503, "A central da casa não está respondendo.")
+    return _casa_fazer(body.acao, alvos)
 
 
 @app.post("/shutdown")

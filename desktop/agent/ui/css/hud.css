@@ -496,3 +496,17 @@ body.calm .gyro-ring, body.calm .atmos-floor, body.calm .screen-box::after { ani
 select.field { height: 36px; padding: 0 10px; background: rgba(0, 0, 0, .25); color: var(--ink); }
 select.field option { background: #04121c; color: #dff7ff; }
 html[data-theme="claro"] select.field option { background: #fff; color: #062033; }
+
+/* CASA: luzes da automação residencial */
+.casa-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 16px 0 8px; }
+.casa-luz { display: grid; justify-items: center; gap: 6px; padding: 16px 10px; border-radius: 14px; cursor: pointer;
+  background: linear-gradient(160deg, rgba(255,255,255,.04), rgba(0,0,0,.18)); border: 1px solid var(--line, rgba(120,200,255,.25));
+  color: var(--ink2); font: 12px "Share Tech Mono", monospace; letter-spacing: .1em; transition: transform .15s, box-shadow .25s, background .25s; }
+.casa-luz .ico { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .55; transition: opacity .25s, filter .25s; }
+.casa-luz:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 0 18px rgba(80,190,255,.25); }
+.casa-luz.on { background: linear-gradient(160deg, rgba(255,210,90,.28), rgba(255,160,40,.10)); border-color: rgba(255,205,90,.75);
+  color: #ffe3a3; box-shadow: 0 0 22px rgba(255,190,70,.35), inset 0 0 18px rgba(255,200,90,.15); }
+.casa-luz.on .ico { opacity: 1; filter: drop-shadow(0 0 8px rgba(255,200,80,.9)); }
+.casa-luz.off-line { opacity: .45; cursor: not-allowed; }
+.casa-nome { font-size: 14px; color: inherit; text-transform: uppercase; }
+.casa-sub { font-size: 10px; opacity: .75; }

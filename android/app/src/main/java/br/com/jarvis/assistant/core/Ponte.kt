@@ -116,4 +116,16 @@ object Ponte {
         ORDEM_FIM.find(t)?.let { return it.groupValues[1].trim().takeIf { s -> s.length >= 2 } }
         return null
     }
+
+    private val CASA_VERBO = Regex("\\b(acend\\w*|apag\\w*|lig(a|ar|ue|uem)|deslig\\w*)\\b")
+    private val CASA_COISA = Regex("\\b(luz|luzes|l[aâ]mpadas?|abajur|tomadas?|ventilador(es)?)\\b")
+    private val CASA_CONSULTA = Regex("\\b(o que|quais|qual|tem|ficou|alguma|algum|ainda)\\b.*\\bacess?[ao]s?\\b")
+
+    /** "Apaga as luzes", "acende a luz da sala", "o que está aceso?" → vai para a casa (pelo computador). */
+    fun falaDeCasa(fala: String): Boolean {
+        val t = java.text.Normalizer.normalize(fala.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+        if (Regex("\\b(lanterna|flash|tela|celular|telefone|wi-?fi|bluetooth)\\b").containsMatchIn(t)) return false
+        if (CASA_CONSULTA.containsMatchIn(t) && Regex("\\bacess?[ao]s?\\b").containsMatchIn(t)) return true
+        return CASA_VERBO.containsMatchIn(t) && (CASA_COISA.containsMatchIn(t) || Regex("\\b(casa toda|toda a casa|da casa)\\b").containsMatchIn(t))
+    }
 }

@@ -51,6 +51,9 @@ object PcBridge {
     val confirmar = mutableStateOf<String?>(null)
     val avisos = mutableStateListOf<String>()
     val erro = mutableStateOf("")
+    data class Luz(val id: String, val nome: String, val comodo: String, val ligado: Boolean, val disponivel: Boolean)
+    val casa = mutableStateListOf<Luz>()
+    val casaEstado = mutableStateOf("")
     @Volatile private var endereco: String? = null
     @Volatile private var par: Ponte.Pareamento? = null
 
@@ -222,6 +225,41 @@ object PcBridge {
                 if (o.optBoolean("feito")) main.postDelayed({ atualizarTela(app) }, 1200)
             }.onFailure { resposta(Result.failure(IllegalStateException(motivo(it)))) }
         }
+    }
+
+    // ------------------------------------------------------------ casa (luzes), pelo computador
+    private fun lerCasa(o: JSONObject) {
+        casa.clear()
+        val arr = o.optJSONArray("dispositivos") ?: JSONArray()
+        for (i in 0 until arr.length()) {
+            val d = arr.getJSONObject(i)
+            casa.add(Luz(d.optString("id"), d.optString("nome"), d.optString("comodo"), d.optBoolean("ligado"), d.optBoolean("disponivel", true)))
+        }
+        casaEstado.value = when {
+            !o.optBoolean("ligada") -> "A casa ainda não está ligada ao JARVIS do computador."
+            !o.optBoolean("online") -> "A central da casa não respondeu (${o.optString("motivo")})."
+            else -> o.optString("resumo")
+        }
+    }
+
+    fun atualizarCasa(context: Context) {
+        val app = context.applicationContext
+        emSegundoPlano({
+            val (code, dados) = pedir(app, "GET", "/p/casa", tempo = 20_000)
+            if (code != 200) throw IllegalStateException("casa: $code")
+            JSONObject(String(dados, Charsets.UTF_8))
+        }) { r -> r.onSuccess { lerCasa(it) }.onFailure { casaEstado.value = motivo(it) } }
+    }
+
+    /** id de uma luz, ou "todas"; acao = ligar, desligar ou alternar. */
+    fun comandarCasa(context: Context, id: String, acao: String) {
+        val app = context.applicationContext
+        emSegundoPlano({
+            val (code, dados) = pedir(app, "POST", "/p/casa/comando", JSONObject().put("id", id).put("acao", acao), tempo = 20_000)
+            val o = JSONObject(String(dados, Charsets.UTF_8))
+            if (code != 200) throw IllegalStateException(o.optString("detail", "erro $code"))
+            o
+        }) { r -> r.onSuccess { lerCasa(it) }.onFailure { casaEstado.value = motivo(it) } }
     }
 
     fun confirmarPendente(context: Context, sim: Boolean, resposta: (String) -> Unit) {
