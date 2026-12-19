@@ -226,6 +226,16 @@ $('btn-yes').addEventListener('click', () => ponte.confirmar(true));
 $('btn-no').addEventListener('click', () => ponte.confirmar(false));
 setTimeout(() => reactor.ignite && reactor.ignite(), 200);
 if (window.JarvisTablet && window.JarvisTablet.pronto) window.JarvisTablet.pronto();
+// Registro técnico do painel (vai só para o registro do Android, para achar defeitos de tela).
+setTimeout(() => {
+  try {
+    const r = el => { const b = el.getBoundingClientRect(); const cs = getComputedStyle(el); return `${Math.round(b.x)},${Math.round(b.y)},${Math.round(b.width)}x${Math.round(b.height)} op=${cs.opacity} vis=${cs.visibility} cor=${cs.color}`; };
+    const sheets = [...document.styleSheets].map(s => { let n = -1; try { n = s.cssRules.length; } catch {} return (s.href || 'inline').split('/').pop() + ':' + n; }).join(' ');
+    const mid = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    const msg = `painel: ${innerWidth}x${innerHeight} dpr=${devicePixelRatio} tema=${document.documentElement.dataset.theme} css=[${sheets}] fundo=${getComputedStyle(document.body).backgroundImage.slice(0, 80)} hud=${r(hud)} nome=${r(document.querySelector('.ident-name'))} centro=${mid && (mid.id || mid.className)} escuro=${matchMedia('(prefers-color-scheme: dark)').matches} ua=${navigator.userAgent.slice(-60)}`;
+    if (window.JarvisTablet && window.JarvisTablet.erro) window.JarvisTablet.erro(msg); else console.log(msg);
+  } catch (e) { if (window.JarvisTablet) window.JarvisTablet.erro('diag: ' + e); }
+}, 3000);
 
 // ---------------- demonstração (só no navegador, sem o aplicativo) ----------------
 function demoBridge() {

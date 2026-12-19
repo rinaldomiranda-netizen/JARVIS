@@ -266,6 +266,14 @@ fun TabletHudScreen(env: JarvisEnv) {
             if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.ALGORITHMIC_DARKENING)) {
                 androidx.webkit.WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, false)
             }
+            // Androids 10 a 12 (e o "forçar modo escuro" das opções do desenvolvedor) apagam as cores do painel.
+            if (android.os.Build.VERSION.SDK_INT >= 29) isForceDarkAllowed = false
+            @Suppress("DEPRECATION")
+            if (android.os.Build.VERSION.SDK_INT in 29..32) settings.forceDark = android.webkit.WebSettings.FORCE_DARK_OFF
+            @Suppress("DEPRECATION")
+            if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.FORCE_DARK)) {
+                androidx.webkit.WebSettingsCompat.setForceDark(settings, androidx.webkit.WebSettingsCompat.FORCE_DARK_OFF)
+            }
             isVerticalScrollBarEnabled = false
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
