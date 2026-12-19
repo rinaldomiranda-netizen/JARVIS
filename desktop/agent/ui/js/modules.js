@@ -460,20 +460,24 @@ export function createModules(ctx) {
   function renderCelular(body) {
     const status = h('span', { class: 'readout', text: 'verificando…' });
     const qrBox = h('div', { class: 'qr-box', style: 'display:none;background:#fff;padding:12px;border-radius:14px;width:260px;margin:12px 0' });
-    const dica = h('p', { class: 'hint', text: '1) Aqui: toque em CONECTAR CELULAR (QR CODE). 2) No celular (JARVIS 0.5.0 ou mais novo): Menu › Computador › LER QR CODE DO COMPUTADOR e aponte para este QR. Depois disso funciona em casa e fora de casa, pela internet, com tudo cifrado.' });
+    const dica = h('p', { class: 'hint', text: 'AUTOMÁTICO (sem QR): com o celular ou tablet no mesmo Wi-Fi deste computador, abra no aparelho Menu › Computador › CONECTAR AUTOMÁTICO. Aqui aparece o pedido com um código: confira se é o mesmo do aparelho e toque em PERMITIR. Pelo QR: toque em MOSTRAR QR CODE e, no aparelho, LER QR CODE DO COMPUTADOR. Celular e tablet podem ficar conectados juntos. Depois funciona em casa e fora de casa, pela internet, com tudo cifrado.' });
+    const auto = h('span', { class: 'readout', text: '' });
     let timer = null;
     async function atualizar() {
       const r = await ctx.call('/ponte/estado', { label: 'Estado do celular', kind: 'background' });
       if (!r) return;
       const e = await r.json();
-      status.textContent = !e.pareado ? 'NENHUM CELULAR CONECTADO'
-        : (e.celular_ativo ? 'CELULAR USANDO AGORA' : 'CELULAR CONECTADO') + ' · ' +
+      status.textContent = !e.pareado ? 'NENHUM APARELHO CONECTADO'
+        : (e.celular_ativo ? 'APARELHO USANDO AGORA' : 'CELULAR/TABLET CONECTADO') + ' · ' +
           (e.online ? 'ONLINE (em casa e fora)' : e.tunel === 'baixando' ? 'PREPARANDO A LIGAÇÃO…' : e.tunel === 'falhou' ? 'SEM INTERNET, TENTANDO DE NOVO' : 'LIGANDO…');
       desligar.hidden = !e.pareado;
       teste.hidden = !e.pareado;
+      trocar.hidden = !e.pareado;
+      const p = await ctx.call('/ponte/pedidos', { label: 'Emparelhamento automático', kind: 'background' });
+      if (p) { const d = await p.json(); auto.textContent = d.ouvindo ? 'EMPARELHAMENTO AUTOMÁTICO ATIVO · esperando aparelhos do mesmo Wi-Fi' : 'EMPARELHAMENTO AUTOMÁTICO LIGANDO… (precisa de internet)'; }
     }
-    async function conectar() {
-      const r = await ctx.call('/ponte/parear', { method: 'POST', label: 'Gerar QR Code do celular', kind: 'action' });
+    async function conectar(novo = false) {
+      const r = await ctx.call('/ponte/parear', { method: 'POST', body: { novo }, label: novo ? 'Trocar a chave dos aparelhos' : 'Mostrar o QR Code', kind: 'action' });
       if (!r) return;
       const data = await r.json();
       const doc = new DOMParser().parseFromString(data.svg, 'image/svg+xml');
@@ -481,19 +485,23 @@ export function createModules(ctx) {
       svg.setAttribute('width', '236'); svg.setAttribute('height', '236');
       qrBox.replaceChildren(svg);
       qrBox.style.display = 'block';
-      ctx.log('QR Code do celular gerado. O celular conectado antes precisa ler este novo código.', 'ok');
+      ctx.log(novo ? 'Chave nova criada: os aparelhos conectados antes precisam se conectar de novo.' : 'QR Code na tela: leia no celular ou no tablet.', 'ok');
       atualizar();
     }
-    const conectarBtn = h('button', { class: 'hbtn hbtn-prime', type: 'button', text: 'CONECTAR CELULAR (QR CODE)', onclick: conectar });
-    const desligar = h('button', { class: 'hbtn hbtn-danger', type: 'button', text: 'DESCONECTAR CELULAR', hidden: true, onclick: async () => {
-      if (await ctx.act('/ponte/desparear', undefined, 'Desconectar o celular')) { qrBox.style.display = 'none'; atualizar(); }
+    const conectarBtn = h('button', { class: 'hbtn hbtn-prime', type: 'button', text: 'MOSTRAR QR CODE', onclick: () => conectar(false) });
+    const trocar = h('button', { class: 'hbtn', type: 'button', text: 'TROCAR A CHAVE', hidden: true, onclick: async () => {
+      if (await ctx.confirm('TROCAR A CHAVE', 'Todos os aparelhos conectados deixam de mandar neste computador até se conectarem de novo.', 'TROCAR')) conectar(true);
+    } });
+    const desligar = h('button', { class: 'hbtn hbtn-danger', type: 'button', text: 'DESCONECTAR TODOS', hidden: true, onclick: async () => {
+      if (await ctx.act('/ponte/desparear', undefined, 'Desconectar celular e tablet')) { qrBox.style.display = 'none'; atualizar(); }
     } });
     const teste = h('button', { class: 'hbtn', type: 'button', text: 'MANDAR AVISO DE TESTE', hidden: true, onclick: () =>
       ctx.act('/ponte/aviso', { titulo: 'JARVIS', texto: 'Teste: o computador está falando com o seu celular.' }, 'Aviso de teste para o celular') });
     body.append(
-      h('div', { class: 'group', style: 'margin-top:18px' }, h('div', { class: 'group-title', text: 'CELULAR' }),
+      h('div', { class: 'group', style: 'margin-top:18px' }, h('div', { class: 'group-title', text: 'CELULAR E TABLET' }),
         h('div', { class: 'row' }, status),
-        h('div', { class: 'row', style: 'margin-top:10px' }, conectarBtn, teste, desligar),
+        h('div', { class: 'row' }, auto),
+        h('div', { class: 'row', style: 'margin-top:10px' }, conectarBtn, teste, trocar, desligar),
         qrBox, dica));
     atualizar();
     timer = setInterval(atualizar, 5000);
@@ -507,8 +515,12 @@ export function createModules(ctx) {
     let timer = null;
     let ocupado = false;
     function desenhar(e) {
+      conectarBtn.textContent = e.ligada ? 'RECONECTAR A CENTRAL' : 'CONECTAR A CENTRAL';
+      conectarBtn.classList.toggle('hbtn-prime', !e.ligada || !e.online);
+      desconectarBtn.hidden = !e.ligada;
+      todas.hidden = !(e.ligada && e.online);
       if (!e.ligada) {
-        status.textContent = 'CASA AINDA NÃO LIGADA AO JARVIS (falta a chave da central)';
+        status.textContent = 'CASA AINDA NÃO CONECTADA AO JARVIS · toque em CONECTAR A CENTRAL';
         grade.replaceChildren();
         return;
       }
@@ -518,7 +530,7 @@ export function createModules(ctx) {
         return;
       }
       const acesos = e.dispositivos.filter(d => d.ligado).length;
-      status.textContent = 'CENTRAL ONLINE · ' + (acesos ? acesos + ' ACESO' + (acesos > 1 ? 'S' : '') : 'TUDO APAGADO');
+      status.textContent = 'CENTRAL CONECTADA · ' + (acesos ? acesos + ' ACESO' + (acesos > 1 ? 'S' : '') : 'TUDO APAGADO') + (e.caminho ? ' · caminho: ' + e.caminho : '');
       grade.replaceChildren(...e.dispositivos.map(d => h('button', {
         class: 'casa-luz' + (d.ligado ? ' on' : '') + (d.disponivel ? '' : ' off-line'), type: 'button', disabled: !d.disponivel,
         'aria-pressed': String(d.ligado), 'aria-label': (d.ligado ? 'Apagar ' : 'Acender ') + d.nome,
@@ -538,13 +550,26 @@ export function createModules(ctx) {
         if (r) { desenhar(await r.json()); ctx.log(rotulo + ': feito.', 'ok'); }
       } finally { ocupado = false; }
     }
+    const conectarBtn = h('button', { class: 'hbtn hbtn-prime', type: 'button', text: 'CONECTAR A CENTRAL', onclick: () => {
+      status.textContent = 'CONECTANDO A CENTRAL…';
+      comandar('/casa/conectar', undefined, 'Conectar a central da casa');
+    } });
+    const desconectarBtn = h('button', { class: 'hbtn hbtn-danger', type: 'button', text: 'DESCONECTAR A CENTRAL', hidden: true, onclick: async () => {
+      if (await ctx.confirm('DESCONECTAR A CENTRAL', 'O JARVIS deixa de comandar as luzes até a central ser conectada de novo.', 'DESCONECTAR'))
+        comandar('/casa/desconectar', undefined, 'Desconectar a central da casa');
+    } });
+    const todas = h('div', { class: 'row', style: 'margin-top:10px', hidden: true },
+      h('button', { class: 'hbtn hbtn-prime', type: 'button', text: 'ACENDER TODAS', onclick: () => comandar('/casa/todas', { acao: 'ligar' }, 'Acender todas as luzes') }),
+      h('button', { class: 'hbtn', type: 'button', text: 'APAGAR TODAS', onclick: () => comandar('/casa/todas', { acao: 'desligar' }, 'Apagar todas as luzes') }));
     body.append(
-      h('div', { class: 'group', style: 'margin-top:6px' }, h('div', { class: 'group-title', text: 'CASA' }),
+      h('div', { class: 'group', style: 'margin-top:6px' }, h('div', { class: 'group-title', text: 'CONEXÃO DA CENTRAL' }),
         h('div', { class: 'row' }, status),
-        h('div', { class: 'row', style: 'margin-top:10px' },
-          h('button', { class: 'hbtn hbtn-prime', type: 'button', text: 'ACENDER TODAS', onclick: () => comandar('/casa/todas', { acao: 'ligar' }, 'Acender todas as luzes') }),
-          h('button', { class: 'hbtn', type: 'button', text: 'APAGAR TODAS', onclick: () => comandar('/casa/todas', { acao: 'desligar' }, 'Apagar todas as luzes') })),
-        grade, dica));
+        h('div', { class: 'row', style: 'margin-top:10px' }, conectarBtn, desconectarBtn),
+        h('p', { class: 'hint', text: 'CONECTAR A CENTRAL cria sozinho a chave do Home Assistant usando o RM Automação deste computador (nada para digitar). Se o Wi-Fi da central cair, o JARVIS usa um caminho interno do próprio computador.' })),
+      h('div', { class: 'group', style: 'margin-top:14px' }, h('div', { class: 'group-title', text: 'LUZES' }),
+        todas, grade, dica),
+      h('div', { class: 'group', style: 'margin-top:14px' }, h('div', { class: 'group-title', text: 'CELULAR E TABLET' }),
+        h('p', { class: 'hint', text: 'Para usar a casa no celular ou tablet, conecte o aparelho no botão CELULAR deste painel (automático pelo Wi-Fi ou por QR Code).' })));
     atualizar();
     timer = setInterval(atualizar, 4000);
     return () => clearInterval(timer);

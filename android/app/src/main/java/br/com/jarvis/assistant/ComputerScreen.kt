@@ -46,6 +46,9 @@ fun ComputerScreen(env: JarvisEnv) {
     var texto by remember { mutableStateOf("") }
     var aoVivo by remember { mutableStateOf(false) }
     var conectado by remember { mutableStateOf(PcBridge.conectado(context)) }
+    var autoPasso by remember { mutableStateOf("") }
+    var autoCodigo by remember { mutableStateOf("") }
+    var autoRodando by remember { mutableStateOf(false) }
 
     LaunchedEffect(conectado) { if (conectado) { PcBridge.procurar(context); PcBridge.buscarAvisosAgora(context); PcBridge.agendarAvisos(context) } }
     LaunchedEffect(aoVivo) {
@@ -74,10 +77,24 @@ fun ComputerScreen(env: JarvisEnv) {
 
     if (!conectado) {
         JCard {
-            Text("Conectar ao computador", color = p.text, fontWeight = FontWeight.Bold)
-            BodyText("1. No computador, abra o JARVIS › botão CELULAR › CONECTAR CELULAR (QR CODE).")
+            Text("Conectar automático", color = p.text, fontWeight = FontWeight.Bold)
+            BodyText("Com este aparelho no mesmo Wi-Fi do computador e o JARVIS aberto lá, toque abaixo. No computador aparece um pedido com um código: se for o mesmo daqui, toque em PERMITIR.")
+            BigButton(if (autoRodando) "PROCURANDO O COMPUTADOR…" else "CONECTAR AUTOMÁTICO", "btn_pc_auto", enabled = !autoRodando) {
+                autoRodando = true; autoCodigo = ""; autoPasso = "Começando…"
+                PcBridge.parearAutomatico(context, passo = { autoPasso = it }, codigo = { autoCodigo = it }) { ok, texto ->
+                    autoRodando = false; autoPasso = texto
+                    if (ok) { conectado = true; JarvisSpeaker.speak(context, "Conectado ao computador, senhor.") }
+                }
+            }
+            if (autoCodigo.isNotBlank()) Text(autoCodigo.chunked(3).joinToString(" "), Modifier.testTag("txt_pc_auto_code"),
+                color = p.primary, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            if (autoPasso.isNotBlank()) Text(autoPasso, Modifier.testTag("txt_pc_auto"), color = p.text, style = MaterialTheme.typography.bodySmall)
+        }
+        SectionLabel("OU PELO QR CODE")
+        JCard {
+            BodyText("1. No computador, abra o JARVIS › botão CELULAR › MOSTRAR QR CODE.")
             BodyText("2. Aqui, toque em LER QR CODE e aponte para a tela do computador.")
-            BodyText("Depois disso funciona em casa e fora de casa, pela internet, com tudo cifrado. Só este celular passa a mandar no computador.")
+            BodyText("Depois disso funciona em casa e fora de casa, pela internet, com tudo cifrado. Celular e tablet podem ficar conectados juntos.")
             BigButton("LER QR CODE DO COMPUTADOR", "btn_pc_qr") { lerQr() }
             OutlinedTextField(codigo, { codigo = it.trim() }, Modifier.fillMaxWidth().testTag("input_pc_code"),
                 label = { Text("Ou cole o código do computador") }, singleLine = true)
@@ -197,7 +214,7 @@ fun ComputerScreen(env: JarvisEnv) {
 
     SectionLabel("CONEXÃO")
     JCard {
-        BodyText("Para trocar de computador ou se o celular for perdido: desconecte aqui e, no computador, gere um QR Code novo (o antigo deixa de valer).")
+        BodyText("Para trocar de computador: desconecte aqui. Se o aparelho for perdido: no computador, botão CELULAR › TROCAR A CHAVE (a antiga deixa de valer).")
         BigButton("DESCONECTAR DO COMPUTADOR", "btn_pc_unpair", outlined = true) { PcBridge.desconectar(context); conectado = false; aoVivo = false }
     }
 }

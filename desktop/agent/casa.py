@@ -6,6 +6,7 @@ vêm do sistema RM Automação (config-dispositivos.json), quando existir.
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -13,6 +14,7 @@ import threading
 import time
 import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -44,10 +46,14 @@ def config(cofre) -> dict | None:
     return {"url": dados["url"].rstrip("/"), "token": dados["token"]}
 
 
-def _pedir(cfg: dict, metodo: str, caminho: str, corpo: dict | None = None):
-    pedido = urllib.request.Request(cfg["url"] + caminho, method=metodo,
+RESERVAS = ("http://127.0.0.1:18123", "http://192.168.0.20")   # caminho interno do PC (NAT da VM) e o endereço de casa
+_viva = {"url": ""}
+
+
+def _pedir_em(url: str, token: str, metodo: str, caminho: str, corpo: dict | None = None):
+    pedido = urllib.request.Request(url + caminho, method=metodo,
                                     data=json.dumps(corpo).encode() if corpo is not None else None,
-                                    headers={"Authorization": "Bearer " + cfg["token"], "Content-Type": "application/json"})
+                                    headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(pedido, timeout=TEMPO) as r:
             return json.loads(r.read().decode("utf-8") or "null")
@@ -55,6 +61,158 @@ def _pedir(cfg: dict, metodo: str, caminho: str, corpo: dict | None = None):
         raise CasaIndisponivel("chave recusada" if e.code in (401, 403) else f"erro {e.code}") from None
     except (urllib.error.URLError, OSError, ValueError):
         raise CasaIndisponivel("central fora do ar") from None
+
+
+def enderecos(cfg: dict | None = None) -> list[str]:
+    """Endereços para tentar, na ordem: o que respondeu por último, o do cofre, o do RM Automação e as reservas."""
+    lista = [_viva["url"], (cfg or {}).get("url", ""), str(config_rm().get("base", "")).rstrip("/"), *RESERVAS]
+    vistos = []
+    for u in lista:
+        if u and u.startswith("http") and u not in vistos:
+            vistos.append(u)
+    return vistos
+
+
+def _pedir(cfg: dict, metodo: str, caminho: str, corpo: dict | None = None):
+    """Fala com a central. Se a rede Wi-Fi da central cair, tenta o caminho interno do computador."""
+    ultimo = CasaIndisponivel("central fora do ar")
+    for url in enderecos(cfg):
+        try:
+            r = _pedir_em(url, cfg["token"], metodo, caminho, corpo)
+            _viva["url"] = url
+            return r
+        except CasaIndisponivel as erro:
+            if str(erro) != "central fora do ar":
+                raise
+            ultimo = erro
+    _viva["url"] = ""
+    raise ultimo
+
+
+def config_rm() -> dict:
+    """Configuração do sistema RM Automação neste computador (endereço da central e acesso de renovação)."""
+    arq = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "RM-Automacao" / "config-central.json"
+    try:
+        dados = json.loads(arq.read_text(encoding="utf-8-sig"))
+        return dados if isinstance(dados, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+# ------------------------------------------------------------------ conectar a central (sem digitar nada)
+def _ws_trocar(url: str, mensagens: list[dict], tempo: float = 15) -> list[dict]:
+    """Cliente WebSocket mínimo (só texto, sem extensões) para a API do Home Assistant.
+    Manda cada mensagem depois de ler uma resposta; devolve todas as respostas lidas."""
+    import os as _os
+    import socket
+    import struct
+    from urllib.parse import urlsplit
+    partes = urlsplit(url)
+    if partes.scheme != "http":
+        raise CasaIndisponivel("só a central local (http) é aceita")
+    porta = partes.port or 80
+    s = socket.create_connection((partes.hostname, porta), timeout=tempo)
+    try:
+        chave = base64.b64encode(_os.urandom(16)).decode()
+        s.sendall((f"GET /api/websocket HTTP/1.1\r\nHost: {partes.hostname}:{porta}\r\nUpgrade: websocket\r\n"
+                   f"Connection: Upgrade\r\nSec-WebSocket-Key: {chave}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+        buf = b""
+        while b"\r\n\r\n" not in buf:
+            parte = s.recv(4096)
+            if not parte:
+                raise CasaIndisponivel("central fechou a ligação")
+            buf += parte
+        cab, buf = buf.split(b"\r\n\r\n", 1)
+        if b" 101 " not in cab.split(b"\r\n")[0]:
+            raise CasaIndisponivel("central recusou a ligação")
+
+        def ler_exato(n: int) -> bytes:
+            nonlocal buf
+            while len(buf) < n:
+                parte = s.recv(65536)
+                if not parte:
+                    raise CasaIndisponivel("central fechou a ligação")
+                buf += parte
+            dado, buf = buf[:n], buf[n:]
+            return dado
+
+        def ler() -> dict:
+            texto = b""
+            while True:
+                b0, b1 = ler_exato(2)
+                n = b1 & 0x7F
+                if n == 126:
+                    n = struct.unpack(">H", ler_exato(2))[0]
+                elif n == 127:
+                    n = struct.unpack(">Q", ler_exato(8))[0]
+                mascara = ler_exato(4) if b1 & 0x80 else None
+                dado = ler_exato(n)
+                if mascara:
+                    dado = bytes(c ^ mascara[i % 4] for i, c in enumerate(dado))
+                op = b0 & 0x0F
+                if op == 8:
+                    raise CasaIndisponivel("central fechou a ligação")
+                if op in (0, 1):
+                    texto += dado
+                    if b0 & 0x80:
+                        return json.loads(texto.decode("utf-8"))
+
+        def mandar(o: dict) -> None:
+            dado = json.dumps(o).encode()
+            m = _os.urandom(4)
+            n = len(dado)
+            cab = bytes([0x81]) + (bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + struct.pack(">H", n))
+            s.sendall(cab + m + bytes(c ^ m[i % 4] for i, c in enumerate(dado)))
+
+        respostas = []
+        for o in mensagens:
+            respostas.append(ler())
+            mandar(o)
+        respostas.append(ler())
+        return respostas
+    finally:
+        s.close()
+
+
+def conectar(cofre) -> dict:
+    """Cria uma chave do Home Assistant só para o JARVIS, usando o acesso que o RM Automação já tem
+    neste computador, e guarda no cofre. Nada é digitado nem aparece na tela."""
+    rm = config_rm()
+    if not rm.get("refresh") or not rm.get("client_id"):
+        raise CasaIndisponivel("não achei o RM Automação configurado neste computador")
+    erro_rede = None
+    for url in enderecos(config(cofre)):
+        corpo = urllib.parse.urlencode({"grant_type": "refresh_token", "refresh_token": rm["refresh"],
+                                        "client_id": rm["client_id"]}).encode()
+        pedido = urllib.request.Request(url + "/auth/token", data=corpo, method="POST",
+                                        headers={"Content-Type": "application/x-www-form-urlencoded"})
+        try:
+            with urllib.request.urlopen(pedido, timeout=TEMPO) as r:
+                acesso = json.loads(r.read().decode())["access_token"]
+        except urllib.error.HTTPError as e:
+            raise CasaIndisponivel(f"a central recusou o acesso do RM Automação (erro {e.code})") from None
+        except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
+            erro_rede = e
+            continue
+        nome = "JARVIS " + time.strftime("%Y-%m-%d %H:%M")
+        r = _ws_trocar(url, [{"type": "auth", "access_token": acesso},
+                             {"id": 1, "type": "auth/long_lived_access_token", "client_name": nome, "lifespan": 3650}])
+        if len(r) < 3 or r[1].get("type") != "auth_ok":
+            raise CasaIndisponivel("a central não aceitou a autenticação")
+        if not r[2].get("success") or len(str(r[2].get("result", ""))) < 20:
+            raise CasaIndisponivel("a central não criou a chave: " + str((r[2].get("error") or {}).get("message", ""))[:80])
+        principal = str(rm.get("base", "")).rstrip("/") or url
+        cofre.guardar_segredo(NOME_SEGREDO, json.dumps({"url": principal, "token": r[2]["result"]}))
+        _viva["url"] = url
+        _cache["lista"] = None
+        return estado(cofre)
+    raise CasaIndisponivel("central fora do ar" + (f" ({type(erro_rede).__name__})" if erro_rede else ""))
+
+
+def desconectar(cofre) -> None:
+    cofre.apagar_segredo(NOME_SEGREDO)
+    _cache["lista"] = None
+    _viva["url"] = ""
 
 
 def nomes_locais() -> dict:
@@ -218,9 +376,10 @@ def executar(cofre, texto: str) -> dict | None:
 
 def estado(cofre) -> dict:
     if not config(cofre):
-        return {"ligada": False, "motivo": "sem chave", "dispositivos": []}
+        return {"ligada": False, "motivo": "sem chave", "dispositivos": [], "automatico": bool(config_rm().get("refresh"))}
     try:
         lista = dispositivos(cofre)
-        return {"ligada": True, "online": True, "dispositivos": lista, "resumo": resumo(lista)}
+        return {"ligada": True, "online": True, "dispositivos": lista, "resumo": resumo(lista),
+                "caminho": "interno do computador" if _viva["url"].startswith("http://127.") else "rede de casa"}
     except CasaIndisponivel as erro:
         return {"ligada": True, "online": False, "motivo": str(erro), "dispositivos": []}

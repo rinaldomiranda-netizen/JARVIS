@@ -478,7 +478,31 @@ async function startSession({ automatic = false } = {}) {
   pollTelemetry();
   telemetryTimer = setInterval(pollTelemetry, 2000);
   setInterval(pollAgenda, 4000);
+  setInterval(pollPareamento, 3000);
   return true;
+}
+
+// ---------------- emparelhamento automático: celular/tablet do mesmo Wi-Fi pedindo para conectar ----------------
+const pareamentoVistos = new Set();
+let pareamentoAberto = false;
+async function pollPareamento() {
+  if (!hasToken() || pareamentoAberto || !$('confirm').hidden) return;
+  let data;
+  try { data = await apiJson('/ponte/pedidos', { kind: 'background' }); } catch { return; }
+  const p = (data && data.pedidos || []).find(x => !pareamentoVistos.has(x.rid));
+  if (!p) return;
+  pareamentoVistos.add(p.rid);
+  pareamentoAberto = true;
+  try {
+    const codigo = String(p.codigo).replace(/^(\d{3})(\d{3})$/, '$1 $2');
+    respond('Senhor, o aparelho ' + p.nome + ' quer se conectar a este computador. Confira o código ' + codigo + '.');
+    raiseAlert('pedido de conexão: ' + p.nome, 8000);
+    const sim = await confirmDialog('CONECTAR APARELHO',
+      p.nome + ' quer se conectar ao JARVIS deste computador. Só permita se o código mostrado no aparelho for ' + codigo + '.', 'PERMITIR');
+    const r = await call('/ponte/pedidos/' + p.rid, { method: 'POST', body: { permitir: sim }, label: sim ? 'Permitir ' + p.nome : 'Recusar ' + p.nome, kind: 'action' });
+    if (r && sim) { log(p.nome + ' conectado a este computador.', 'ok'); respond(p.nome + ' conectado, senhor.'); }
+    else if (r) log('Pedido de ' + p.nome + ' recusado.', 'ok');
+  } finally { pareamentoAberto = false; }
 }
 
 // ---------------- despertadores e lembretes: falar na hora e mostrar o PARAR ----------------

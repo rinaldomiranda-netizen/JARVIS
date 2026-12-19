@@ -21,6 +21,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import br.com.jarvis.assistant.core.ParAuto
 import br.com.jarvis.assistant.core.Ponte
 import org.json.JSONArray
 import org.json.JSONObject
@@ -67,13 +68,78 @@ object PcBridge {
     /** Guarda o pareamento lido do QR Code. */
     fun parear(context: Context, qr: String): Boolean {
         val p = Ponte.lerQr(qr) ?: return false
+        salvar(context, p)
+        return true
+    }
+
+    private fun salvar(context: Context, p: Ponte.Pareamento) {
         SecretStore.save(context, SEGREDO, p.guardar())
         par = p; endereco = null; nome.value = p.nome
         prefs(context).edit().remove("ultimo_aviso").apply()
         JarvisSession.record("Computador conectado: ${p.nome}", true)
         agendarAvisos(context)
         procurar(context)
-        return true
+    }
+
+    /**
+     * Emparelhamento automático (sem QR): o aparelho precisa estar no mesmo Wi-Fi do computador.
+     * [passo] recebe mensagens de andamento; [codigo] o código de 6 dígitos para conferir no computador;
+     * [fim] true quando conectou.
+     */
+    fun parearAutomatico(context: Context, passo: (String) -> Unit, codigo: (String) -> Unit, fim: (Boolean, String) -> Unit) {
+        val app = context.applicationContext
+        val grande = app.resources.configuration.smallestScreenWidthDp >= 600
+        val nome = (if (grande) "Tablet " else "Celular ") + listOf(android.os.Build.MANUFACTURER, android.os.Build.MODEL)
+            .joinToString(" ").replace(Regex("[^\\w .()-]"), "").trim().take(30)
+        emSegundoPlano({
+            main.post { passo("Descobrindo a rede…") }
+            val ip = String(abrir("https://api.ipify.org", tempo = 10_000).second).trim()
+            if (!ip.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}"))) throw IllegalStateException("Sem internet para procurar o computador.")
+            val canal = ParAuto.canal(ip)
+            val chaves = ParAuto.novaChave()
+            val rid = ParAuto.novoRid()
+            val desde = System.currentTimeMillis() / 1000 - 5
+            val (code, _) = abrir("$NTFY/$canal", "POST", ParAuto.pedido(rid, chaves.public.encoded, nome).toByteArray(), tempo = 15_000)
+            if (code !in 200..299) throw IllegalStateException("Não consegui mandar o pedido (erro $code).")
+            main.post { passo("Pedido enviado. Esperando o computador responder…") }
+            var segredo: ByteArray? = null
+            val limite = System.currentTimeMillis() + 190_000
+            var resultado: Ponte.Pareamento? = null
+            var recusado = false
+            while (System.currentTimeMillis() < limite && resultado == null && !recusado) {
+                val c = URL("$NTFY/$canal/json?since=$desde").openConnection() as HttpURLConnection
+                c.connectTimeout = 15_000; c.readTimeout = 60_000
+                c.setRequestProperty("User-Agent", "JARVIS-Android")
+                try {
+                    c.inputStream.bufferedReader().useLines { linhas ->
+                        for (linha in linhas) {
+                            val m = ParAuto.ler(linha, rid) ?: continue
+                            when (m.optString("tipo")) {
+                                "oferta" -> if (segredo == null) {
+                                    val pubPc = java.util.Base64.getDecoder().decode(m.getString("pub"))
+                                    segredo = ParAuto.segredo(chaves.private, pubPc)
+                                    val cod = ParAuto.codigo(pubPc, chaves.public.encoded)
+                                    val pc = m.optString("pc", "computador")
+                                    main.post { codigo(cod); passo("No computador ($pc) apareceu um pedido. Confira o código $cod e toque em PERMITIR.") }
+                                }
+                                "chave" -> segredo?.let { k ->
+                                    resultado = ParAuto.pareamento(ParAuto.abrir(k, m.getString("c")))
+                                }
+                                "recusado" -> recusado = true
+                            }
+                            if (resultado != null || recusado || System.currentTimeMillis() > limite) break
+                        }
+                    }
+                } catch (_: java.net.SocketTimeoutException) {
+                } finally { c.disconnect() }
+            }
+            when {
+                resultado != null -> { main.post { salvar(app, resultado!!) }; "Conectado ao computador ${resultado!!.nome}!" }
+                recusado -> throw IllegalStateException("O computador recusou o pedido.")
+                segredo == null -> throw IllegalStateException("Nenhum computador respondeu. Confira se o JARVIS está aberto no computador e se este aparelho está no mesmo Wi-Fi. Se não der, use o QR Code.")
+                else -> throw IllegalStateException("O tempo acabou antes de tocarem em PERMITIR no computador. Tente de novo.")
+            }
+        }) { r -> r.onSuccess { fim(true, it) }.onFailure { fim(false, motivo(it)) } }
     }
 
     fun desconectar(context: Context) {

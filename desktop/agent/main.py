@@ -9,6 +9,7 @@ from __future__ import annotations
 import ctypes
 import io
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -32,9 +33,10 @@ import cofre as cofre_mod
 import ponte
 import agenda
 import casa
+import pareamento
 
 APP_NAME = "JARVIS Desktop Control"
-APP_VERSION = "0.6.0"
+APP_VERSION = "0.6.1"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("JARVIS_DESKTOP_PORT", "8765"))
 TOKEN = os.getenv("JARVIS_CONTROL_TOKEN", "")
@@ -820,14 +822,43 @@ def ponte_estado(x_jarvis_token: str | None = Header(default=None)):
     return ponte.estado()
 
 
+class PedidoParear(BaseModel):
+    novo: bool = False
+
+
 @app.post("/ponte/parear")
-def ponte_parear(x_jarvis_token: str | None = Header(default=None)):
-    """Cria uma chave nova e devolve o QR Code para o celular ler. A chave anterior deixa de valer."""
+def ponte_parear(body: PedidoParear | None = None, x_jarvis_token: str | None = Header(default=None)):
+    """Devolve o QR Code para o celular ou tablet ler. Se já existe uma chave, mostra a mesma (os aparelhos já
+    conectados continuam funcionando). Com novo=true cria outra chave e a anterior deixa de valer."""
     authorize(x_jarvis_token)
-    dados = ponte.parear()
-    ponte.parar_tunel()          # o túnel reabre sozinho e anuncia o endereço no canal novo
+    dados = ponte.config()
+    if not dados or (body and body.novo):
+        dados = ponte.parear()
+        ponte.parar_tunel()      # o túnel reabre sozinho e anuncia o endereço no canal novo
     texto = ponte.texto_qr(dados)
     return {"svg": ponte.svg_qr(texto), "codigo": texto, "nome": dados["nome"]}
+
+
+class RespostaPedido(BaseModel):
+    permitir: bool
+
+
+@app.get("/ponte/pedidos")
+def ponte_pedidos(x_jarvis_token: str | None = Header(default=None)):
+    """Aparelhos da mesma rede pedindo para se conectar (emparelhamento automático)."""
+    authorize(x_jarvis_token)
+    return {"pedidos": pareamento.pendentes(), **pareamento.estado()}
+
+
+@app.post("/ponte/pedidos/{rid}")
+def ponte_pedido_responder(rid: str, body: RespostaPedido, x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    if not re.fullmatch(r"[0-9a-f]{16}", rid):
+        raise HTTPException(422, "Pedido inválido.")
+    r = pareamento.responder(rid, body.permitir)
+    if not r.get("ok"):
+        raise HTTPException(409, r.get("motivo") or "Não foi possível responder.")
+    return r
 
 
 @app.post("/ponte/desparear")
@@ -870,6 +901,23 @@ def _casa_fazer(acao: str, alvos: list[str]) -> dict:
     except KeyError:
         raise HTTPException(422, "Ação inválida.") from None
     return casa.estado(c)
+
+
+@app.post("/casa/conectar")
+def casa_conectar(x_jarvis_token: str | None = Header(default=None)):
+    """Liga a casa ao JARVIS sozinho: cria a chave da central usando o acesso do RM Automação deste computador."""
+    authorize(x_jarvis_token)
+    try:
+        return casa.conectar(get_cofre())
+    except casa.CasaIndisponivel as erro:
+        raise HTTPException(503, f"Não consegui conectar a central: {erro}.") from None
+
+
+@app.post("/casa/desconectar")
+def casa_desconectar(x_jarvis_token: str | None = Header(default=None)):
+    authorize(x_jarvis_token)
+    casa.desconectar(get_cofre())
+    return casa.estado(get_cofre())
 
 
 @app.post("/casa/comando")
@@ -931,9 +979,14 @@ def run() -> int:
     except Exception as erro:   # a ponte nunca impede o JARVIS de abrir
         print(f"Ponte com o celular não iniciou: {erro}")
     try:
+        pareamento.iniciar(ponte)
+    except Exception as erro:
+        print(f"Emparelhamento automático não iniciou: {erro}")
+    try:
         server.run()
     finally:
         agenda.encerrar()
+        pareamento.encerrar()
         ponte.encerrar()
     return 0 if server.started else 1
 
