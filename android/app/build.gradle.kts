@@ -49,7 +49,7 @@ android {
         animationsDisabled = true
     }
     // Tela do tablet: usa os mesmos arquivos de desenho do JARVIS do computador (desktop/agent/ui).
-    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/hud-assets"))
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/hud-assets").get().asFile)
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -58,7 +58,7 @@ android {
 
 kotlin { jvmToolchain(17) }
 
-val copiarVisualDoComputador by tasks.registering(Sync::class) {
+val copiarVisualDoComputador = tasks.register<Sync>("copiarVisualDoComputador") {
     from(rootProject.file("../desktop/agent/ui")) {
         include("css/**", "fonts/**", "js/reactor.js", "js/telemetry.js", "js/modules.js", "js/brain.js")
     }
