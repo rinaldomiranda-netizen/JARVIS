@@ -168,7 +168,7 @@ def responder(rid: str, permitir: bool) -> dict:
 # ------------------------------------------------------------------ escuta
 def _escutar() -> None:
     espera = 5
-    desde = "now"
+    desde = str(int(time.time()) - 5)   # o ntfy só aceita duração, data ou id (não "now")
     ip_em = 0.0
     while not _parar.is_set():
         if time.time() - ip_em > 600 or not _estado["ip"]:
@@ -176,7 +176,7 @@ def _escutar() -> None:
             ip_em = time.time()
             if ip and ip != _estado["ip"]:
                 _estado.update(ip=ip, canal=canal_de(ip))
-                desde = "now"
+                desde = str(int(time.time()) - 5)   # o ntfy só aceita duração, data ou id (não "now")
         if not _estado["canal"]:
             _estado["ouvindo"] = False
             _parar.wait(30)

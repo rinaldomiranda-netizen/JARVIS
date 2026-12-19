@@ -81,3 +81,8 @@ def test_canal_e_codigo_fixos():
     # mesmos valores conferidos no teste do Android (ParAutoTest)
     assert pareamento.canal_de("200.150.10.5") == "jarvis-par-" + __import__("hashlib").sha256(b"jarvis-rmd|200.150.10.5").hexdigest()[:24]
     assert pareamento.codigo(bytes(range(91)), bytes(range(91, 182))) == f"{int.from_bytes(__import__('hashlib').sha256(bytes(range(182))).digest()[:4], 'big') % 1000000:06d}"
+
+
+def test_escuta_nao_usa_since_now():
+    import inspect
+    assert '"now"' not in inspect.getsource(pareamento._escutar).split("#")[0]
