@@ -1,4 +1,8 @@
 /* JARVIS no tablet: mesma identidade do JARVIS do computador (hud.css), ajustada para toque e para tela em pé ou deitada. */
+/* O painel sempre ocupa a tela inteira, sem rolar (não depende das regras de celular do computador). */
+html, body { height: 100%; overflow: hidden !important; }
+.atmos { background: radial-gradient(120% 90% at 50% 40%, var(--bg1) 0%, var(--bg0) 70%); }
+.hud.tablet { position: fixed !important; inset: 0 !important; min-height: 0 !important; }
 html, body { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 input { -webkit-user-select: text; user-select: text; }
 .hud.tablet { padding: max(18px, env(safe-area-inset-top)) 22px max(16px, env(safe-area-inset-bottom)); gap: 12px 20px; }
@@ -15,50 +19,42 @@ input { -webkit-user-select: text; user-select: text; }
 .alerts li { font-size: 14px; }
 
 /* ---------- tablet deitado ---------- */
-@media (orientation: landscape) {
-  .hud.tablet { grid-template-columns: clamp(220px, 20vw, 300px) 1fr clamp(230px, 21vw, 320px); }
-  .hud.tablet .reactor-wrap { --size: min(56vh, 38vw); }
-  .hud.tablet .statebar-steps li { padding: 5px 9px; font-size: 10px; }
-}
-@media (orientation: landscape) and (max-width: 1100px) {
-  .hud.tablet .statebar-label { display: none; }
-  .hud.tablet .node { width: 64px; height: 64px; margin: -32px 0 0 -32px; transform: rotate(var(--a)) translate(calc(var(--size) / 2 + 36px)) rotate(calc(-1 * var(--a))); }
-  .hud.tablet .node .lbl { font-size: 9px; letter-spacing: .14em; }
-}
+html.paisagem .hud.tablet { grid-template-columns: clamp(220px, 20vw, 300px) 1fr clamp(230px, 21vw, 320px); }
+html.paisagem .hud.tablet .reactor-wrap { --size: min(44vh, 30vw); margin: 34px 0 30px; }
+html.paisagem .hud.tablet .statebar-steps li { padding: 5px 9px; font-size: 10px; }
+html.paisagem.estreito .hud.tablet .statebar-label { display: none; }
+html.paisagem.estreito .hud.tablet .node { width: 64px; height: 64px; margin: -32px 0 0 -32px; transform: rotate(var(--a)) translate(calc(var(--size) / 2 + 36px)) rotate(calc(-1 * var(--a))); }
+html.paisagem.estreito .hud.tablet .node .lbl { font-size: 9px; letter-spacing: .14em; }
 
 /* ---------- tablet em pé ---------- */
-@media (orientation: portrait) {
-  html, body { overflow: hidden; }
-  .hud.tablet {
-    --size: min(52vw, 31vh);
-    position: fixed; min-height: 0;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto auto auto minmax(0, 1fr);
-    grid-template-areas: "top top" "core core" "comms comms" "left right";
-    gap: 10px 14px;
+html.retrato, html.retrato body { overflow: hidden; }
+html.retrato .hud.tablet {
+  --size: min(52vw, 31vh);
+  position: fixed; min-height: 0;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-areas: "top top" "core core" "comms comms" "left right";
+  gap: 10px 14px;
   }
-  .hud.tablet .topline { flex-wrap: wrap; row-gap: 10px; }
-  .hud.tablet .statebar { order: 3; width: 100%; justify-content: center; }
-  .hud.tablet .statebar-label { display: none; }
-  .hud.tablet .statebar-steps li { padding: 6px 12px; font-size: 10px; }
-  .hud.tablet .chrono-date { display: none; }
-  .hud.tablet .core-zone { height: calc(var(--size) + 2 * (46px + 66px) + 10px); min-height: 0; }
-  .hud.tablet .reactor-wrap { --size: inherit; width: var(--size); height: var(--size); margin: 0; }
-  .hud.tablet .node { width: 66px; height: 66px; margin: -33px 0 0 -33px; transform: rotate(var(--a)) translate(calc(var(--size) / 2 + 52px)) rotate(calc(-1 * var(--a))); }
-  .hud.tablet .node .lbl { font-size: 10px; letter-spacing: .16em; }
-  .hud.tablet .side { gap: 12px; min-height: 0; overflow: hidden; }
-  .hud.tablet .holo-radar, .hud.tablet .spark, .hud.tablet .side-right .holo-grow { display: none; }
-  .hud.tablet .side-right .holo[data-code="DGN-06"] { display: none; }
-  .hud.tablet .comms-transcript { max-height: 70px; }
-  .hud.tablet .comms-row { grid-template-columns: 52px 1fr; }
-  .hud.tablet .comms-row .cmd { grid-column: 1 / -1; }
-  .hud.tablet .comms-foot { flex-direction: row; justify-content: space-between; }
-}
-@media (orientation: portrait) and (min-height: 1500px) {
-  .hud.tablet { --size: min(56vw, 32vh); }
-  .hud.tablet .side-right .holo-grow { display: flex; max-height: 200px; }
-  .hud.tablet .side-right .holo[data-code="DGN-06"] { display: block; }
-}
+html.retrato .hud.tablet .topline { flex-wrap: wrap; row-gap: 10px; }
+html.retrato .hud.tablet .statebar { order: 3; width: 100%; justify-content: center; }
+html.retrato .hud.tablet .statebar-label { display: none; }
+html.retrato .hud.tablet .statebar-steps li { padding: 6px 12px; font-size: 10px; }
+html.retrato .hud.tablet .chrono-date { display: none; }
+html.retrato .hud.tablet .core-zone { height: calc(var(--size) + 2 * (46px + 66px) + 10px); min-height: 0; }
+html.retrato .hud.tablet .reactor-wrap { --size: inherit; width: var(--size); height: var(--size); margin: 0; }
+html.retrato .hud.tablet .node { width: 66px; height: 66px; margin: -33px 0 0 -33px; transform: rotate(var(--a)) translate(calc(var(--size) / 2 + 52px)) rotate(calc(-1 * var(--a))); }
+html.retrato .hud.tablet .node .lbl { font-size: 10px; letter-spacing: .16em; }
+html.retrato .hud.tablet .side { gap: 12px; min-height: 0; overflow: hidden; }
+html.retrato .hud.tablet .holo-radar, html.retrato .hud.tablet .spark, html.retrato .hud.tablet .side-right .holo-grow { display: none; }
+html.retrato .hud.tablet .side-right .holo[data-code="DGN-06"] { display: none; }
+html.retrato .hud.tablet .comms-transcript { max-height: 70px; }
+html.retrato .hud.tablet .comms-row { grid-template-columns: 52px 1fr; }
+html.retrato .hud.tablet .comms-row .cmd { grid-column: 1 / -1; }
+html.retrato .hud.tablet .comms-foot { flex-direction: row; justify-content: space-between; }
+html.retrato.alto .hud.tablet { --size: min(56vw, 32vh); }
+html.retrato.alto .hud.tablet .side-right .holo-grow { display: flex; max-height: 200px; }
+html.retrato.alto .hud.tablet .side-right .holo[data-code="DGN-06"] { display: block; }
 
 /* Modo leve: sem desfoque por trás dos painéis nem mistura de camadas (placas de vídeo mais simples). */
 .lite *, .lite *::before, .lite *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
