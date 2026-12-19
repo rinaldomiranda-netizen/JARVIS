@@ -198,6 +198,8 @@ object JarvisListener {
 
     val state = mutableStateOf(State.OFF)
     val heard = mutableStateOf("")
+    /** Nível do microfone (0 a 1), para a onda e o reator do painel do tablet. */
+    val level = mutableStateOf(0f)
     private val main = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private var appContext: Context? = null
@@ -270,7 +272,7 @@ object JarvisListener {
                 MicSilencer.mute(app)
             }
             override fun onBeginningOfSpeech() = Unit
-            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onRmsChanged(rmsdB: Float) { level.value = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f) }
             override fun onBufferReceived(buffer: ByteArray?) = Unit
             // Fala terminou: o bipe de fechamento vem a seguir, então abafa de novo.
             override fun onEndOfSpeech() = Unit

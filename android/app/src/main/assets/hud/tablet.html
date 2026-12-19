@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="escuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <title>JARVIS</title>
+  <link rel="stylesheet" href="ui/css/hud.css">
+  <link rel="stylesheet" href="tablet.css">
+  <script type="module" src="tablet.js"></script>
+</head>
+<body>
+  <!-- Mesma atmosfera do JARVIS do computador -->
+  <div class="atmos" aria-hidden="true">
+    <div class="atmos-glow"></div>
+    <div class="atmos-floor"></div>
+    <canvas id="particles" class="atmos-particles"></canvas>
+    <div class="atmos-scan"></div>
+    <div class="atmos-vignette"></div>
+  </div>
+  <svg class="frame" aria-hidden="true" viewBox="0 0 1000 600" preserveAspectRatio="none">
+    <path d="M6 70 V6 H140 M860 6 H994 V70 M994 530 V594 H860 M140 594 H6 V530"/>
+  </svg>
+
+  <main id="hud" class="hud tablet" data-auth="yes" data-state="standby">
+    <header class="topline">
+      <div class="ident">
+        <span class="ident-mark" aria-hidden="true"></span>
+        <div>
+          <div class="ident-name">J.A.R.V.I.S</div>
+          <div class="ident-sub"><span id="company-tag">RMD</span> · núcleo tablet <span id="version"></span></div>
+        </div>
+      </div>
+      <div class="statebar">
+        <div class="statebar-label">ESTADO</div>
+        <ol class="statebar-steps" id="state-steps">
+          <li data-s="standby">STANDBY</li>
+          <li data-s="listening">LISTENING</li>
+          <li data-s="thinking">THINKING</li>
+          <li data-s="speaking">SPEAKING</li>
+          <li data-s="executing">EXECUTING</li>
+          <li data-s="alert">ALERT</li>
+        </ol>
+      </div>
+      <div class="chrono">
+        <div>
+          <div class="chrono-time" id="clock">--:--:--</div>
+          <div class="chrono-date" id="date">--</div>
+        </div>
+        <button class="dev-btn" id="btn-dev" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>
+          <span>DESENVOLVEDOR RMD</span>
+        </button>
+      </div>
+    </header>
+
+    <aside class="side side-left">
+      <section class="holo" data-code="SYS-01">
+        <h2 class="holo-title">SUBSISTEMAS</h2>
+        <ul class="subsys" id="subsystems"></ul>
+      </section>
+      <section class="holo holo-radar" data-code="NET-02">
+        <h2 class="holo-title">VARREDURA DE REDE</h2>
+        <canvas id="radar" class="radar" width="260" height="260"></canvas>
+        <div class="radar-legend"><span id="radar-net">rede do tablet</span><span id="radar-pc">--</span></div>
+      </section>
+    </aside>
+
+    <section class="core-zone" aria-label="Núcleo do JARVIS">
+      <div class="reactor-wrap" id="reactor-wrap">
+        <canvas id="reactor-energy" class="reactor-energy"></canvas>
+        <div class="gyro" aria-hidden="true">
+          <div class="gyro-ring gyro-a"><i></i></div>
+          <div class="gyro-ring gyro-b"><i></i></div>
+          <div class="gyro-ring gyro-c"><i></i></div>
+        </div>
+        <svg id="reactor" class="reactor" viewBox="0 0 1000 1000" aria-hidden="true"></svg>
+        <div class="core-readout" aria-live="polite">
+          <div class="core-state" id="core-state">STANDBY</div>
+          <div class="core-sub" id="core-sub">em espera</div>
+        </div>
+        <nav class="orbit" id="orbit" aria-label="Módulos do JARVIS"></nav>
+      </div>
+    </section>
+
+    <aside class="side side-right">
+      <section class="holo" data-code="TEL-03">
+        <h2 class="holo-title">TELEMETRIA DO TABLET</h2>
+        <div class="gauges">
+          <div class="gauge" id="g-cpu"><svg viewBox="0 0 120 120"></svg><b>--</b><span>BATERIA</span></div>
+          <div class="gauge" id="g-mem"><svg viewBox="0 0 120 120"></svg><b>--</b><span>MEMÓRIA</span></div>
+          <div class="gauge" id="g-disk"><svg viewBox="0 0 120 120"></svg><b>--</b><span>ARMAZEN.</span></div>
+        </div>
+        <canvas id="cores" class="cores" width="300" height="30" hidden></canvas>
+        <div class="netline">
+          <div><span>REDE ↓</span><b id="net-down">--</b></div>
+          <div><span>REDE ↑</span><b id="net-up">--</b></div>
+          <div><span>LIGADO HÁ</span><b id="uptime">--</b></div>
+        </div>
+        <canvas id="netspark" class="spark" width="300" height="44"></canvas>
+      </section>
+      <section class="holo holo-grow" data-code="LOG-05">
+        <h2 class="holo-title">ATIVIDADE RECENTE</h2>
+        <ol class="activity" id="activity"></ol>
+      </section>
+      <section class="holo" data-code="DGN-06">
+        <h2 class="holo-title">ALERTAS E DIAGNÓSTICO</h2>
+        <ul class="alerts" id="alerts"></ul>
+      </section>
+    </aside>
+
+    <footer class="comms">
+      <div class="comms-transcript" id="transcript" aria-live="polite"></div>
+      <div class="confirm-inline" id="confirm-inline" hidden>
+        <button class="hbtn hbtn-prime" type="button" id="btn-yes">SIM, PODE</button>
+        <button class="hbtn" type="button" id="btn-no">NÃO</button>
+      </div>
+      <div class="comms-row">
+        <button class="mic" id="btn-mic" type="button" aria-pressed="false" aria-label="Falar com o JARVIS">
+          <svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+        <canvas id="wave" class="wave" width="640" height="52"></canvas>
+        <form class="cmd" id="cmd-form" autocomplete="off">
+          <span class="cmd-prompt" aria-hidden="true">›</span>
+          <input id="cmd" type="text" spellcheck="false" maxlength="2000" placeholder="Fale ou digite: apaga as luzes, abre o WhatsApp…" aria-label="Comando para o JARVIS">
+          <button class="hbtn" type="submit">ENVIAR</button>
+        </form>
+      </div>
+      <div class="comms-foot">
+        <span id="mic-status">MICROFONE</span>
+        <span>VOZ: DIGA "JARVIS" E O COMANDO</span>
+        <span id="brain-status">INTELIGÊNCIA GEMINI</span>
+      </div>
+    </footer>
+  </main>
+</body>
+</html>

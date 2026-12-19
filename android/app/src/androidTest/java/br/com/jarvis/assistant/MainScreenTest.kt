@@ -27,10 +27,34 @@ class MainScreenTest {
     @Before
     fun reset() {
         rule.runOnUiThread {
+            // Estes testes conferem a tela clássica; o painel do tablet tem teste próprio abaixo.
+            TabletHud.enabled = false
             JarvisSession.end(rule.activity)
             JarvisNav.go(Screen.INICIO)
         }
         rule.waitForIdle()
+    }
+
+    @Test
+    fun painelDoTabletIgualAoComputador() {
+        val tablet = rule.activity.resources.configuration.smallestScreenWidthDp >= 600
+        rule.runOnUiThread { TabletHud.enabled = true; JarvisNav.go(Screen.INICIO) }
+        rule.waitForIdle()
+        if (tablet) {
+            rule.onNodeWithTag("tablet_hud").assertExists()
+            Thread.sleep(6000)
+            screenshot("20_painel_tablet")
+            // O painel abre os módulos: Ajustes leva à tela de ajustes e "voltar" retorna ao painel.
+            rule.runOnUiThread { JarvisNav.go(Screen.AJUSTES) }
+            rule.waitForIdle()
+            rule.runOnUiThread { JarvisNav.back() }
+            rule.waitForIdle()
+            assertTrue(JarvisNav.screen.value == Screen.INICIO)
+            rule.onNodeWithTag("tablet_hud").assertExists()
+        } else {
+            rule.onNodeWithTag("input_command").assertExists()
+        }
+        rule.runOnUiThread { TabletHud.enabled = false }
     }
 
     private fun open(screen: Screen) {

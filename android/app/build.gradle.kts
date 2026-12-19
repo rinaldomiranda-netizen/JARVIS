@@ -11,8 +11,8 @@ android {
         applicationId = "br.com.jarvis.assistant"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.5.4"
+        versionCode = 13
+        versionName = "0.5.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Endereço público do arquivo de versão (versao.json). Vem do pipeline de release;
         // vazio = atualização automática desligada nesta compilação.
@@ -48,6 +48,8 @@ android {
     testOptions {
         animationsDisabled = true
     }
+    // Tela do tablet: usa os mesmos arquivos de desenho do JARVIS do computador (desktop/agent/ui).
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/hud-assets"))
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -55,6 +57,14 @@ android {
 }
 
 kotlin { jvmToolchain(17) }
+
+val copiarVisualDoComputador by tasks.registering(Sync::class) {
+    from(rootProject.file("../desktop/agent/ui")) {
+        include("css/**", "fonts/**", "js/reactor.js", "js/telemetry.js", "js/modules.js", "js/brain.js")
+    }
+    into(layout.buildDirectory.dir("generated/hud-assets/hud/ui"))
+}
+tasks.named("preBuild") { dependsOn(copiarVisualDoComputador) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.10.00")
@@ -70,6 +80,7 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("androidx.work:work-runtime-ktx:2.10.3")
+    implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")

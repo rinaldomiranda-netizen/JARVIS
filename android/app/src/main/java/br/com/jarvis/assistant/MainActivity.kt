@@ -71,6 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -144,7 +145,10 @@ object JarvisNav {
         screen.value = target
     }
 
-    fun back() = go(if (screen.value == Screen.MENU) Screen.INICIO else Screen.MENU)
+    /** No tablet o painel principal tem todos os módulos, então "voltar" leva direto a ele. */
+    var tablet = false
+
+    fun back() = go(if (screen.value == Screen.MENU || tablet) Screen.INICIO else Screen.MENU)
 }
 
 /** Situação de cada permissão de tempo de execução. */
@@ -247,12 +251,17 @@ private fun JarvisApp() {
 
     val palette = Palette.of(JarvisSettings.theme.value)
     val screen = JarvisNav.screen.value
+    val tablet = TabletHud.isTablet(LocalConfiguration.current.smallestScreenWidthDp)
+    JarvisNav.tablet = tablet
     BackHandler(enabled = screen != Screen.INICIO) { JarvisNav.back() }
 
     CompositionLocalProvider(LocalPalette provides palette) {
         MaterialTheme(colorScheme = palette.scheme()) {
             Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = palette.background) {
-                Box(
+                if (tablet && screen == Screen.INICIO) {
+                    // Tablet: o mesmo painel holográfico do JARVIS do computador, em tela cheia.
+                    TabletHudScreen(env)
+                } else Box(
                     Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.background))),
                     contentAlignment = Alignment.TopCenter
                 ) {
