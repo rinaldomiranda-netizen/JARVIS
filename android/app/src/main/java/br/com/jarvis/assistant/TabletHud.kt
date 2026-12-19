@@ -40,7 +40,10 @@ import java.util.Locale
  */
 object TabletHud {
     /** Desligado só nos testes que conferem a tela clássica de conversa. */
-    @Volatile var enabled = true
+    private val enabledState = androidx.compose.runtime.mutableStateOf(true)
+    var enabled: Boolean
+        get() = enabledState.value
+        set(value) { enabledState.value = value }
 
     /** Tablet = menor lado da tela com pelo menos 600 dp. */
     fun isTablet(smallestWidthDp: Int) = enabled && smallestWidthDp >= 600
