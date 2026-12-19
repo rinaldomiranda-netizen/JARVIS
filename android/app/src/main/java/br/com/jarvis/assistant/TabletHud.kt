@@ -46,7 +46,7 @@ object TabletHud {
         set(value) { enabledState.value = value }
 
     /** Tablet = menor lado da tela com pelo menos 600 dp. */
-    fun isTablet(smallestWidthDp: Int) = enabled && smallestWidthDp >= 600
+    fun isTablet(smallestWidthDp: Int) = enabled && !failed.value && smallestWidthDp >= 600
 
     /** Módulos em órbita: os menus visíveis (Conversa é a própria tela; Desenvolvedor fica no botão do topo). */
     fun modules(): List<Pair<String, String>> {
@@ -69,6 +69,11 @@ object TabletHud {
         "casa" -> Screen.COMPUTADOR
         else -> Screen.entries.firstOrNull { it.menu?.id == id }
     }
+
+    /** O painel já desenhou nesta execução. */
+    val loaded = androidx.compose.runtime.mutableStateOf(false)
+    /** O painel não carregou: usa a tela clássica até o app ser reaberto. */
+    val failed = androidx.compose.runtime.mutableStateOf(false)
 
     fun state(): String {
         val listen = JarvisListener.state.value
@@ -215,6 +220,13 @@ class TabletBridge(private val context: Context) {
 
     @JavascriptInterface
     fun confirmar(sim: Boolean) = onMain { JarvisAssistant.confirmPending(context, sim) }
+
+    /** O painel avisa que desenhou tudo; sem esse aviso o app volta para a tela clássica. */
+    @JavascriptInterface
+    fun pronto() = onMain { TabletHud.loaded.value = true }
+
+    @JavascriptInterface
+    fun erro(texto: String) { android.util.Log.e("JarvisHud", texto.take(500)) }
 }
 
 /** Ações que dependem da tela atual (pedido de permissão). */
@@ -226,7 +238,19 @@ fun TabletHudScreen(env: JarvisEnv) {
     val context = env.context
     TabletHudActions.requestMic = { env.request(Manifest.permission.RECORD_AUDIO) }
     val loader = remember {
-        WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context)).build()
+        val assets = WebViewAssetLoader.AssetsPathHandler(context)
+        // Tipo de cada arquivo declarado à mão: alguns Androids entregam .js como texto e o painel não roda.
+        val handler = WebViewAssetLoader.PathHandler { path ->
+            assets.handle(path)?.let { r ->
+                val mime = when (path.substringAfterLast('.', "").lowercase()) {
+                    "html" -> "text/html"; "js" -> "text/javascript"; "css" -> "text/css"
+                    "woff2" -> "font/woff2"; "ttf" -> "font/ttf"; "svg" -> "image/svg+xml"; "png" -> "image/png"
+                    else -> r.mimeType
+                }
+                WebResourceResponse(mime, if (mime.startsWith("text/")) "utf-8" else null, r.data)
+            }
+        }
+        WebViewAssetLoader.Builder().addPathHandler("/assets/", handler).build()
     }
     val webView = remember {
         WebView(context).apply {
@@ -238,6 +262,10 @@ fun TabletHudScreen(env: JarvisEnv) {
             settings.mediaPlaybackRequiresUserGesture = true
             settings.setSupportZoom(false)
             settings.builtInZoomControls = false
+            // O painel já tem as próprias cores (claro, médio e escuro): o Android não deve escurecer por cima.
+            if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.ALGORITHMIC_DARKENING)) {
+                androidx.webkit.WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, false)
+            }
             isVerticalScrollBarEnabled = false
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -246,8 +274,22 @@ fun TabletHudScreen(env: JarvisEnv) {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
                     request.url.host != WebViewAssetLoader.DEFAULT_DOMAIN
             }
+            webChromeClient = object : android.webkit.WebChromeClient() {
+                override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                    android.util.Log.i("JarvisHud", "${m.messageLevel()} ${m.sourceId()?.substringAfterLast('/')}:${m.lineNumber()} ${m.message()}")
+                    return true
+                }
+            }
             addJavascriptInterface(TabletBridge(context), "JarvisTablet")
             loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/hud/tablet.html")
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(10_000)
+        if (!TabletHud.loaded.value) {
+            android.util.Log.e("JarvisHud", "painel não carregou em 10 s; voltando para a tela clássica")
+            JarvisSession.record("Painel do tablet não carregou; usando a tela clássica", false)
+            TabletHud.failed.value = true
         }
     }
     DisposableEffect(Unit) {

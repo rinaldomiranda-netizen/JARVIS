@@ -7,6 +7,11 @@
   <title>JARVIS</title>
   <link rel="stylesheet" href="ui/css/hud.css">
   <link rel="stylesheet" href="tablet.css">
+  <script>
+    // Erros do painel vão para o registro do app (e o app volta para a tela clássica se o painel não abrir).
+    addEventListener('error', e => { try { JarvisTablet.erro(String(e.message) + ' ' + (e.filename || '') + ':' + (e.lineno || '')); } catch (_) {} });
+    addEventListener('unhandledrejection', e => { try { JarvisTablet.erro('promessa: ' + String(e.reason)); } catch (_) {} });
+  </script>
   <script type="module" src="tablet.js"></script>
 </head>
 <body>

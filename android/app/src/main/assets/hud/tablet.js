@@ -225,6 +225,7 @@ $('btn-dev').addEventListener('click', () => ponte.abrir('desenvolvedor'));
 $('btn-yes').addEventListener('click', () => ponte.confirmar(true));
 $('btn-no').addEventListener('click', () => ponte.confirmar(false));
 setTimeout(() => reactor.ignite && reactor.ignite(), 200);
+if (window.JarvisTablet && window.JarvisTablet.pronto) window.JarvisTablet.pronto();
 
 // ---------------- demonstração (só no navegador, sem o aplicativo) ----------------
 function demoBridge() {

@@ -42,7 +42,9 @@ class MainScreenTest {
         rule.waitForIdle()
         if (tablet) {
             rule.onNodeWithTag("tablet_hud").assertExists()
-            Thread.sleep(6000)
+            // O painel (página do app) avisa quando desenhou tudo com os dados reais da ponte.
+            assertTrue("o painel do tablet não carregou", TestSupport.waitUntil(15_000) { TabletHud.loaded.value })
+            Thread.sleep(2000)
             screenshot("20_painel_tablet")
             // O painel abre os módulos: Ajustes leva à tela de ajustes e "voltar" retorna ao painel.
             rule.runOnUiThread { JarvisNav.go(Screen.AJUSTES) }
