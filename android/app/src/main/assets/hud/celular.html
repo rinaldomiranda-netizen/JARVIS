@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JARVIS</title>
+
+<style>
+@font-face{font-family:"Orbitron";src:url("ui/fonts/Orbitron-wght.ttf") format("truetype");font-weight:400 900}
+@font-face{font-family:"Rajdhani";src:url("ui/fonts/rajdhani-500.woff2") format("woff2");font-weight:400 500}
+@font-face{font-family:"Rajdhani";src:url("ui/fonts/rajdhani-600.woff2") format("woff2");font-weight:600 700}
+:root{--fundo1:#06263a;--fundo2:#031220;--fundo3:#01060c;--grade:rgba(41,227,255,.05);--ciano:#29e3ff;--claro:#5ff0ff;--brilho:#d9fdff;--texto:#cdeff7;--fraco:#7fdcec;--painel:rgba(3,22,34,.82);--borda:rgba(41,227,255,.42);--voce:#b7ccd5;--ok:#3dffa8;--alerta:#ffb547;--ruim:#ff5f6d}
+html.tema-medio{--fundo1:#123b55;--fundo2:#0b2a40;--fundo3:#071c2c;--painel:rgba(10,40,60,.85)}
+html.tema-claro{--fundo1:#ffffff;--fundo2:#e7f6fb;--fundo3:#cfe9f2;--grade:rgba(0,110,140,.07);--ciano:#0089a8;--claro:#006f8a;--brilho:#004b5e;--texto:#06303d;--fraco:#2c6a7a;--painel:rgba(255,255,255,.88);--borda:rgba(0,120,150,.45);--voce:#3d5a64;--ok:#0a8f55;--alerta:#a86400;--ruim:#c22b3a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--fundo3)}
+body{font-family:'Rajdhani','Segoe UI',system-ui,sans-serif;color:var(--texto);user-select:none}
+#tela{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 46%,var(--fundo1) 0%,var(--fundo2) 40%,var(--fundo3) 78%);overflow:hidden}
+#tela::before{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--grade) 1px,transparent 1px),linear-gradient(90deg,var(--grade) 1px,transparent 1px);background-size:26px 26px;pointer-events:none}
+header{position:absolute;top:0;left:0;right:0;padding:14px 16px 0;display:flex;align-items:center;justify-content:space-between;z-index:6}
+.bq{width:46px;height:46px;border-radius:14px;border:1px solid var(--borda);background:var(--painel);display:flex;align-items:center;justify-content:center;color:var(--claro);box-shadow:0 0 14px rgba(41,227,255,.22)}
+button.bq{cursor:pointer;padding:0}
+#marca{text-align:center;min-width:0}
+#marca b{display:block;font-family:'Orbitron',sans-serif;font-weight:700;font-size:19px;letter-spacing:7px;color:var(--brilho);text-shadow:0 0 12px rgba(41,227,255,.7)}
+#marca small{display:block;font-size:11px;letter-spacing:3px;color:var(--fraco);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pc{flex-direction:column;gap:3px;font-size:9px;letter-spacing:1px;color:var(--fraco)}
+#pc i{width:8px;height:8px;border-radius:50%;background:var(--fraco);display:block}
+#pc.on i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+#pc.warn i{background:var(--alerta)}
+#chip{position:absolute;top:76px;left:0;right:0;text-align:center;z-index:4}
+#chip span{display:inline-block;font-size:12px;letter-spacing:2px;padding:4px 12px;border-radius:20px;border:1px solid var(--borda);color:var(--claro);background:var(--painel);max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#falasCx{position:absolute;inset:0;overflow:hidden;z-index:1;pointer-events:none}
+#falas{position:absolute;left:24px;right:24px;top:110px;bottom:calc(50% + min(86vw,46vh) * 0.33);display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;z-index:1;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 55%);mask-image:linear-gradient(to bottom,transparent 0%,#000 55%);overflow:visible}
+.fala{margin:0 0 12px;font-size:17px;line-height:1.35;text-align:center;letter-spacing:.4px;transition:opacity .8s,filter .8s;animation:entra .9s ease-out both}
+.fala em{font-style:normal;font-size:12px;letter-spacing:2px;margin-right:6px}
+.fala.user{color:var(--voce)}.fala.jarvis{color:var(--texto)}.fala.jarvis em{color:var(--claro)}
+.fala.ok{color:var(--ok)}.fala.bad{color:var(--ruim)}.fala.warn{color:var(--alerta)}
+@keyframes entra{from{transform:translateY(60px) scale(.92);opacity:0;filter:blur(4px)}to{transform:none;opacity:1;filter:none}}
+#holo{position:absolute;left:50%;top:50%;width:min(86vw,46vh);height:min(86vw,46vh);transform:translate(-50%,-46%);z-index:2;pointer-events:none}
+#holo::before{content:"";position:absolute;inset:14%;border-radius:50%;background:radial-gradient(circle,rgba(41,227,255,.22) 0%,rgba(41,227,255,.06) 50%,transparent 72%)}
+#esfera{position:absolute;inset:0;width:100%;height:100%}
+#feixe{position:absolute;left:50%;width:46vw;height:9vh;transform:translateX(-50%);top:calc(50% + min(43vw,23vh) - 4vh);background:linear-gradient(to top,rgba(41,227,255,.32),transparent);clip-path:polygon(38% 100%,62% 100%,100% 0,0 0);z-index:1;pointer-events:none}
+#base{position:absolute;left:50%;width:28vw;height:12px;transform:translateX(-50%);top:calc(50% + min(43vw,23vh) + 5vh - 6px);border-radius:50%;background:radial-gradient(ellipse,var(--claro) 0%,rgba(41,227,255,.2) 60%,transparent 75%);z-index:1}
+#confirma{position:absolute;left:16px;right:16px;bottom:150px;display:none;gap:12px;z-index:5}
+#confirma.on{display:flex}
+#confirma button{flex:1;height:52px;border-radius:16px;font-family:'Orbitron',sans-serif;font-size:15px;letter-spacing:3px;cursor:pointer}
+#sim{border:1px solid var(--ok);color:var(--ok);background:var(--painel)}#nao{border:1px solid var(--ruim);color:var(--ruim);background:var(--painel)}
+#aviso{position:absolute;left:16px;right:16px;bottom:118px;text-align:center;font-size:13px;letter-spacing:.5px;color:var(--alerta);z-index:4;min-height:18px}
+footer{position:absolute;left:16px;right:16px;bottom:16px;display:flex;flex-direction:column;gap:10px;z-index:5}
+#info{display:flex;justify-content:space-between;gap:8px;font-size:11px;letter-spacing:2px;color:var(--fraco);white-space:nowrap}
+#info span{overflow:hidden;text-overflow:ellipsis}
+form{display:flex;gap:10px;align-items:center;margin:0}
+#cmd{flex:1;min-width:0;height:52px;border-radius:26px;border:1px solid var(--borda);background:var(--painel);color:var(--brilho);padding:0 20px;font-family:inherit;font-size:17px;outline:none;user-select:text}
+#cmd::placeholder{color:var(--fraco)}
+#mic{width:62px;height:62px;flex:none;border-radius:50%;border:2px solid var(--claro);background:radial-gradient(circle,#0d7c9a,#04304a);box-shadow:0 0 22px rgba(41,227,255,.55);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+#mic.vivo{animation:pulsa 1.2s ease-in-out infinite}
+@keyframes pulsa{50%{box-shadow:0 0 34px rgba(41,227,255,.95)}}
+#menu{position:absolute;top:68px;left:16px;width:min(270px,80vw);max-height:calc(100% - 190px);overflow-y:auto;z-index:9;border-radius:18px;border:1px solid var(--borda);background:var(--painel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 0 30px rgba(41,227,255,.2);padding:8px;display:none;flex-direction:column}
+#menu.on{display:flex;animation:abre .25s ease-out}
+@keyframes abre{from{opacity:0;transform:translateY(-8px)}}
+#menu button{min-height:46px;display:flex;align-items:center;gap:12px;padding:0 12px;border:0;border-radius:12px;background:transparent;color:var(--texto);font-family:inherit;font-size:16px;font-weight:600;letter-spacing:1px;text-align:left;cursor:pointer}
+#menu button:active{background:rgba(41,227,255,.14)}
+#menu button::before{content:"";width:8px;height:8px;border:1px solid var(--ciano);transform:rotate(45deg);flex:none}
+#menu button b{margin-left:auto;font-size:11px;color:var(--fundo3);background:var(--alerta);border-radius:10px;padding:1px 7px}
+#veu{position:absolute;inset:0;z-index:8;display:none}#veu.on{display:block}
+@media (prefers-reduced-motion: reduce){.fala,#menu.on,#mic.vivo{animation:none}}
+</style>
+</head>
+<body>
+<div id="tela">
+  <header>
+    <button class="bq" id="btnMenu" type="button" aria-label="Abrir menu" aria-expanded="false">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h11M4 17h16"/></svg>
+    </button>
+    <div id="marca"><b>J.A.R.V.I.S</b><small id="sub">RMD · NÚCLEO MÓVEL</small></div>
+    <div class="bq" id="pc" role="status" aria-label="Computador"><i></i><span>PC</span></div>
+  </header>
+  <div id="chip"><span id="estado">INICIANDO</span></div>
+  <div id="falasCx"><div id="falas" aria-live="polite"></div></div>
+  <div id="feixe" aria-hidden="true"></div><div id="base" aria-hidden="true"></div>
+  <div id="holo"><canvas id="esfera" role="img" aria-label="Holograma do JARVIS"></canvas></div>
+  <div id="confirma"><button id="sim" type="button">SIM</button><button id="nao" type="button">NÃO</button></div>
+  <div id="aviso" role="status"></div>
+  <footer>
+    <div id="info"><span id="iCasa">CASA</span><span id="iDica">DIGA “JARVIS”</span><span id="iBat">BATERIA</span></div>
+    <form id="form" autocomplete="off">
+      <label for="cmd" style="position:absolute;left:-9999px">Comando</label>
+      <input id="cmd" type="text" enterkeyhint="send" placeholder="Fale ou digite…">
+      <button id="mic" type="button" aria-label="Falar com o JARVIS">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#e9fdff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+    </form>
+  </footer>
+  <div id="veu"></div>
+  <nav id="menu" aria-label="Menu"></nav>
+</div>
+<script>
+(function () {
+  'use strict';
+  var J = window.JarvisTablet || demo();
+  function reportar(t) { try { J.erro(String(t)); } catch (e) {} }
+  window.addEventListener('error', function (e) { reportar('erro: ' + e.message + ' @' + e.lineno); });
+
+  var $ = function (id) { return document.getElementById(id); };
+  var reduz = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var dados = null, ultimoTexto = '', estadoAtual = 'standby';
+
+  // ---------------- holograma de pontos ----------------
+  var cv = $('esfera'), cx2 = cv.getContext('2d'), pts = [], N = 1100, t = 0, amp = 0, giro = 0;
+  var ouro = Math.PI * (3 - Math.sqrt(5));
+  for (var i = 0; i < N; i++) {
+    var y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), th = ouro * i;
+    pts.push([Math.cos(th) * r, y, Math.sin(th) * r, (i * 0.618034) % 1]);
+  }
+  function medir() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2.5), b = cv.getBoundingClientRect();
+    cv.width = Math.max(10, Math.round(b.width * dpr)); cv.height = Math.max(10, Math.round(b.height * dpr));
+  }
+  window.addEventListener('resize', medir);
+  function cores() {
+    var s = getComputedStyle(document.documentElement);
+    return [s.getPropertyValue('--ciano').trim() || '#29e3ff', s.getPropertyValue('--brilho').trim() || '#d9fdff'];
+  }
+  var paleta = cores();
+  function desenhar() {
+    var W = cv.width, H = cv.height, cx = W / 2, cy = H / 2;
+    var est = estadoAtual, nivel = dados ? +dados.nivel || 0 : 0;
+    t += 0.016;
+    var alvo = 0.05, vel = 0.55;
+    if (est === 'speaking') { alvo = 0.5 + 0.5 * Math.abs(Math.sin(t * 8.5) * Math.sin(t * 3.3 + 1.2)); vel = 0.9; }
+    else if (est === 'listening') { alvo = 0.08 + Math.min(1, nivel * 1.4) * 0.7; vel = 0.7; }
+    else if (est === 'thinking') { alvo = 0.22; vel = 2.2; }
+    else if (est === 'alert') { alvo = 0.3; vel = 0.5; }
+    amp += (alvo - amp) * 0.14;
+    giro += 0.012 * vel;
+    cx2.clearRect(0, 0, W, H);
+    var ca = Math.cos(giro), sa = Math.sin(giro), tl = Math.cos(0.38), sl = Math.sin(0.38);
+    var raio = Math.min(W, H) * 0.42;
+    for (var k = 0; k < N; k++) {
+      var p = pts[k];
+      var onda = 1 + amp * 0.2 * Math.sin(p[1] * 7 + t * 6 + p[3] * 6) + amp * 0.08 * Math.sin(p[0] * 9 - t * 5) + 0.022 * Math.sin(t * 1.8 + p[3] * 12);
+      var px = p[0] * ca - p[2] * sa, pz = p[0] * sa + p[2] * ca, py = p[1];
+      var py2 = py * tl - pz * sl, pz2 = py * sl + pz * tl;
+      var esc = 1 / (1.75 - pz2 * 0.5), R = raio * onda * esc * 1.05;
+      var luz = 0.15 + 0.85 * ((pz2 + 1) / 2);
+      cx2.globalAlpha = luz;
+      cx2.fillStyle = pz2 > 0.6 ? paleta[1] : paleta[0];
+      cx2.beginPath();
+      cx2.arc(cx + px * R, cy + py2 * R, (W / 420) * (0.9 + 2.1 * luz) * (1 + amp * 0.45), 0, 6.2832);
+      cx2.fill();
+    }
+    cx2.globalAlpha = 1;
+  }
+  var raf = 0;
+  function laco() { desenhar(); if (!reduz.matches) raf = requestAnimationFrame(laco); }
+  function iniciarLaco() { cancelAnimationFrame(raf); laco(); }
+  if (reduz.addEventListener) reduz.addEventListener('change', iniciarLaco);
+
+  // ---------------- dados do JARVIS ----------------
+  var NOMES = { standby: 'EM ESPERA', listening: 'OUVINDO', thinking: 'PENSANDO', speaking: 'FALANDO', alert: 'CONFIRMAÇÃO' };
+  var QUEM = { user: 'VOCÊ', jarvis: 'JARVIS', ok: 'FEITO', bad: 'FALHOU', warn: 'ATENÇÃO' };
+  function txt(el, v) { if (el.textContent !== v) el.textContent = v; }
+
+  function falas(linhas) {
+    var chave = JSON.stringify(linhas);
+    if (chave === ultimoTexto) return;
+    ultimoTexto = chave;
+    var caixa = $('falas'), velhas = caixa.children.length;
+    var lista = linhas.slice(-5);
+    // reaproveita as que já estão na tela e anima só as novas
+    var antes = Array.prototype.map.call(caixa.children, function (e) { return e.getAttribute('data-k'); });
+    caixa.textContent = '';
+    lista.forEach(function (l, idx) {
+      var p = document.createElement('p'), k = l.k + '|' + l.t;
+      p.className = 'fala ' + (l.k || 'jarvis');
+      p.setAttribute('data-k', k);
+      if (antes.indexOf(k) >= 0) p.style.animation = 'none';
+      var em = document.createElement('em'); em.textContent = (QUEM[l.k] || 'JARVIS') + ' ›';
+      p.appendChild(em); p.appendChild(document.createTextNode(l.t));
+      var idade = lista.length - 1 - idx;
+      p.style.opacity = String(Math.max(0.18, 1 - idade * 0.22));
+      if (idade >= 2) p.style.filter = 'blur(' + Math.min(2.5, (idade - 1) * 0.8) + 'px)';
+      caixa.appendChild(p);
+    });
+    if (!velhas) caixa.scrollTop = caixa.scrollHeight;
+  }
+
+  var menuAberto = false, menuChave = '';
+  function montarMenu(mods) {
+    var lista = (mods || []).concat([{ id: 'desenvolvedor', label: 'DESENVOLVEDOR RMD' }]);
+    var chave = JSON.stringify(lista);
+    if (chave === menuChave) return;
+    menuChave = chave;
+    var nav = $('menu'); nav.textContent = '';
+    lista.forEach(function (m) {
+      var b = document.createElement('button'); b.type = 'button';
+      b.appendChild(document.createTextNode(m.label));
+      if (m.badge) { var s = document.createElement('b'); s.textContent = 'NOVO'; b.appendChild(s); }
+      b.addEventListener('click', function () { abrirMenu(false); J.abrir(m.id); });
+      nav.appendChild(b);
+    });
+  }
+  function abrirMenu(on) {
+    menuAberto = on;
+    $('menu').classList.toggle('on', on); $('veu').classList.toggle('on', on);
+    $('btnMenu').setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
+  $('btnMenu').addEventListener('click', function () { abrirMenu(!menuAberto); });
+  $('veu').addEventListener('click', function () { abrirMenu(false); });
+
+  var temaAtual = '';
+  function atualizar() {
+    var d;
+    try { d = JSON.parse(J.estado()); } catch (e) { reportar('estado: ' + e); return; }
+    dados = d;
+    if (d.tema !== temaAtual) {
+      temaAtual = d.tema;
+      document.documentElement.className = d.tema === 'claro' ? 'tema-claro' : d.tema === 'medio' ? 'tema-medio' : '';
+      paleta = cores();
+    }
+    estadoAtual = d.estado || 'standby';
+    txt($('estado'), (NOMES[estadoAtual] || 'EM ESPERA') + (d.sub ? ' · ' + d.sub : ''));
+    txt($('sub'), (d.empresa || 'RMD').toUpperCase() + ' · NÚCLEO MÓVEL v' + d.versao);
+    var pcOn = /ONLINE/.test(d.pc || ''), pcSem = /NÃO CONECTADO/.test(d.pc || '');
+    $('pc').className = 'bq' + (pcOn ? ' on' : pcSem ? '' : ' warn');
+    $('pc').setAttribute('aria-label', d.pc || 'Computador');
+    falas(d.linhas || []);
+    montarMenu(d.modulos);
+    $('confirma').classList.toggle('on', !!d.pendente);
+    $('mic').classList.toggle('vivo', estadoAtual === 'listening');
+    var casa = (d.subsistemas || []).filter(function (s) { return s.nome === 'Casa'; })[0];
+    txt($('iCasa'), 'CASA · ' + (casa ? casa.val : '—').toUpperCase());
+    txt($('iBat'), 'BATERIA ' + ((d.telemetria && d.telemetria.bateria) || 0) + '%');
+    var alerta = (d.alertas || []).filter(function (a) { return a.sev === 'warn' || a.sev === 'bad'; })[0];
+    txt($('aviso'), alerta ? alerta.t : '');
+    var dica = (d.alertas || []).filter(function (a) { return a.sev === 'info' && /Diga|Fale/.test(a.t); })[0];
+    txt($('iDica'), dica && /Diga/.test(dica.t) ? 'DIGA “JARVIS”' : 'ESTOU OUVINDO');
+    if (reduz.matches) desenhar();
+  }
+
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = $('cmd').value.trim();
+    if (v) { J.enviar(v); $('cmd').value = ''; $('cmd').blur(); setTimeout(atualizar, 150); }
+  });
+  $('mic').addEventListener('click', function () { J.falar(); });
+  $('sim').addEventListener('click', function () { J.confirmar(true); });
+  $('nao').addEventListener('click', function () { J.confirmar(false); });
+
+  medir();
+  atualizar();
+  iniciarLaco();
+  setInterval(atualizar, 350);
+  requestAnimationFrame(function () { try { J.pronto(); } catch (e) {} });
+
+  // Só para ver o desenho fora do app (navegador comum).
+  function demo() {
+    var n = 0;
+    return {
+      estado: function () {
+        n++;
+        var e = ['listening', 'thinking', 'speaking', 'standby'][Math.floor(n / 20) % 4];
+        return JSON.stringify({ tema: 'escuro', empresa: 'RMD', versao: '0.7.0', estado: e, pc: 'PC ONLINE', nivel: Math.random() * 0.6,
+          linhas: [{ k: 'user', t: 'Jarvis, apaga a luz da sala.' }, { k: 'jarvis', t: 'Luz da sala apagada, senhor.' }, { k: 'user', t: 'Como está a casa?' }, { k: 'jarvis', t: 'Meu quarto e cozinha acesos. O resto apagado.' }],
+          modulos: [{ id: 'computador', label: 'COMPUTADOR' }, { id: 'casa', label: 'CASA' }, { id: 'controle', label: 'CONTROLE' }, { id: 'apps', label: 'APLICATIVOS' }, { id: 'visao', label: 'VISÃO' }, { id: 'local', label: 'LOCAL' }, { id: 'atualizacoes', label: 'ATUALIZAR' }, { id: 'ajustes', label: 'AJUSTES' }],
+          subsistemas: [{ nome: 'Casa', val: '2 acesas' }], telemetria: { bateria: 72 }, alertas: [{ sev: 'info', t: 'Diga "Jarvis" e o pedido.' }], pendente: false });
+      },
+      enviar: function () {}, falar: function () {}, abrir: function () {}, confirmar: function () {}, pronto: function () {}, erro: function (t) { console.log(t); }
+    };
+  }
+})();
+</script>
+</body>
+</html>

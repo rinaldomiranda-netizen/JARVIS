@@ -48,6 +48,9 @@ object TabletHud {
     /** Tablet = menor lado da tela com pelo menos 600 dp. */
     fun isTablet(smallestWidthDp: Int) = enabled && !failed.value && smallestWidthDp >= 600
 
+    /** Celular = holograma de pontos (assets/hud/celular.html), com menu no canto e falas sumindo atrás dele. */
+    fun isPhoneHud(smallestWidthDp: Int) = enabled && !failed.value && smallestWidthDp < 600
+
     /** Módulos em órbita: os menus visíveis (Conversa é a própria tela; Desenvolvedor fica no botão do topo). */
     fun modules(): List<Pair<String, String>> {
         val visible = JarvisSettings.menus.value
@@ -245,7 +248,7 @@ object TabletHudActions { var requestMic: (() -> Unit)? = null }
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun TabletHudScreen(env: JarvisEnv) {
+fun TabletHudScreen(env: JarvisEnv, pagina: String = "tablet.html") {
     val context = env.context
     TabletHudActions.requestMic = { env.request(Manifest.permission.RECORD_AUDIO) }
     val loader = remember {
@@ -264,7 +267,7 @@ fun TabletHudScreen(env: JarvisEnv) {
         WebViewAssetLoader.Builder().addPathHandler("/assets/", handler).build()
     }
     val modo = TabletHud.mode.value
-    val webView = remember(modo) {
+    val webView = remember(modo, pagina) {
         WebView(context).apply {
             if ("sw" in modo.split(',')) setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
             if ("hw" in modo.split(',')) setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
@@ -303,14 +306,14 @@ fun TabletHudScreen(env: JarvisEnv) {
                 }
             }
             addJavascriptInterface(TabletBridge(context), "JarvisTablet")
-            loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/hud/tablet.html" + if (modo.isNotEmpty()) "?modo=$modo" else "")
+            loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/hud/$pagina" + if (modo.isNotEmpty()) "?modo=$modo" else "")
         }
     }
-    androidx.compose.runtime.LaunchedEffect(modo) {
+    androidx.compose.runtime.LaunchedEffect(modo, pagina) {
         kotlinx.coroutines.delay(10_000)
         if (!TabletHud.loaded.value) {
             android.util.Log.e("JarvisHud", "painel não carregou em 10 s; voltando para a tela clássica")
-            JarvisSession.record("Painel do tablet não carregou; usando a tela clássica", false)
+            JarvisSession.record("Painel holográfico não carregou; usando a tela clássica", false)
             TabletHud.failed.value = true
         }
     }

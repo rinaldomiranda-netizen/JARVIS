@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
         // A escuta contínua só funciona com a tela do JARVIS aberta.
         if (JarvisSettings.continuousListening.value) JarvisListener.start(this)
         PcBridge.buscarAvisosAgora(this)
+        JarvisUpdater.checkOnResume(this)
     }
 
     override fun onPause() {
@@ -257,8 +258,11 @@ private fun JarvisApp() {
 
     val palette = Palette.of(JarvisSettings.theme.value)
     val screen = JarvisNav.screen.value
-    val tablet = TabletHud.isTablet(LocalConfiguration.current.smallestScreenWidthDp)
-    JarvisNav.tablet = tablet
+    val largura = LocalConfiguration.current.smallestScreenWidthDp
+    val tablet = TabletHud.isTablet(largura)
+    val celularHud = TabletHud.isPhoneHud(largura)
+    // Com o painel holográfico (tablet ou celular) o menu fica no próprio painel: "voltar" leva direto a ele.
+    JarvisNav.tablet = tablet || celularHud
     BackHandler(enabled = screen != Screen.INICIO) { JarvisNav.back() }
 
     CompositionLocalProvider(LocalPalette provides palette) {
@@ -267,6 +271,9 @@ private fun JarvisApp() {
                 if (tablet && screen == Screen.INICIO) {
                     // Tablet: o mesmo painel holográfico do JARVIS do computador, em tela cheia.
                     TabletHudScreen(env)
+                } else if (celularHud && screen == Screen.INICIO) {
+                    // Celular: holograma de pontos, menu no canto e as falas sumindo por trás dele.
+                    TabletHudScreen(env, "celular.html")
                 } else Box(
                     Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.background))),
                     contentAlignment = Alignment.TopCenter

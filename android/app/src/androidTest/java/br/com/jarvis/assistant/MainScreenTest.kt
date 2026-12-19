@@ -40,22 +40,18 @@ class MainScreenTest {
         val tablet = rule.activity.resources.configuration.smallestScreenWidthDp >= 600
         rule.runOnUiThread { TabletHud.enabled = true; JarvisNav.go(Screen.INICIO) }
         rule.waitForIdle()
-        if (tablet) {
-            rule.onNodeWithTag("tablet_hud").assertExists()
-            // O painel (página do app) avisa quando desenhou tudo com os dados reais da ponte.
-            assertTrue("o painel do tablet não carregou", TestSupport.waitUntil(15_000) { TabletHud.loaded.value })
-            Thread.sleep(2000)
-            screenshot("20_painel_tablet")
-            // O painel abre os módulos: Ajustes leva à tela de ajustes e "voltar" retorna ao painel.
-            rule.runOnUiThread { JarvisNav.go(Screen.AJUSTES) }
-            rule.waitForIdle()
-            rule.runOnUiThread { JarvisNav.back() }
-            rule.waitForIdle()
-            assertTrue(JarvisNav.screen.value == Screen.INICIO)
-            rule.onNodeWithTag("tablet_hud").assertExists()
-        } else {
-            rule.onNodeWithTag("input_command").assertExists()
-        }
+        // Tablet: o painel do computador. Celular: o holograma de pontos. Os dois são páginas do app com a mesma ponte.
+        rule.onNodeWithTag("tablet_hud").assertExists()
+        assertTrue("o painel holográfico não carregou", TestSupport.waitUntil(15_000) { TabletHud.loaded.value })
+        Thread.sleep(2000)
+        screenshot(if (tablet) "20_painel_tablet" else "20_holograma_celular")
+        // O painel abre os módulos: Ajustes leva à tela de ajustes e "voltar" retorna ao painel.
+        rule.runOnUiThread { JarvisNav.go(Screen.AJUSTES) }
+        rule.waitForIdle()
+        rule.runOnUiThread { JarvisNav.back() }
+        rule.waitForIdle()
+        assertTrue(JarvisNav.screen.value == Screen.INICIO)
+        rule.onNodeWithTag("tablet_hud").assertExists()
         rule.runOnUiThread { TabletHud.enabled = false }
     }
 

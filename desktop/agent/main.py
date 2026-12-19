@@ -36,7 +36,7 @@ import casa
 import pareamento
 
 APP_NAME = "JARVIS Desktop Control"
-APP_VERSION = "0.6.2"
+APP_VERSION = "0.7.0"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("JARVIS_DESKTOP_PORT", "8765"))
 TOKEN = os.getenv("JARVIS_CONTROL_TOKEN", "")

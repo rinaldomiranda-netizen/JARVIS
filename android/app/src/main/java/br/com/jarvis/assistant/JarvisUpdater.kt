@@ -34,6 +34,7 @@ object JarvisUpdater {
     val available = mutableStateOf<UpdateManifest?>(null)
     val busy = mutableStateOf(false)
     private var checkedThisRun = false
+    private var lastCheckAt = 0L
 
     val manifestUrl: String get() = BuildConfig.UPDATE_MANIFEST_URL
     val configured: Boolean get() = UpdateManifest.isSafeUrl(manifestUrl)
@@ -56,6 +57,16 @@ object JarvisUpdater {
             return
         }
         checkedThisRun = true
+        lastCheckAt = android.os.SystemClock.elapsedRealtime()
+        check(context, installIfNewer = true)
+    }
+
+    /** Ao voltar para o JARVIS: se a última verificação tem mais de 3 horas, verifica e instala sozinho. */
+    fun checkOnResume(context: Context) {
+        if (!configured || !checkedThisRun) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastCheckAt < 3 * 60 * 60 * 1000L) return
+        lastCheckAt = now
         check(context, installIfNewer = true)
     }
 
@@ -143,6 +154,8 @@ object JarvisUpdater {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(context.packageName)
+        // Android 12+: depois que o próprio JARVIS instalou uma versão, as seguintes entram sem pedir confirmação.
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         val sessionId = installer.createSession(params)
         installer.openSession(sessionId).use { session ->
             session.openWrite("JARVIS.apk", 0, apk.length()).use { out ->
