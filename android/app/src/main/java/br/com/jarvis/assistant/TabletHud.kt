@@ -70,6 +70,17 @@ object TabletHud {
         else -> Screen.entries.firstOrNull { it.menu?.id == id }
     }
 
+    /**
+     * Modo técnico do painel (só para diagnóstico pelo cabo USB): letras separadas por vírgula,
+     * como "lite", "sw" (desenho por software), "hw", "nopad", "noatmos". Vazio = padrão.
+     */
+    val mode = androidx.compose.runtime.mutableStateOf("")
+    fun applyMode(value: String?) {
+        if (value == null) return
+        mode.value = value.lowercase().filter { it.isLetterOrDigit() || it == ',' }.take(60)
+        failed.value = false; loaded.value = false
+    }
+
     /** O painel já desenhou nesta execução. */
     val loaded = androidx.compose.runtime.mutableStateOf(false)
     /** O painel não carregou: usa a tela clássica até o app ser reaberto. */
@@ -252,8 +263,11 @@ fun TabletHudScreen(env: JarvisEnv) {
         }
         WebViewAssetLoader.Builder().addPathHandler("/assets/", handler).build()
     }
-    val webView = remember {
+    val modo = TabletHud.mode.value
+    val webView = remember(modo) {
         WebView(context).apply {
+            if ("sw" in modo.split(',')) setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
+            if ("hw" in modo.split(',')) setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
             setBackgroundColor(android.graphics.Color.rgb(1, 4, 9))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = false
@@ -289,10 +303,10 @@ fun TabletHudScreen(env: JarvisEnv) {
                 }
             }
             addJavascriptInterface(TabletBridge(context), "JarvisTablet")
-            loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/hud/tablet.html")
+            loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/hud/tablet.html" + if (modo.isNotEmpty()) "?modo=$modo" else "")
         }
     }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    androidx.compose.runtime.LaunchedEffect(modo) {
         kotlinx.coroutines.delay(10_000)
         if (!TabletHud.loaded.value) {
             android.util.Log.e("JarvisHud", "painel não carregou em 10 s; voltando para a tela clássica")
@@ -300,9 +314,12 @@ fun TabletHudScreen(env: JarvisEnv) {
             TabletHud.failed.value = true
         }
     }
-    DisposableEffect(Unit) {
+    DisposableEffect(webView) {
         webView.onResume()
         onDispose { webView.onPause() }
     }
-    AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize().safeDrawingPadding().testTag("tablet_hud"), onRelease = { it.destroy() })
+    val mod = if ("nopad" in modo.split(',')) Modifier.fillMaxSize() else Modifier.fillMaxSize().safeDrawingPadding()
+    androidx.compose.runtime.key(webView) {
+        AndroidView(factory = { webView }, modifier = mod.testTag("tablet_hud"), onRelease = { it.destroy() })
+    }
 }

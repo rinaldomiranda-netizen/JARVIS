@@ -59,3 +59,15 @@ input { -webkit-user-select: text; user-select: text; }
   .hud.tablet .side-right .holo-grow { display: flex; max-height: 200px; }
   .hud.tablet .side-right .holo[data-code="DGN-06"] { display: block; }
 }
+
+/* Modo leve: sem desfoque por trás dos painéis nem mistura de camadas (placas de vídeo mais simples). */
+.lite *, .lite *::before, .lite *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.lite .atmos-scan { mix-blend-mode: normal; opacity: .5; }
+.lite .atmos-glow { filter: none; }
+.lite .holo { background: linear-gradient(160deg, rgba(4, 30, 44, .92), rgba(2, 12, 20, .92)); }
+
+/* Modos técnicos de diagnóstico */
+.m-noatmos .atmos { display: none; }
+.m-nofloor .atmos-floor { display: none; }
+.m-noscan .atmos-scan, .m-noscan .atmos-vignette { display: none; }
+.m-noanim *, .m-noanim *::before, .m-noanim *::after { animation: none !important; transition: none !important; }

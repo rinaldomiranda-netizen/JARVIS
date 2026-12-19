@@ -96,7 +96,13 @@ class MainActivity : ComponentActivity() {
         JarvisSettings.load(this)
         JarvisSpeaker.init(this)
         JarvisUpdater.checkOnOpen(this)
+        TabletHud.applyMode(intent?.getStringExtra("hud_modo"))
         setContent { JarvisApp() }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        TabletHud.applyMode(intent.getStringExtra("hud_modo"))
     }
 
     override fun onResume() {
