@@ -1,6 +1,10 @@
 /* JARVIS no tablet: mesma identidade do JARVIS do computador (hud.css), ajustada para toque e para tela em pé ou deitada. */
 /* O painel sempre ocupa a tela inteira, sem rolar (não depende das regras de celular do computador). */
 html, body { height: 100%; overflow: hidden !important; }
+/* No WebView do Android as unidades vw/vh podem valer zero; o painel usa --vw/--vh medidos pelo próprio script. */
+:root { --vw: 1vw; --vh: 1vh; }
+.atmos-glow { width: calc(90 * min(var(--vw), var(--vh))); height: calc(90 * min(var(--vw), var(--vh))); }
+.atmos-floor { bottom: calc(-36 * var(--vh)); height: calc(80 * var(--vh)); }
 .atmos { background: radial-gradient(120% 90% at 50% 40%, var(--bg1) 0%, var(--bg0) 70%); }
 .hud.tablet { position: fixed !important; inset: 0 !important; min-height: 0 !important; }
 html, body { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
@@ -19,8 +23,8 @@ input { -webkit-user-select: text; user-select: text; }
 .alerts li { font-size: 14px; }
 
 /* ---------- tablet deitado ---------- */
-html.paisagem .hud.tablet { grid-template-columns: clamp(220px, 20vw, 300px) 1fr clamp(230px, 21vw, 320px); }
-html.paisagem .hud.tablet .reactor-wrap { --size: min(44vh, 30vw); margin: 34px 0 30px; }
+html.paisagem .hud.tablet { grid-template-columns: clamp(220px, calc(20 * var(--vw)), 300px) 1fr clamp(230px, calc(21 * var(--vw)), 320px); }
+html.paisagem .hud.tablet .reactor-wrap { --size: min(calc(44 * var(--vh)), calc(30 * var(--vw))); margin: 34px 0 30px; }
 html.paisagem .hud.tablet .statebar-steps li { padding: 5px 9px; font-size: 10px; }
 html.paisagem.estreito .hud.tablet .statebar-label { display: none; }
 html.paisagem.estreito .hud.tablet .node { width: 64px; height: 64px; margin: -32px 0 0 -32px; transform: rotate(var(--a)) translate(calc(var(--size) / 2 + 36px)) rotate(calc(-1 * var(--a))); }
@@ -29,7 +33,7 @@ html.paisagem.estreito .hud.tablet .node .lbl { font-size: 9px; letter-spacing: 
 /* ---------- tablet em pé ---------- */
 html.retrato, html.retrato body { overflow: hidden; }
 html.retrato .hud.tablet {
-  --size: min(52vw, 31vh);
+  --size: min(calc(52 * var(--vw)), calc(31 * var(--vh)));
   position: fixed; min-height: 0;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: auto auto auto minmax(0, 1fr);
@@ -41,8 +45,8 @@ html.retrato .hud.tablet .statebar { order: 3; width: 100%; justify-content: cen
 html.retrato .hud.tablet .statebar-label { display: none; }
 html.retrato .hud.tablet .statebar-steps li { padding: 6px 12px; font-size: 10px; }
 html.retrato .hud.tablet .chrono-date { display: none; }
-html.retrato .hud.tablet .core-zone { height: calc(var(--size) + 2 * (46px + 66px) + 10px); min-height: 0; }
-html.retrato .hud.tablet .reactor-wrap { --size: inherit; width: var(--size); height: var(--size); margin: 0; }
+html.retrato .hud.tablet .core-zone { height: calc(min(calc(52 * var(--vw)), calc(31 * var(--vh))) + 2 * (46px + 66px) + 10px); min-height: 0; }
+html.retrato .hud.tablet .reactor-wrap { --size: min(calc(52 * var(--vw)), calc(31 * var(--vh))); width: var(--size); height: var(--size); margin: 0; }
 html.retrato .hud.tablet .node { width: 66px; height: 66px; margin: -33px 0 0 -33px; transform: rotate(var(--a)) translate(calc(var(--size) / 2 + 52px)) rotate(calc(-1 * var(--a))); }
 html.retrato .hud.tablet .node .lbl { font-size: 10px; letter-spacing: .16em; }
 html.retrato .hud.tablet .side { gap: 12px; min-height: 0; overflow: hidden; }
@@ -52,7 +56,8 @@ html.retrato .hud.tablet .comms-transcript { max-height: 70px; }
 html.retrato .hud.tablet .comms-row { grid-template-columns: 52px 1fr; }
 html.retrato .hud.tablet .comms-row .cmd { grid-column: 1 / -1; }
 html.retrato .hud.tablet .comms-foot { flex-direction: row; justify-content: space-between; }
-html.retrato.alto .hud.tablet { --size: min(56vw, 32vh); }
+html.retrato.alto .hud.tablet .core-zone { height: calc(min(calc(56 * var(--vw)), calc(32 * var(--vh))) + 2 * (46px + 66px) + 10px); }
+html.retrato.alto .hud.tablet .reactor-wrap { --size: min(calc(56 * var(--vw)), calc(32 * var(--vh))); }
 html.retrato.alto .hud.tablet .side-right .holo-grow { display: flex; max-height: 200px; }
 html.retrato.alto .hud.tablet .side-right .holo[data-code="DGN-06"] { display: block; }
 

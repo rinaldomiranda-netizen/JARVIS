@@ -11,6 +11,8 @@ for (const m of MODO) document.documentElement.classList.add('m-' + m);
 if (MODO.includes('lite')) document.documentElement.classList.add('lite');
 // Tela em pé ou deitada pelo tamanho real da janela (no Android o "orientation" do CSS pode vir trocado).
 function ajustarForma() {
+  document.documentElement.style.setProperty('--vw', (innerWidth / 100) + 'px');
+  document.documentElement.style.setProperty('--vh', (innerHeight / 100) + 'px');
   const h = document.documentElement.classList;
   const pe = innerHeight >= innerWidth;
   h.toggle('retrato', pe); h.toggle('paisagem', !pe);
