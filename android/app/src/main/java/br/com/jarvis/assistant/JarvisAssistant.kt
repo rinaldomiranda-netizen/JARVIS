@@ -9,6 +9,7 @@ import android.speech.RecognitionListener
 import android.speech.SpeechRecognizer
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import br.com.jarvis.assistant.core.Autorizacao
 import br.com.jarvis.assistant.core.BrainAction
 import br.com.jarvis.assistant.core.BrainError
 import br.com.jarvis.assistant.core.IntentRouter
@@ -36,7 +37,24 @@ object JarvisAssistant {
         while (lines.size > 18) lines.removeAt(0)
     }
 
-    private fun title() = JarvisSettings.brain.value.title.ifBlank { "senhor" }
+    /** Tratamento de quem falou por último (senhor, senhora ou o nome), decidido pelas Vozes da casa. */
+    private var tratamentoAtual: String? = null
+    private var visitanteAtual = false
+    private var perguntasTratamento = 0
+
+    private fun title() = tratamentoAtual ?: JarvisSettings.brain.value.title.ifBlank { "senhor" }
+
+    /** Bloqueia o pedido se quem falou não tem permissão; fala o aviso e avisa o proprietário. */
+    private fun bloqueia(app: Context, quem: VozesDaCasa.Quem, pedido: Autorizacao.Pedido, texto: String, spoken: Boolean): Boolean {
+        if (Autorizacao.pode(quem.papel, pedido)) return false
+        val frase = Autorizacao.recusa(title(), VozesDaCasa.nomeDono())
+        add(Kind.WARNING, frase)
+        result.value = "✕ Bloqueado: voz não autorizada (só as luzes estão liberadas)."
+        if (spoken) JarvisSpeaker.speak(app, frase)
+        VozesDaCasa.avisarDono(app, title(), texto)
+        wake.follow()
+        return true
+    }
 
     private fun say(context: Context, text: String, spoken: Boolean) {
         add(Kind.JARVIS, text)
@@ -59,14 +77,44 @@ object JarvisAssistant {
 
     /** Comando falado ou digitado. */
     fun handle(context: Context, raw: String, spoken: Boolean) {
-        val text = raw.trim()
+        var text = raw.trim()
         if (text.isEmpty()) return
         val app = context.applicationContext
         add(Kind.USER, text)
 
+        // Quem está falando (Vozes da casa): define o tratamento e o que pode ser feito.
+        val quem = VozesDaCasa.quem(app, spoken)
+        tratamentoAtual = quem.tratamento
+        visitanteAtual = quem is VozesDaCasa.Quem.Desconhecido
+        if (VozesDaCasa.aguardandoTratamento != null) {
+            if (quem is VozesDaCasa.Quem.Desconhecido) {
+                val r = VozesDaCasa.responderTratamento(text)
+                if (r == null && perguntasTratamento < 2) {
+                    perguntasTratamento++
+                    say(app, "Desculpe, não entendi. A pessoa que está falando é mulher ou homem?", spoken)
+                    return
+                }
+                perguntasTratamento = 0
+                val (trat, guardada) = r ?: ("senhor" to VozesDaCasa.aguardandoTratamento.orEmpty()).also { VozesDaCasa.esquecerPergunta() }
+                tratamentoAtual = trat
+                say(app, if (trat == "senhora") "Obrigado, senhora. Em que posso ajudar?" else "Certo, senhor. Em que posso ajudar?", spoken)
+                if (guardada.isBlank() || r == null) return
+                text = guardada
+            } else VozesDaCasa.esquecerPergunta()
+        } else if (quem is VozesDaCasa.Quem.Desconhecido && spoken && quem.genero == br.com.jarvis.assistant.core.VozDigital.Genero.FEMININA && !quem.confirmado) {
+            // Voz feminina que não é de ninguém cadastrado: pergunta com gentileza antes de chamar de "senhora".
+            perguntasTratamento = 0
+            VozesDaCasa.guardarPergunta(text)
+            say(app, Autorizacao.perguntaSenhora(), spoken)
+            return
+        }
+
         pending.value?.let { p ->
             when (confirmationAnswer(text)) {
-                true -> { pending.value = null; run(app, p.action, spoken); return }
+                true -> {
+                    if (bloqueia(app, quem, Autorizacao.Pedido.OUTRO, "confirmar: " + p.question, spoken)) { pending.value = null; return }
+                    pending.value = null; run(app, p.action, spoken); return
+                }
                 false -> { pending.value = null; say(app, "Cancelado, ${title()}.", spoken); result.value = "✕ Ação cancelada."; return }
                 null -> if (spoken) { say(app, "Diga sim ou não, ${title()}.", true); return } else pending.value = null
             }
@@ -75,13 +123,19 @@ object JarvisAssistant {
         // Confirmação pedida pelo computador ("sim"/"não").
         if (PcBridge.confirmar.value != null) {
             confirmationAnswer(text)?.let { sim ->
+                if (bloqueia(app, quem, Autorizacao.Pedido.OUTRO, "confirmar ação no computador", spoken)) return
                 PcBridge.confirmarPendente(app, sim) { r -> say(app, r, spoken) }
                 return
             }
         }
         // "Jarvis, no computador abre o RMD Móveis" → ordem para o JARVIS do computador.
         val paraCasa = br.com.jarvis.assistant.core.Ponte.falaDeCasa(text) && PcBridge.conectado(app)
-        (if (paraCasa) text else br.com.jarvis.assistant.core.Ponte.ordemParaComputador(text))?.let { ordem ->
+        val parsed = VoiceCommandParser.parse(text)
+        val ordemPc = if (paraCasa) null else br.com.jarvis.assistant.core.Ponte.ordemParaComputador(text)
+        val tipo = Autorizacao.classificar(text, br.com.jarvis.assistant.core.Ponte.falaDeCasa(text), ordemPc != null,
+            parsed.command != VoiceCommand.UNKNOWN && parsed.command != VoiceCommand.HELP && (parsed.strict || !JarvisSettings.geminiConfigured.value))
+        if (bloqueia(app, quem, tipo, text, spoken)) return
+        (if (paraCasa) text else ordemPc)?.let { ordem ->
             if (!PcBridge.conectado(app)) {
                 say(app, "Ainda não estou conectado ao computador, ${title()}. Abra o menu Computador e leia o QR Code.", spoken)
                 return
@@ -96,7 +150,6 @@ object JarvisAssistant {
             return
         }
 
-        val parsed = VoiceCommandParser.parse(text)
         val route = IntentRouter.route(
             isCommand = parsed.command != VoiceCommand.UNKNOWN,
             strict = parsed.strict,
@@ -126,19 +179,24 @@ object JarvisAssistant {
 
         thinking.value = true
         result.value = "… Pensando"
-        JarvisBrain.chat(app, text) { outcome ->
+        val visitante = quem is VozesDaCasa.Quem.Desconhecido
+        JarvisBrain.chat(app, text, tratamento = title(), visitante = visitante) { outcome ->
             thinking.value = false
             outcome.onSuccess { reply ->
                 result.value = "✓ " + reply.speech
                 reply.remember?.let { if (!MemoryBook.looksSecret(it)) add(Kind.ACTION_OK, "Memória: guardei “$it”.") }
-                reply.schedule?.let { pedido ->
+                reply.schedule?.takeIf { !visitante }?.let { pedido ->
                     val (ok, frase) = AgendaAndroid.agendar(app, pedido)
                     add(if (ok) Kind.ACTION_OK else Kind.WARNING, if (ok) "Agenda: $frase." else frase)
                     if (!ok) { say(app, "$frase ${title()}, pode repetir o dia e a hora?", spoken); return@onSuccess }
                     if (reply.action == null) { say(app, reply.speech, spoken); return@onSuccess }
                 }
                 val action = reply.action
-                if (action == null) {
+                if (action != null && visitante) {
+                    // Voz não autorizada: conversa sim, ações no aparelho não.
+                    say(app, reply.speech, spoken)
+                    bloqueia(app, quem, Autorizacao.Pedido.OUTRO, text, spoken)
+                } else if (action == null) {
                     say(app, reply.speech, spoken)
                 } else if (reply.confirm) {
                     val question = "${reply.speech} Posso ${action.action.label.lowercase()}${action.argument?.let { ": \"$it\"" } ?: ""}? Diga sim ou não."
@@ -153,7 +211,7 @@ object JarvisAssistant {
                 result.value = "✕ $speech"
                 add(Kind.WARNING, speech)
                 // Recuperação: se a frase também era um comando fixo, faz o comando mesmo sem a IA.
-                if (parsed.command != VoiceCommand.UNKNOWN) {
+                if (parsed.command != VoiceCommand.UNKNOWN && !visitante) {
                     CommandExecutor(app).execute(parsed, speak = spoken, spokenText = text) { r ->
                         add(if (r.success) Kind.ACTION_OK else Kind.ACTION_FAIL, r.message)
                         result.value = (if (r.success) "✓ " else "✕ ") + r.message
@@ -247,7 +305,10 @@ object JarvisListener {
         main.postDelayed({ listenOnce() }, delayMs)
     }
 
+    private var captura: VozesDaCasa.Captura? = null
+
     private fun release() {
+        captura?.cancelar(); captura = null
         recognizer?.let { runCatching { it.cancel() }; runCatching { it.destroy() } }
         recognizer = null
     }
@@ -282,6 +343,12 @@ object JarvisListener {
             }
             override fun onError(error: Int) {
                 if (recognizer !== sr) return
+                captura?.let { c ->
+                    captura = null
+                    val a = c.terminar()
+                    val silencio = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                    if (!silencio || a?.valida == true) VozesDaCasa.escutaFalhou(app)
+                }
                 release()
                 // O bipe de fechamento toca agora; o som volta logo depois, se a escuta não reabrir antes.
                 MicSilencer.restoreLater(app, 1_200)
@@ -300,6 +367,11 @@ object JarvisListener {
             }
             override fun onResults(results: Bundle?) {
                 if (recognizer !== sr) return
+                captura?.let { c ->
+                    captura = null
+                    val a = c.terminar()
+                    if (a != null) { VozesDaCasa.escutaFuncionou(app); VozesDaCasa.ultimaAmostra = a } else VozesDaCasa.escutaFalhou(app)
+                } ?: run { VozesDaCasa.ultimaAmostra = null }
                 release()
                 // Devolve o som antes de o JARVIS responder falando.
                 MicSilencer.restoreLater(app, 1_200)
@@ -318,6 +390,7 @@ object JarvisListener {
             putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             removeExtra(android.speech.RecognizerIntent.EXTRA_PROMPT)
         }
+        captura = VozesDaCasa.iniciarCaptura(app, intent)
         try {
             MicSilencer.mute(app)
             sr.startListening(intent)

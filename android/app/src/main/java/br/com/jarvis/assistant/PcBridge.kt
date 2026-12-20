@@ -399,7 +399,8 @@ object PcBridge {
         val visto = pr.getString("ultimo_aviso", null)
         Ponte.ultimoEndereco(msgs)?.let { endereco = it }
         val ja = pr.getStringSet("avisos_mostrados", emptySet()) ?: emptySet()
-        val novos = msgs.filter { it.tipo == "aviso" && it.id !in ja }
+        val eu = origem(app)
+        val novos = msgs.filter { it.tipo == "aviso" && it.id !in ja && it.dados.optString("origem") != eu }
         novos.forEach { m ->
             val titulo = m.dados.optString("titulo", "JARVIS")
             val texto = m.dados.optString("texto")
@@ -429,6 +430,21 @@ object PcBridge {
             main.post { presenca.value = o.optString("texto") }
         }
         return true
+    }
+
+    /** Identificação deste aparelho nos avisos (para não mostrar a ele mesmo o aviso que ele mandou). */
+    fun origem(context: Context): String {
+        val pr = prefs(context.applicationContext)
+        return pr.getString("origem", null) ?: java.util.UUID.randomUUID().toString().take(12).also { pr.edit().putString("origem", it).apply() }
+    }
+
+    /** Manda um aviso ao proprietário pelo computador (chega no celular dele e aparece no computador). */
+    fun avisarDono(context: Context, titulo: String, texto: String) {
+        val app = context.applicationContext
+        if (pareamento(app) == null) return
+        io.execute {
+            runCatching { pedir(app, "POST", "/p/avisar", JSONObject().put("titulo", titulo).put("texto", texto).put("origem", origem(app)), tempo = 20_000) }
+        }
     }
 
     fun informarPresencaAgora(context: Context) = io.execute { runCatching { informarPresenca(context) } }

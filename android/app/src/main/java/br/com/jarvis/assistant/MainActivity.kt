@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MonitorHeart
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Place
@@ -143,6 +144,7 @@ enum class Screen(val title: String, val menu: JarvisMenu?, val icon: ImageVecto
     VISAO("Visão", JarvisMenu.VISAO, Icons.Filled.Visibility),
     LOCAL("Localização e rotas", JarvisMenu.LOCAL, Icons.Filled.Place),
     ATUALIZACOES("Atualizações", JarvisMenu.ATUALIZACOES, Icons.Filled.SystemUpdate),
+    VOZES("Vozes da casa", JarvisMenu.VOZES, Icons.Filled.RecordVoiceOver),
     AJUSTES("Ajustes", JarvisMenu.AJUSTES, Icons.Filled.Settings),
     DESENVOLVEDOR("Desenvolvedor RMD", JarvisMenu.DESENVOLVEDOR, Icons.Filled.DeveloperMode),
     DIAGNOSTICO("Diagnóstico", JarvisMenu.DIAGNOSTICO, Icons.Filled.MonitorHeart),
@@ -292,7 +294,10 @@ private fun JarvisApp() {
                                 Screen.MENU -> MenuScreen()
                                 Screen.FOTO -> FotoScreen(env)
                                 else -> ScrollScreen(screen) {
-                                    when (screen) {
+                                    // Tablet com voz não autorizada: só a conversa e as luzes (o menu CASA cuida disso por dentro).
+                                    if (screen != Screen.COMPUTADOR && screen != Screen.VOZES && VozesDaCasa.liberadoAte.value >= 0 && VozesDaCasa.travado(context)) TravadoPelaVoz()
+                                    else when (screen) {
+                                        Screen.VOZES -> VozesScreen(env)
                                         Screen.CONTROLE -> ControlScreen(env)
                                         Screen.COMPUTADOR -> ComputerScreen(env)
                                         Screen.APPS -> AppsScreen(env)

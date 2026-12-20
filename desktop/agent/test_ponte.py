@@ -146,3 +146,17 @@ def test_nao_publica_endereco_que_nao_responde(monkeypatch):
     ponte._estado["url"] = "https://morto.trycloudflare.com"
     ponte._anunciar("https://morto.trycloudflare.com")
     assert publicados == []
+
+
+def test_aviso_de_um_aparelho_vai_para_o_canal(pareado, monkeypatch):
+    chave, _ = pareado
+    enviados = []
+    monkeypatch.setattr(ponte, "publicar", lambda tipo, dados: enviados.append((tipo, dados)) or True)
+    cli = TestClient(ponte.ponte)
+    corpo = json.dumps({"titulo": "Voz não autorizada", "texto": "Uma senhora tentou abrir o computador pelo tablet.", "origem": "tab1"}).encode()
+    r = cli.post("/p/avisar", content=corpo, headers={**assinar(chave, "POST", "/p/avisar", corpo), "content-type": "application/json"})
+    assert r.status_code == 200 and r.json()["ok"] is True
+    assert enviados == [("aviso", {"titulo": "Voz não autorizada", "texto": "Uma senhora tentou abrir o computador pelo tablet.", "origem": "tab1"})]
+    vazio = json.dumps({"texto": "  "}).encode()
+    r = cli.post("/p/avisar", content=vazio, headers={**assinar(chave, "POST", "/p/avisar", vazio), "content-type": "application/json"})
+    assert r.status_code == 422

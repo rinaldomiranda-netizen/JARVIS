@@ -57,7 +57,7 @@ object TabletHud {
         val names = mapOf(
             JarvisMenu.VISAO to "VISÃO", JarvisMenu.CONTROLE to "CONTROLE", JarvisMenu.COMPUTADOR to "COMPUTADOR",
             JarvisMenu.APPS to "APLICATIVOS", JarvisMenu.LOCAL to "LOCAL", JarvisMenu.ATUALIZACOES to "ATUALIZAR",
-            JarvisMenu.AJUSTES to "AJUSTES", JarvisMenu.DIAGNOSTICO to "DIAGNÓSTICO"
+            JarvisMenu.VOZES to "VOZES", JarvisMenu.AJUSTES to "AJUSTES", JarvisMenu.DIAGNOSTICO to "DIAGNÓSTICO"
         )
         val list = mutableListOf<Pair<String, String>>()
         for ((menu, label) in names) {

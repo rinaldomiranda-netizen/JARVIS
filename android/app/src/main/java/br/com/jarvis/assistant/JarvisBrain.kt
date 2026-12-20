@@ -86,16 +86,19 @@ object JarvisBrain {
     }
 
     /** Conversa com o Gemini em segundo plano. A resposta chega na thread principal. */
-    fun chat(context: Context, text: String, onDone: (Result<BrainReply>) -> Unit) {
+    fun chat(context: Context, text: String, tratamento: String? = null, visitante: Boolean = false, onDone: (Result<BrainReply>) -> Unit) {
         val app = context.applicationContext
-        val config = JarvisSettings.brain.value
+        val config = JarvisSettings.brain.value.let { c -> if (tratamento != null) c.copy(title = tratamento) else c }
         val device = runCatching { deviceInfo(app) }.getOrDefault("")
         worker.execute {
             loadMemory(app)
             val result = runCatching { client.chat(text, history, config, key(app), device, memory.facts().map { it.text }) }
             result.onSuccess { r ->
-                r.reply.forget?.let { memory.forget(it) }
-                r.reply.remember?.let { memory.remember(it, SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) }
+                // Visitante (voz não reconhecida) conversa, mas não mexe na memória do JARVIS.
+                if (!visitante) {
+                    r.reply.forget?.let { memory.forget(it) }
+                    r.reply.remember?.let { memory.remember(it, SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) }
+                }
                 memory.addTalk(text, r.reply.speech)
                 saveMemory(app)
             }

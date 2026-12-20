@@ -136,6 +136,13 @@ fun ComputerScreen(env: JarvisEnv) {
         BigButton("ATUALIZAR A CASA", "btn_casa_refresh", outlined = true) { PcBridge.atualizarCasa(context) }
     }
 
+    // Tablet com voz não autorizada: daqui para baixo é só do proprietário.
+    if (VozesDaCasa.liberadoAte.value >= 0 && VozesDaCasa.travado(context)) {
+        SectionLabel("COMPUTADOR")
+        LiberarComSenha("Função exclusiva do proprietário", "As luzes acima estão liberadas. O resto do computador é só do proprietário: ele fala com o JARVIS antes ou digita a senha.")
+        return
+    }
+
     SectionLabel("ORDEM PARA O COMPUTADOR")
     JCard {
         BodyText("Fale ou escreva. Ex.: “abre o RMD Móveis”, “pesquisa previsão do tempo”, “abre a pasta Downloads”. Na conversa, diga: “Jarvis, no computador …”.")

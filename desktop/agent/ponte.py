@@ -501,6 +501,25 @@ async def p_presenca(request: Request):
     return await anyio.to_thread.run_sync(lambda: presenca.informar(ip))
 
 
+@ponte.post("/p/avisar")
+async def p_avisar(request: Request):
+    """Um aparelho da casa (celular ou tablet) avisa o dono: por exemplo, voz não autorizada tentou usar o JARVIS."""
+    corpo = await request.json()
+    titulo = str(corpo.get("titulo", "JARVIS")).strip()[:80] or "JARVIS"
+    texto = str(corpo.get("texto", "")).strip()[:400]
+    origem = str(corpo.get("origem", "")).strip()[:40]
+    if not texto:
+        return JSONResponse({"detail": "aviso vazio"}, status_code=422)
+    import anyio
+    ok = await anyio.to_thread.run_sync(lambda: publicar("aviso", {"titulo": titulo, "texto": texto, "origem": origem}))
+    _AVISOS_RECEBIDOS.append({"titulo": titulo, "texto": texto, "em": int(time.time())})
+    del _AVISOS_RECEBIDOS[:-20]
+    return {"ok": bool(ok)}
+
+
+_AVISOS_RECEBIDOS: list = []
+
+
 @ponte.post("/p/casa/comando")
 async def p_casa_comando(request: Request):
     corpo = await request.json()

@@ -23,6 +23,7 @@ enum class JarvisMenu(val id: String, val label: String, val hint: String) {
     VISAO("visao", "Visão", "Ler a tela e usar a câmera"),
     LOCAL("local", "Localização e rotas", "GPS e rotas no mapa"),
     ATUALIZACOES("atualizacoes", "Atualizações", "Versão e atualização automática"),
+    VOZES("vozes", "Vozes da casa", "Reconhecer o proprietário e a família pela voz"),
     AJUSTES("ajustes", "Ajustes", "Tema, empresa, voz e permissões"),
     DESENVOLVEDOR("desenvolvedor", "Desenvolvedor RMD", "IA, ações liberadas e cliente"),
     DIAGNOSTICO("diagnostico", "Diagnóstico", "Estado da inteligência, da voz e do microfone");
@@ -139,6 +140,12 @@ object JarvisSettings {
         } else {
             devGuard.failed(); "Senha incorreta."
         }
+    }
+
+    /** Confere a senha do Desenvolvedor sem abrir a área (usada para liberar a voz). Conta tentativas erradas. */
+    fun checkPassword(context: Context, password: String): Boolean {
+        if (devGuard.secondsLocked() > 0) return false
+        return if (PasswordHash.verify(password, storedPassword(context))) { devGuard.succeeded(); true } else { devGuard.failed(); false }
     }
 
     fun lock() { devUnlocked.value = false }
