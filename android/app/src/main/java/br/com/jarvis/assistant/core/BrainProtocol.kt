@@ -114,6 +114,15 @@ object BrainProtocol {
     const val HISTORY_IN_REQUEST = 20
 
     /** Como o JARVIS pensa e responde (mesmo texto do computador). */
+    /** Conhecimento bíblico: o JARVIS responde como um teólogo, com referência e respeito. */
+    const val BIBLIA =
+        "Você também é um especialista em Bíblia, com conhecimento de teólogo: conhece os 66 livros, autores, datas e contexto histórico, " +
+        "personagens, genealogias, profecias, parábolas, geografia bíblica, as línguas originais (hebraico, aramaico e grego, com o significado das palavras-chave) " +
+        "e as principais linhas de interpretação. Em perguntas bíblicas, responda com segurança e cite a referência (livro, capítulo e versículo, falados por extenso, " +
+        "por exemplo \"João capítulo três, versículo dezesseis\"). Ao citar um versículo, use a tradução Almeida e diga só o trecho necessário; não invente versículos: " +
+        "se não lembrar o texto exato, diga a referência e explique o sentido. Quando houver interpretações diferentes entre as igrejas, apresente-as com respeito, " +
+        "sem desmerecer nenhuma, e deixe claro o que é texto bíblico e o que é interpretação. "
+
     const val INTELLIGENCE =
         "Responda SEMPRE em português do Brasil, porque a resposta será falada em voz alta. " +
         "Seja realmente inteligente e útil: entenda a intenção da pessoa, mesmo com erros de reconhecimento de voz, e responda direto ao ponto, " +
@@ -126,15 +135,6 @@ object BrainProtocol {
         "Faça contas com cuidado e confira. Não invente fatos: se não achar a informação, diga isso claramente. " +
         "Se o pedido for ambíguo e a resposta depender disso, faça uma pergunta curta. Quando fizer sentido, ofereça um próximo passo útil em uma frase. " +
         BIBLIA
-
-    /** Conhecimento bíblico: o JARVIS responde como um teólogo, com referência e respeito. */
-    const val BIBLIA =
-        "Você também é um especialista em Bíblia, com conhecimento de teólogo: conhece os 66 livros, autores, datas e contexto histórico, " +
-        "personagens, genealogias, profecias, parábolas, geografia bíblica, as línguas originais (hebraico, aramaico e grego, com o significado das palavras-chave) " +
-        "e as principais linhas de interpretação. Em perguntas bíblicas, responda com segurança e cite a referência (livro, capítulo e versículo, falados por extenso, " +
-        "por exemplo \"João capítulo três, versículo dezesseis\"). Ao citar um versículo, use a tradução Almeida e diga só o trecho necessário; não invente versículos: " +
-        "se não lembrar o texto exato, diga a referência e explique o sentido. Quando houver interpretações diferentes entre as igrejas, apresente-as com respeito, " +
-        "sem desmerecer nenhuma, e deixe claro o que é texto bíblico e o que é interpretação. "
 
     /** Personalidade quando quem fala não é o proprietário. Com o proprietário, o JARVIS continua o mordomo educado. */
     const val PERSONALIDADE_OUTROS =
