@@ -427,7 +427,8 @@ object PcBridge {
         if (code != 200) return false
         runCatching {
             val o = JSONObject(String(dados, Charsets.UTF_8))
-            main.post { presenca.value = o.optString("texto") }
+            val emCasa = if (o.isNull("em_casa")) null else o.optBoolean("em_casa")
+            main.post { presenca.value = o.optString("texto"); emCasaWifi.value = emCasa }
         }
         return true
     }
@@ -450,6 +451,8 @@ object PcBridge {
     fun informarPresencaAgora(context: Context) = io.execute { runCatching { informarPresenca(context) } }
 
     val presenca = mutableStateOf("")
+    /** O computador disse que o celular está no Wi-Fi de casa (null = sem notícia). */
+    val emCasaWifi = mutableStateOf<Boolean?>(null)
 
     /** Fluxo do canal ao vivo (Vigia da casa): cada linha que chega vira aviso na hora. */
     fun escutarCanal(context: Context, parar: () -> Boolean) {

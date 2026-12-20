@@ -116,6 +116,7 @@ class MainActivity : ComponentActivity() {
         VigiaCasa.iniciar(this)
         PcBridge.informarPresencaAgora(this)
         PcBridge.autoParearSeNecessario(this)
+        ModoCasa.verificar(this, forcar = true)
     }
 
     override fun onPause() {
@@ -275,11 +276,9 @@ private fun JarvisApp() {
     CompositionLocalProvider(LocalPalette provides palette) {
         MaterialTheme(colorScheme = palette.scheme()) {
             Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = palette.background) {
-                if (tablet && screen == Screen.INICIO) {
-                    // Tablet: o mesmo painel holográfico do JARVIS do computador, em tela cheia.
-                    TabletHudScreen(env)
-                } else if (celularHud && screen == Screen.INICIO) {
-                    // Celular: holograma de pontos, menu no canto e as falas sumindo por trás dele.
+                if ((tablet || celularHud) && screen == Screen.INICIO) {
+                    // Celular e tablet: holograma de pontos, menu no canto, falas sumindo por trás dele e o Modo Casa.
+                    // (O painel no estilo do computador fica só no computador.)
                     TabletHudScreen(env, "celular.html")
                 } else Box(
                     Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.background))),

@@ -197,8 +197,16 @@ class TabletBridge(private val context: Context) {
             modulos.put(o)
         }
 
+        // Modo Casa: botões das luzes no painel (celular em casa; tablet sempre).
+        val casaJs = JSONObject().put("ativo", ModoCasa.ativo.value && pc != PcBridge.Estado.SEM_PAR)
+            .put("situacao", ModoCasa.situacao.value).put("estado", PcBridge.casaEstado.value)
+        val luzesJs = JSONArray()
+        luzes.forEach { l -> luzesJs.put(JSONObject().put("id", l.id).put("nome", l.nome).put("comodo", l.comodo).put("ligado", l.ligado).put("ok", l.disponivel)) }
+        casaJs.put("luzes", luzesJs)
+
         val heard = JarvisListener.heard.value
         return JSONObject()
+            .put("casa", casaJs)
             .put("tema", JarvisSettings.theme.value.id)
             .put("empresa", JarvisSettings.company.value.ifBlank { "RMD" })
             .put("versao", BuildConfig.VERSION_NAME)
@@ -233,6 +241,13 @@ class TabletBridge(private val context: Context) {
         if (id == "desenvolvedor") JarvisNav.go(Screen.DESENVOLVEDOR)
         else TabletHud.screenFor(id)?.let { JarvisNav.go(it) }
     }
+
+    /** Botão de luz do Modo Casa: alterna a luz (liga/desliga). */
+    @JavascriptInterface
+    fun luz(id: String) = onMain { if (id.isNotBlank()) PcBridge.comandarCasa(context, id.take(120), "alternar") }
+
+    @JavascriptInterface
+    fun luzes(acao: String) = onMain { if (acao == "ligar" || acao == "desligar") PcBridge.comandarCasa(context, "todas", acao) }
 
     @JavascriptInterface
     fun confirmar(sim: Boolean) = onMain { JarvisAssistant.confirmPending(context, sim) }
@@ -317,6 +332,16 @@ fun TabletHudScreen(env: JarvisEnv, pagina: String = "tablet.html") {
             android.util.Log.e("JarvisHud", "painel não carregou em 10 s; voltando para a tela clássica")
             JarvisSession.record("Painel holográfico não carregou; usando a tela clássica", false)
             TabletHud.failed.value = true
+        }
+    }
+    // Modo Casa: confere se está em casa a cada minuto e, em casa, atualiza as luzes a cada 8 segundos.
+    androidx.compose.runtime.LaunchedEffect(pagina) {
+        var n = 0
+        while (true) {
+            if (n % 8 == 0) ModoCasa.verificar(context)
+            if (ModoCasa.ativo.value && PcBridge.conectado(context)) PcBridge.atualizarCasa(context)
+            n++
+            kotlinx.coroutines.delay(8_000)
         }
     }
     DisposableEffect(webView) {

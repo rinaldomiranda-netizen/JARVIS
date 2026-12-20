@@ -40,7 +40,7 @@ class MainScreenTest {
         val tablet = rule.activity.resources.configuration.smallestScreenWidthDp >= 600
         rule.runOnUiThread { TabletHud.enabled = true; JarvisNav.go(Screen.INICIO) }
         rule.waitForIdle()
-        // Tablet: o painel do computador. Celular: o holograma de pontos. Os dois são páginas do app com a mesma ponte.
+        // Celular e tablet: o holograma de pontos (o painel no estilo do computador fica só no computador).
         rule.onNodeWithTag("tablet_hud").assertExists()
         assertTrue("o painel holográfico não carregou", TestSupport.waitUntil(15_000) { TabletHud.loaded.value })
         Thread.sleep(2000)

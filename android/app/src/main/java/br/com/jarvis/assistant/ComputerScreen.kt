@@ -165,6 +165,22 @@ fun ComputerScreen(env: JarvisEnv) {
         }
     }
 
+    SectionLabel("MODO CASA")
+    JCard {
+        var msgCasa by remember { mutableStateOf("") }
+        BodyText("Em casa, o painel do JARVIS mostra os botões das luzes. No celular ele liga sozinho quando você chega (até uns 20 metros da casa gravada, ou no Wi-Fi de casa). No tablet fica sempre ligado.")
+        ToggleRow("Modo Casa", ModoCasa.situacao.value.ifBlank { null }, ModoCasa.ligado.value, "toggle_modo_casa") { ModoCasa.ligar(context, it) }
+        if (!ModoCasa.ehTablet(context)) {
+            BodyText(if (ModoCasa.casaGravada.value) "Localização da casa: gravada." else "Localização da casa: ainda não gravada (grava sozinho na primeira vez no Wi-Fi de casa).", soft = false)
+            BigButton("GRAVAR ESTA LOCALIZAÇÃO COMO CASA", "btn_casa_gravar") {
+                if (!LocationController.hasPermission(context)) env.request(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                else { msgCasa = "Buscando a posição…"; ModoCasa.gravarAqui(context) { msgCasa = it } }
+            }
+            if (ModoCasa.casaGravada.value) BigButton("ESQUECER A LOCALIZAÇÃO DA CASA", "btn_casa_esquecer", outlined = true) { ModoCasa.esquecerCasa(context); msgCasa = "Localização esquecida." }
+            if (msgCasa.isNotBlank()) BodyText(msgCasa, Modifier.testTag("txt_casa_gravar"), soft = false)
+        }
+    }
+
     SectionLabel("VIGIA DA CASA")
     JCard {
         val grande = context.resources.configuration.smallestScreenWidthDp >= 600
