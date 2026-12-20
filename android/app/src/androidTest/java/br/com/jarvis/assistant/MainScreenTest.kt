@@ -133,10 +133,14 @@ class MainScreenTest {
         rule.runOnUiThread { JarvisSession.end(context) }
         rule.waitForIdle()
         // A sessão começa sozinha com o pedido; sem o serviço de acessibilidade, o JARVIS explica como ligar.
-        send("voltar", "controle do celular")
+        // A sessão começa sozinha com o pedido. Sem o serviço de acessibilidade, o JARVIS explica como ligar
+        // (e abre a tela Controle); com o serviço ligado (outros testes ligam), ele simplesmente volta.
+        rule.onNodeWithTag("input_command").performTextClearance()
+        rule.onNodeWithTag("input_command").performTextInput("voltar")
+        rule.onNodeWithTag("btn_command_run").performClick()
+        rule.waitUntil(8_000) { rule.tagText("txt_command_result").let { it.contains("controle do celular") || it.contains("Voltando") } }
         assertTrue(JarvisSession.isActive)
-        // Ele abre a tela Controle do celular para mostrar como ligar; volta para a conversa.
-        rule.waitUntil(5_000) { JarvisNav.screen.value == Screen.CONTROLE }
+        assertFalse(rule.tagText("txt_command_result").contains("Inicie uma sessão"))
         rule.runOnUiThread { JarvisNav.go(Screen.INICIO) }
         rule.waitForIdle()
         send("ajuda", "Comandos disponíveis")
@@ -196,6 +200,8 @@ class MainScreenTest {
         rule.waitForIdle()
         rule.onNodeWithTag("btn_tap_xy").performScrollTo().performClick()
         rule.waitForIdle()
-        assertTrue(rule.tagText("txt_command_result").contains("controle do celular"))
+        assertTrue(JarvisSession.isActive)
+        assertFalse(rule.tagText("txt_command_result").contains("Inicie uma sessão"))
+        rule.runOnUiThread { JarvisSession.end(context) }
     }
 }
