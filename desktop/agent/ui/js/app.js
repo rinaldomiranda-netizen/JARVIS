@@ -364,6 +364,13 @@ function toggleFullscreen() {
   else enterFullscreen();
 }
 $('btn-fullscreen').addEventListener('click', toggleFullscreen);
+// Todo botão acende em verde por um instante ao ser tocado: confirma que o clique foi recebido.
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.hbtn');
+  if (!b || b.disabled) return;
+  b.classList.add('tocado');
+  setTimeout(() => b.classList.remove('tocado'), 450);
+}, true);
 $('btn-dev').addEventListener('click', () => modules.openDeveloper());
 
 // ---------------- módulos ----------------

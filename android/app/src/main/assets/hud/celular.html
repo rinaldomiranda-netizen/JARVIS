@@ -54,7 +54,9 @@ form{display:flex;gap:10px;align-items:center;margin:0}
 #cmd{flex:1;min-width:0;height:52px;border-radius:26px;border:1px solid var(--borda);background:var(--painel);color:var(--brilho);padding:0 20px;font-family:inherit;font-size:17px;outline:none;user-select:text}
 #cmd::placeholder{color:var(--fraco)}
 #mic{width:62px;height:62px;flex:none;border-radius:50%;border:2px solid var(--claro);background:radial-gradient(circle,#0d7c9a,#04304a);box-shadow:0 0 22px rgba(41,227,255,.55);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
-#mic.vivo{animation:pulsa 1.2s ease-in-out infinite}
+#mic.vivo{animation:pulsa 1.2s ease-in-out infinite;border-color:var(--ok);box-shadow:0 0 22px var(--ok)}
+#mic.mudo{border-color:var(--ruim);background:radial-gradient(circle,#5a1720,#2a0a10);box-shadow:0 0 14px rgba(255,95,109,.5)}
+#iDica.on{color:var(--ok);font-weight:700}#iDica.off{color:var(--ruim);font-weight:700}
 @keyframes pulsa{50%{box-shadow:0 0 34px rgba(41,227,255,.95)}}
 #menu{position:absolute;top:68px;left:16px;width:min(270px,80%);max-height:calc(100% - 190px);overflow-y:auto;z-index:9;border-radius:18px;border:1px solid var(--borda);background:var(--painel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 0 30px rgba(41,227,255,.2);padding:8px;display:none;flex-direction:column}
 #menu.on{display:flex;animation:abre .25s ease-out}
@@ -235,7 +237,11 @@ form{display:flex;gap:10px;align-items:center;margin:0}
     falas(d.linhas || []);
     montarMenu(d.modulos);
     $('confirma').classList.toggle('on', !!d.pendente);
-    $('mic').classList.toggle('vivo', estadoAtual === 'listening');
+    var micLigado = /MICROFONE LIGADO/.test(d.microfone || '') || estadoAtual === 'listening';
+    $('mic').classList.toggle('vivo', micLigado);
+    $('mic').classList.toggle('mudo', !micLigado);
+    $('mic').setAttribute('aria-label', micLigado ? 'Microfone ligado: tocar para falar' : 'Microfone desligado: tocar para falar');
+    $('iDica').className = micLigado ? 'on' : 'off';
     var casa = (d.subsistemas || []).filter(function (s) { return s.nome === 'Casa'; })[0];
     txt($('iCasa'), 'CASA · ' + (casa ? casa.val : '—').toUpperCase());
     txt($('iBat'), 'BATERIA ' + ((d.telemetria && d.telemetria.bateria) || 0) + '%');
@@ -244,7 +250,7 @@ form{display:flex;gap:10px;align-items:center;margin:0}
     avisoAbre = alerta && alerta.abrir ? alerta.abrir : '';
     $('aviso').classList.toggle('link', !!avisoAbre);
     var dica = (d.alertas || []).filter(function (a) { return a.sev === 'info' && /Diga|Fale/.test(a.t); })[0];
-    txt($('iDica'), dica && /Diga/.test(dica.t) ? 'DIGA “JARVIS”' : 'ESTOU OUVINDO');
+    txt($('iDica'), micLigado ? (dica && /Diga/.test(dica.t) ? 'MIC ON · DIGA “JARVIS”' : 'MIC ON') : 'MIC OFF');
     if (reduz.matches) desenhar();
   }
 

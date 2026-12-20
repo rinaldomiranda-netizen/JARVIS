@@ -82,9 +82,11 @@ fun ControlScreen(env: JarvisEnv) {
 
     fun controlAction(block: (JarvisAccessibilityService) -> Unit) {
         val service = JarvisAccessibilityService.instance
+        // Toque do dono num botão de controle: a sessão começa sozinha (pausada continua pausada).
+        if (JarvisSession.state.value == SessionState.INACTIVE) JarvisSession.start()
         when {
             !JarvisSession.isActive -> setResult("✕ " + JarvisSession.blockedReason())
-            service == null -> setResult("✕ Ative o serviço JARVIS Mobile Control na acessibilidade.")
+            service == null -> setResult("✕ O controle do celular está desligado: toque em LIGAR CONTROLE DO CELULAR, aqui em cima.")
             else -> block(service)
         }
     }

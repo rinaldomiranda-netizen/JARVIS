@@ -132,7 +132,9 @@ class MainScreenTest {
         }
         rule.runOnUiThread { JarvisSession.end(context) }
         rule.waitForIdle()
-        send("voltar", "Inicie uma sessão")
+        // A sessão começa sozinha com o pedido; sem o serviço de acessibilidade, o JARVIS explica como ligar.
+        send("voltar", "controle do celular")
+        assertTrue(JarvisSession.isActive)
         send("ajuda", "Comandos disponíveis")
         // Sem a chave do Gemini, pergunta comum recebe aviso claro, e não "comando desconhecido".
         rule.runOnUiThread { JarvisSettings.deleteGeminiKey(context) }
@@ -177,13 +179,19 @@ class MainScreenTest {
 
     @Test
     fun botoesDeControleExigemSessao() {
-        rule.runOnUiThread { JarvisNav.go(Screen.CONTROLE) }
+        rule.runOnUiThread { JarvisSession.end(context); JarvisNav.go(Screen.CONTROLE) }
+        rule.waitForIdle()
+        // Pausada: os botões não agem.
+        rule.runOnUiThread { JarvisSession.start(); JarvisSession.pause() }
         rule.waitForIdle()
         rule.onNodeWithTag("btn_home").performScrollTo().performClick()
         rule.waitForIdle()
-        assertTrue(rule.tagText("txt_command_result").contains("Inicie uma sessão"))
+        assertTrue(rule.tagText("txt_command_result").contains("pausada"))
+        // Encerrada: o toque do dono abre a sessão e, sem acessibilidade, diz como ligar o controle.
+        rule.runOnUiThread { JarvisSession.end(context) }
+        rule.waitForIdle()
         rule.onNodeWithTag("btn_tap_xy").performScrollTo().performClick()
         rule.waitForIdle()
-        assertTrue(rule.tagText("txt_command_result").contains("Inicie uma sessão"))
+        assertTrue(rule.tagText("txt_command_result").contains("controle do celular"))
     }
 }

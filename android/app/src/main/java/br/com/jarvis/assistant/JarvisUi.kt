@@ -31,6 +31,15 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -110,19 +119,28 @@ fun BodyText(text: String, modifier: Modifier = Modifier, soft: Boolean = true, 
     Text(text, modifier, color = if (soft) p.soft else p.text, style = MaterialTheme.typography.bodySmall, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
-/** Botão grande, fácil de tocar no celular. */
+/**
+ * Botão grande, fácil de tocar no celular. Ao tocar, o celular vibra de leve e o botão acende
+ * por um instante: dá para ter certeza de que o toque foi recebido.
+ */
 @Composable
 fun BigButton(label: String, tag: String, enabled: Boolean = true, outlined: Boolean = false, onClick: () -> Unit) {
     val p = LocalPalette.current
+    val haptic = LocalHapticFeedback.current
+    var aceso by remember { mutableStateOf(false) }
+    LaunchedEffect(aceso) { if (aceso) { kotlinx.coroutines.delay(450); aceso = false } }
+    val brilho by animateColorAsState(if (aceso) p.ok else p.primary, tween(if (aceso) 60 else 400), label = "toque")
+    val clique = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); aceso = true; onClick() }
     val mod = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag(tag)
     if (outlined) {
-        OutlinedButton(onClick = onClick, enabled = enabled, modifier = mod, shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = p.primary)) {
+        OutlinedButton(onClick = clique, enabled = enabled, modifier = mod.border(if (aceso) 2.dp else 0.dp, brilho, RoundedCornerShape(14.dp)),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = brilho, containerColor = if (aceso) p.ok.copy(alpha = 0.15f) else Color.Transparent)) {
             Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
         }
     } else {
-        Button(onClick = onClick, enabled = enabled, modifier = mod, shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = p.primary, contentColor = p.onPrimary)) {
+        Button(onClick = clique, enabled = enabled, modifier = mod, shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = brilho, contentColor = p.onPrimary)) {
             Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
         }
     }
@@ -139,16 +157,30 @@ fun ButtonColumn(items: List<Triple<String, String, Boolean>>, onClick: (String)
 @Composable
 fun ToggleRow(title: String, hint: String?, checked: Boolean, tag: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val p = LocalPalette.current
+    val haptic = LocalHapticFeedback.current
+    // Ligado = verde e "LIGADO"; desligado = vermelho e "DESLIGADO". Sem dúvida sobre o estado.
+    val cor = when { !enabled -> p.faint; checked -> p.ok; else -> p.bad }
+    val estado = when { !enabled -> "INDISPONÍVEL"; checked -> "LIGADO"; else -> "DESLIGADO" }
+    val trocar = { v: Boolean -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); onChange(v) }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) },
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .border(1.5.dp, cor.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+            .background(cor.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, role = Role.Switch) { trocar(!checked) }
+            .semantics { stateDescription = estado }
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, color = p.text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             if (hint != null) Text(hint, color = p.faint, style = MaterialTheme.typography.labelSmall)
         }
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled, modifier = Modifier.testTag(tag),
-            colors = SwitchDefaults.colors(checkedTrackColor = p.primary, checkedThumbColor = p.onPrimary))
+        Text(estado, Modifier.background(cor.copy(alpha = 0.18f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
+            color = cor, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+        Switch(checked = checked, onCheckedChange = trocar, enabled = enabled, modifier = Modifier.testTag(tag),
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = p.ok, checkedThumbColor = Color.White, checkedBorderColor = p.ok,
+                uncheckedTrackColor = p.bad.copy(alpha = 0.35f), uncheckedThumbColor = p.bad, uncheckedBorderColor = p.bad))
     }
 }
 
