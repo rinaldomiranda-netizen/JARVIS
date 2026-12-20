@@ -303,7 +303,7 @@ object VozesDaCasa {
     fun escutaFalhou(context: Context) {
         if (sucessosComAudio > 0 || escutaComAudio.value == true) return
         falhasComAudio++
-        if (falhasComAudio >= 3) { escutaComAudio.value = false; prefs(context).edit().putBoolean("escuta_audio", false).apply() }
+        if (falhasComAudio >= 2) { escutaComAudio.value = false; prefs(context).edit().putBoolean("escuta_audio", false).apply() }
     }
 
     fun tentarDeNovoComAudio(context: Context) {

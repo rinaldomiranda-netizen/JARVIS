@@ -169,18 +169,18 @@ class MainScreenTest {
     }
 
     @Test
-    fun vozPrincipalSemChaveAvisaENaoTrocaPelaDoAndroid() {
+    fun vozDoGeminiFalhaAvisaEFalaComAVozDoAparelho() {
         rule.runOnUiThread {
             JarvisSettings.deleteGeminiKey(context)
             JarvisSettings.voice.value = "gemini:Charon"
-            JarvisSettings.systemVoiceFallback.value = false
             JarvisNav.go(Screen.INICIO)
             JarvisSpeaker.speak(context, "Teste de voz.", force = true)
         }
         rule.waitForIdle()
         rule.waitUntil(5_000) { JarvisSpeaker.mainVoiceProblem.value != null }
         assertTrue(rule.tagText("txt_voice_problem").contains("indisponível"))
-        assertTrue("não pode ter falado com a voz do Android", JarvisSpeaker.lastEngine.value.startsWith("nenhuma"))
+        // O JARVIS nunca fica mudo: sem a voz do Gemini, fala com a voz do aparelho.
+        assertTrue(JarvisSpeaker.lastEngine.value, JarvisSpeaker.lastEngine.value.startsWith("Android"))
         assertTrue(JarvisDiagnostics.voice.value.level == JarvisDiagnostics.Level.BAD)
         screenshot("18_voz_principal_indisponivel")
     }

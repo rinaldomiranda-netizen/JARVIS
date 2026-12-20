@@ -443,11 +443,7 @@ fun SettingsScreen(env: JarvisEnv) {
         BigButton("▶ Ouvir exemplo", "btn_voice_sample", outlined = true) {
             JarvisSpeaker.speak(context, "Às suas ordens, ${JarvisSettings.brain.value.title}. Esta é a minha voz.", force = true)
         }
-        ToggleRow(
-            "Usar a voz do Android como reserva",
-            "Só quando a voz do Gemini falhar. O aviso de falha continua aparecendo.",
-            JarvisSettings.systemVoiceFallback.value, "sw_voice_fallback"
-        ) { JarvisSettings.systemVoiceFallback.value = it; save() }
+        BodyText("Se a voz do Gemini falhar ou o limite de uso acabar, o JARVIS fala com a voz do aparelho (nunca fica mudo) e mostra um aviso.")
     }
 
     SectionLabel("ESCUTA")

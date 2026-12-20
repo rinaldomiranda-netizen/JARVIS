@@ -83,7 +83,7 @@ fun DiagnosticScreen(env: JarvisEnv) {
             Line("Síntese de voz principal (Gemini)", v.text, "diag_tts", v.level)
             Line("Última voz que falou", JarvisSpeaker.lastEngine.value, "diag_tts_engine", JarvisDiagnostics.Level.UNKNOWN)
             Line("Voz do Android (reserva)",
-                (if (JarvisSettings.systemVoiceFallback.value) "Reserva ligada. " else "Reserva desligada: se o Gemini falhar, o JARVIS avisa e não troca de voz. ") + JarvisSpeaker.status.value,
+                "Se o Gemini falhar, fala com a voz do aparelho. " + JarvisSpeaker.status.value,
                 "diag_tts_system", JarvisDiagnostics.Level.UNKNOWN)
             BigButton("Testar voz", "btn_diag_test_voice", outlined = true) {
                 JarvisSpeaker.speak(context, "Teste de voz do JARVIS. Esta é a voz selecionada.", force = true)

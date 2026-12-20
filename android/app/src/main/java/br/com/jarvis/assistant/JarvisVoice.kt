@@ -19,6 +19,7 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
+import br.com.jarvis.assistant.core.BrainProtocol
 import java.util.Locale
 
 /**
@@ -221,6 +222,24 @@ object JarvisSpeaker {
         JarvisAssistant.wake.speechEnded()
     }
 
+    /** Até quando a voz do Gemini fica de lado (limite de uso atingido): fala com a voz do aparelho nesse tempo. */
+    private var geminiPausadoAte = 0L
+
+    /** Divide a fala em pedaços curtos (frases), para começar a falar rápido e não estourar o tempo do Gemini. */
+    internal fun pedacos(text: String, max: Int = 220): List<String> {
+        val frases = Regex("(?<=[.!?…;:])\\s+").split(text.trim()).filter { it.isNotBlank() }
+        val out = mutableListOf<String>()
+        var atual = StringBuilder()
+        for (f in frases) {
+            if (atual.isNotEmpty() && atual.length + f.length + 1 > max) { out += atual.toString(); atual = StringBuilder() }
+            if (f.length > max) { f.chunked(max).forEach { out += it }; continue }
+            if (atual.isNotEmpty()) atual.append(' ')
+            atual.append(f)
+        }
+        if (atual.isNotEmpty()) out += atual.toString()
+        return out.ifEmpty { listOf(text.take(max)) }
+    }
+
     fun speak(context: Context, text: String, force: Boolean = false) {
         if (text.isBlank()) return
         if (!force && !JarvisSettings.speakReplies.value) return
@@ -236,39 +255,79 @@ object JarvisSpeaker {
             mainVoiceFailed(context, text, "falta a chave do Gemini (Desenvolvedor RMD).", "sem_chave", "nenhuma chave no cofre")
             return
         }
+        if (SystemClock.elapsedRealtime() < geminiPausadoAte) {
+            lastEngine.value = "Android (o limite da voz do Gemini acabou por agora)"
+            speakSystemOrInit(context, text)
+            return
+        }
         val myTurn = ++generation
         speaking.value = true
-        JarvisBrain.speech(context, text, voiceName) { result ->
-            if (myTurn != generation) return@speech
-            result.onSuccess {
-                mainVoiceProblem.value = null
-                lastEngine.value = "Gemini · $voiceName"
-                play(it.pcm, it.sampleRate)
-            }.onFailure { e ->
-                speaking.value = false
-                val be = e as? br.com.jarvis.assistant.core.BrainError
-                mainVoiceFailed(context, text, (be?.speech ?: "a voz do Gemini falhou.").removeSuffix(" Sigo com os comandos fixos."),
-                    be?.reason ?: "erro", be?.detail ?: e.javaClass.simpleName)
+        vigiar(myTurn)
+        val partes = pedacos(text)
+        // Gera o pedaço seguinte enquanto o atual toca: a fala começa logo e não para no meio.
+        val prontos = arrayOfNulls<BrainProtocol.Audio>(partes.size)
+        var tocando = -1
+        fun tocarSeDer() {
+            if (myTurn != generation) return
+            val prox = tocando + 1
+            if (prox >= partes.size) { releaseTrack(); finished(); return }
+            val a = prontos[prox] ?: return
+            tocando = prox
+            play(a.pcm, a.sampleRate, myTurn) { tocarSeDer() }
+        }
+        fun gerar(i: Int) {
+            if (i >= partes.size || myTurn != generation) return
+            JarvisBrain.speech(context, partes[i], voiceName) { result ->
+                if (myTurn != generation) return@speech
+                result.onSuccess {
+                    mainVoiceProblem.value = null
+                    lastEngine.value = "Gemini · $voiceName"
+                    prontos[i] = it
+                    if (tocando == i - 1 && track == null) tocarSeDer()
+                    gerar(i + 1)
+                }.onFailure { e ->
+                    val be = e as? br.com.jarvis.assistant.core.BrainError
+                    if (be?.reason == "limite") geminiPausadoAte = SystemClock.elapsedRealtime() + 15 * 60_000L
+                    // O que faltou falar vai pela voz do aparelho: o JARVIS nunca fica mudo.
+                    val resto = partes.drop(i).joinToString(" ")
+                    val esperar = tocando >= 0 && track != null
+                    val falar = {
+                        if (myTurn == generation) {
+                            mainVoiceFailed(context, resto, (be?.speech ?: "a voz do Gemini falhou.").removeSuffix(" Sigo com os comandos fixos."),
+                                be?.reason ?: "erro", be?.detail ?: e.javaClass.simpleName)
+                        }
+                    }
+                    if (esperar) aposTocar = falar else { speaking.value = false; falar() }
+                }
             }
         }
+        gerar(0)
+    }
+
+    /** Ação para depois que o pedaço atual terminar de tocar. */
+    private var aposTocar: (() -> Unit)? = null
+
+    /** Se algo travar, depois de 60 s a fala é liberada (o microfone volta a ouvir). */
+    private fun vigiar(turno: Int) {
+        main.postDelayed({
+            if (turno == generation && speaking.value) {
+                JarvisDiagnostics.voiceFail("travou", "fala presa por 60 s; liberada")
+                releaseTrack(); finished()
+            }
+        }, 60_000)
     }
 
     /**
-     * A voz principal falhou: registra o motivo técnico, deixa o aviso visível e só usa a voz
-     * do Android se o usuário tiver ligado a reserva. Nunca finge que a voz principal falou.
+     * A voz principal falhou: registra o motivo técnico e fala com a voz do aparelho (o JARVIS nunca fica mudo).
+     * O aviso aparece uma vez na conversa.
      */
     private fun mainVoiceFailed(context: Context, text: String, why: String, reason: String, detail: String) {
-        val msg = "Voz principal (Gemini) indisponível: $why"
+        val msg = "Voz do Gemini indisponível agora ($why) Usando a voz do aparelho."
         if (mainVoiceProblem.value != msg) JarvisAssistant.voiceWarning(msg)
         mainVoiceProblem.value = msg
         JarvisDiagnostics.voiceFail(reason, detail)
-        if (JarvisSettings.systemVoiceFallback.value) {
-            lastEngine.value = "Android (reserva, a voz principal falhou)"
-            speakSystemOrInit(context, text)
-        } else {
-            lastEngine.value = "nenhuma (voz principal indisponível)"
-            finished()
-        }
+        lastEngine.value = "Android (reserva, a voz do Gemini falhou)"
+        speakSystemOrInit(context, text)
     }
 
     private fun speakSystemOrInit(context: Context, text: String) {
@@ -284,8 +343,9 @@ object JarvisSpeaker {
         engine.speak(text.take(3900), TextToSpeech.QUEUE_FLUSH, null, "jarvis-${System.currentTimeMillis()}")
     }
 
-    private fun play(pcm: ByteArray, sampleRate: Int) {
+    private fun play(pcm: ByteArray, sampleRate: Int, turno: Int, depois: () -> Unit) {
         runCatching {
+            releaseTrack()
             val t = AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
@@ -301,9 +361,13 @@ object JarvisSpeaker {
             speaking.value = true
             t.play()
             val millis = (pcm.size / 2L * 1000L / sampleRate / rate).toLong()
-            val myTurn = generation
-            main.postDelayed({ if (myTurn == generation) { releaseTrack(); finished() } }, millis + 150)
-        }.onFailure { releaseTrack(); finished() }
+            main.postDelayed({
+                if (turno != generation) return@postDelayed
+                releaseTrack()
+                val a = aposTocar
+                if (a != null) { aposTocar = null; a() } else depois()
+            }, millis + 120)
+        }.onFailure { releaseTrack(); if (turno == generation) { val a = aposTocar; aposTocar = null; if (a != null) a() else depois() } }
     }
 
     private fun releaseTrack() {
@@ -314,6 +378,7 @@ object JarvisSpeaker {
     /** Para a fala atual (por exemplo, quando o usuário toca no microfone). */
     fun stop() {
         generation++
+        aposTocar = null
         releaseTrack()
         runCatching { tts?.stop() }
         if (speaking.value) finished()
