@@ -223,6 +223,8 @@ class BrainClientTest {
         assertTrue(dono.contains("especialista em Bíblia"))
         assertTrue(!dono.contains("NÃO é o proprietário"))
         assertTrue(outro.contains("NÃO é o proprietário") && outro.contains("sarcasmo"))
+        assertTrue(dono.contains("a paz do Senhor") && dono.contains("sem alma"))
+        assertTrue(outro.contains("evangelizar, sempre com gentileza") && !dono.contains("evangelizar, sempre com gentileza"))
         assertTrue(JSONObject(BrainProtocol.chatRequest("oi", emptyList(), config)).toString().contains("emocao"))
     }
 }
