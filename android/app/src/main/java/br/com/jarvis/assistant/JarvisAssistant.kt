@@ -187,6 +187,8 @@ object JarvisAssistant {
         val outraPessoa = quem is VozesDaCasa.Quem.Desconhecido ||
             (quem is VozesDaCasa.Quem.Conhecido && quem.papel != br.com.jarvis.assistant.core.Autorizacao.Papel.PROPRIETARIO)
         JarvisBrain.chat(app, text, tratamento = title(), visitante = visitante, outraPessoa = outraPessoa) { outcome ->
+            // Pergunta antiga que ficou na fila: uma mais nova já está sendo respondida, então esta fica calada.
+            if ((outcome.exceptionOrNull() as? BrainError)?.reason == "substituida") return@chat
             thinking.value = false
             outcome.onSuccess { reply ->
                 emocao.value = reply.emocao; emocaoEm = System.currentTimeMillis()

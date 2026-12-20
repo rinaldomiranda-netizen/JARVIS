@@ -97,7 +97,10 @@ object JarvisBrain {
         val numero = ultimaPergunta.incrementAndGet()
         worker.execute {
             // Se a pessoa já perguntou outra coisa enquanto esta esperava na fila, esta não é mais respondida.
-            if (numero != ultimaPergunta.get()) return@execute
+            if (numero != ultimaPergunta.get()) {
+                main.post { onDone(Result.failure(BrainError("substituida", "", "pergunta mais nova chegou"))) }
+                return@execute
+            }
             loadMemory(app)
             val result = runCatching { client.chat(text, history, config, key(app), device, memory.facts().map { it.text }) }
             result.onSuccess { r ->
