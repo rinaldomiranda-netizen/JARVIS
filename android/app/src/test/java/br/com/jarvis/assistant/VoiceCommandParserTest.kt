@@ -102,6 +102,19 @@ class VoiceCommandParserTest {
         assertEquals(VoiceCommand.RESUME_SESSION, cmd("ligar o controle"))
     }
 
+    @Test fun parsesPhoneFunctions() {
+        assertEquals(VoiceCommand.FLASH_ON, cmd("liga a lanterna"))
+        assertEquals(VoiceCommand.FLASH_ON, cmd("Jarvis, acende a lanterna do celular"))
+        assertEquals(VoiceCommand.FLASH_OFF, cmd("desliga a lanterna"))
+        assertEquals(VoiceCommand.FLASH_OFF, cmd("apaga a lanterna"))
+        assertEquals(VoiceCommand.VOLUME_UP, cmd("aumenta o volume"))
+        assertEquals(VoiceCommand.VOLUME_DOWN, cmd("abaixa o volume"))
+        assertEquals(VoiceCommand.VOLUME_MUTE, cmd("silenciar"))
+        assertEquals(VoiceCommand.OPEN_WIFI, cmd("liga o wi-fi"))
+        assertEquals(VoiceCommand.OPEN_BLUETOOTH, cmd("liga o bluetooth"))
+        assertEquals(true, VoiceCommandParser.parse("Jarvis, por favor liga a lanterna pra mim").strict)
+    }
+
     @Test fun rejectsUnknownCommand() {
         assertEquals(VoiceCommand.UNKNOWN, cmd("bom dia, como vai o tempo"))
         assertEquals(VoiceCommand.UNKNOWN, cmd("jarvis"))

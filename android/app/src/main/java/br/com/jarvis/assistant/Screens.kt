@@ -12,6 +12,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -132,6 +133,24 @@ fun ControlScreen(env: JarvisEnv) {
             else JarvisVoice.listen(context) { results -> CommandExecutor(context).executeSpoken(results, speak = true) { setResult(it) } }
         }
         BodyText("Exemplos: " + VoiceCommandParser.supportedPhrases.take(8).joinToString(" • "))
+    }
+
+    SectionLabel("FUNÇÕES DO CELULAR")
+    JCard {
+        if (FuncoesCelular.temLanterna(context)) {
+            ToggleRow("Lanterna", "Por voz: \"Jarvis, liga a lanterna\" / \"desliga a lanterna\".", FuncoesCelular.lanternaLigada.value, "toggle_lanterna") { on ->
+                setResult(FuncoesCelular.lanterna(context, on))
+            }
+        } else BodyText("Este aparelho não tem lanterna.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.weight(1f)) { BigButton("Volume −", "btn_vol_menos", outlined = true) { setResult(FuncoesCelular.volume(context, android.media.AudioManager.ADJUST_LOWER)) } }
+            Box(Modifier.weight(1f)) { BigButton("Volume +", "btn_vol_mais", outlined = true) { setResult(FuncoesCelular.volume(context, android.media.AudioManager.ADJUST_RAISE)) } }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.weight(1f)) { BigButton("Wi-Fi", "btn_wifi", outlined = true) { setResult(FuncoesCelular.painel(context, wifi = true)) } }
+            Box(Modifier.weight(1f)) { BigButton("Bluetooth", "btn_bluetooth", outlined = true) { setResult(FuncoesCelular.painel(context, wifi = false)) } }
+        }
+        BigButton("Tirar foto", "btn_controle_foto", outlined = true) { FotoJarvis.pedir(context, frente = false) }
     }
 
     SectionLabel("NAVEGAÇÃO")

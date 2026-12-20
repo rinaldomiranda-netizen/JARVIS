@@ -82,6 +82,29 @@ object PcBridge {
         VigiaCasa.iniciar(context)
     }
 
+    val autoPar = mutableStateOf("")
+    private var autoParEm = 0L
+    @Volatile private var autoParRodando = false
+
+    /**
+     * Sem pareamento? Pede sozinho ao computador (mesmo Wi-Fi), sem precisar tocar em nada no celular.
+     * No computador aparece o pedido com o código: um toque em PERMITIR e fica conectado de vez.
+     * Tenta no máximo a cada 4 minutos.
+     */
+    fun autoParearSeNecessario(context: Context) {
+        val app = context.applicationContext
+        if (conectado(app) || autoParRodando || System.currentTimeMillis() - autoParEm < 4 * 60_000) return
+        autoParEm = System.currentTimeMillis()
+        autoParRodando = true
+        parearAutomatico(app, passo = { autoPar.value = it }, codigo = { c ->
+            autoPar.value = "Conectando ao computador: toque em PERMITIR no JARVIS do computador (código ${c.chunked(3).joinToString(" ")})."
+        }) { ok, texto ->
+            autoParRodando = false
+            autoPar.value = if (ok) "" else "Computador: $texto"
+            if (ok) JarvisSession.record("Conectado ao computador automaticamente", true)
+        }
+    }
+
     /**
      * Emparelhamento automático (sem QR): o aparelho precisa estar no mesmo Wi-Fi do computador.
      * [passo] recebe mensagens de andamento; [codigo] o código de 6 dígitos para conferir no computador;

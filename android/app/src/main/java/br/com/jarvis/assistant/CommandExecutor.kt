@@ -137,6 +137,12 @@ class CommandExecutor(context: Context) {
                 val r = launch(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "Abrindo a câmera do celular.", "")
                 finish(if (r.success) r else { FotoJarvis.pedir(context, frente = false, automatica = false); CommandResult(true, "Abrindo a câmera do JARVIS.") })
             }
+            VoiceCommand.FLASH_ON, VoiceCommand.FLASH_OFF -> finish(FuncoesCelular.lanterna(context, parsed.command == VoiceCommand.FLASH_ON))
+            VoiceCommand.VOLUME_UP -> finish(FuncoesCelular.volume(context, android.media.AudioManager.ADJUST_RAISE))
+            VoiceCommand.VOLUME_DOWN -> finish(FuncoesCelular.volume(context, android.media.AudioManager.ADJUST_LOWER))
+            VoiceCommand.VOLUME_MUTE -> finish(FuncoesCelular.volume(context, android.media.AudioManager.ADJUST_MUTE))
+            VoiceCommand.OPEN_WIFI -> finish(FuncoesCelular.painel(context, wifi = true))
+            VoiceCommand.OPEN_BLUETOOTH -> finish(FuncoesCelular.painel(context, wifi = false))
             VoiceCommand.RECORD_VIDEO -> finish(launch(Intent(android.provider.MediaStore.INTENT_ACTION_VIDEO_CAMERA),
                 "Abrindo a câmera de vídeo. Toque no botão vermelho para gravar.", "Não encontrei a câmera de vídeo neste aparelho."))
         }

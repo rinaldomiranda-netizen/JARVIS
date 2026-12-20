@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
         JarvisUpdater.checkOnResume(this)
         VigiaCasa.iniciar(this)
         PcBridge.informarPresencaAgora(this)
+        PcBridge.autoParearSeNecessario(this)
     }
 
     override fun onPause() {

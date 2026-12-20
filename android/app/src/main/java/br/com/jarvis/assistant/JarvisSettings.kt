@@ -91,7 +91,9 @@ object JarvisSettings {
     /** Ações que surgiram numa versão nova (ex.: tirar foto) entram ligadas, mesmo para quem já escolheu as suas. */
     private fun acoesNovas(p: android.content.SharedPreferences): Set<MobileAction> {
         val conhecidas = p.getStringSet("acoes_conhecidas", null)
-            ?: MobileAction.entries.filter { it !in setOf(MobileAction.TIRAR_FOTO, MobileAction.ABRIR_CAMERA, MobileAction.GRAVAR_VIDEO) }.map { it.id }.toSet()
+            ?: MobileAction.entries.filter { it !in setOf(MobileAction.TIRAR_FOTO, MobileAction.ABRIR_CAMERA, MobileAction.GRAVAR_VIDEO,
+                MobileAction.LANTERNA_LIGAR, MobileAction.LANTERNA_DESLIGAR, MobileAction.VOLUME_MAIS, MobileAction.VOLUME_MENOS,
+                MobileAction.SILENCIAR, MobileAction.WIFI, MobileAction.BLUETOOTH) }.map { it.id }.toSet()
         return MobileAction.entries.filter { it.id !in conhecidas }.toSet()
     }
 

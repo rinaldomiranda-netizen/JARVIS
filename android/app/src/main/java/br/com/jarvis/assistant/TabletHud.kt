@@ -184,6 +184,7 @@ class TabletBridge(private val context: Context) {
         if (!gemini) alertas.put(JSONObject().put("sev", "warn").put("t", "Inteligência desligada: coloque a chave do Gemini em Desenvolvedor RMD."))
         JarvisSpeaker.mainVoiceProblem.value?.let { alertas.put(JSONObject().put("sev", "bad").put("t", it)) }
         update?.let { alertas.put(JSONObject().put("sev", "info").put("t", "Nova versão ${it.versionName}: toque em ATUALIZAR.")) }
+        PcBridge.autoPar.value.takeIf { it.isNotBlank() }?.let { alertas.put(JSONObject().put("sev", "warn").put("t", it).put("abrir", "computador")) }
         if (!access) alertas.put(JSONObject().put("sev", "warn").put("t", "Controle do celular desligado: toque aqui para ligar.").put("abrir", "controle"))
         if (pc == PcBridge.Estado.OFFLINE) alertas.put(JSONObject().put("sev", "warn").put("t", "Computador sem resposta."))
         if (alertas.length() == 0) alertas.put(JSONObject().put("sev", "ok").put("t", "Todos os sistemas operacionais."))

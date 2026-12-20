@@ -32,7 +32,14 @@ enum class MobileAction(val id: String, val command: String, val label: String, 
     CAMERA_DESLIGAR("camera_desligar", "CAMERA_OFF", "Desligar câmera"),
     TIRAR_FOTO("tirar_foto", "TAKE_PHOTO", "Tirar foto"),
     ABRIR_CAMERA("abrir_camera", "OPEN_CAMERA", "Abrir a câmera do celular"),
-    GRAVAR_VIDEO("gravar_video", "RECORD_VIDEO", "Gravar vídeo");
+    GRAVAR_VIDEO("gravar_video", "RECORD_VIDEO", "Gravar vídeo"),
+    LANTERNA_LIGAR("lanterna_ligar", "FLASH_ON", "Ligar a lanterna"),
+    LANTERNA_DESLIGAR("lanterna_desligar", "FLASH_OFF", "Desligar a lanterna"),
+    VOLUME_MAIS("volume_mais", "VOLUME_UP", "Aumentar o volume"),
+    VOLUME_MENOS("volume_menos", "VOLUME_DOWN", "Diminuir o volume"),
+    SILENCIAR("silenciar", "VOLUME_MUTE", "Silenciar o celular"),
+    WIFI("wifi", "OPEN_WIFI", "Abrir o Wi-Fi"),
+    BLUETOOTH("bluetooth", "OPEN_BLUETOOTH", "Abrir o Bluetooth");
 
     companion object {
         fun byId(id: String?): MobileAction? = entries.firstOrNull { it.id == id }

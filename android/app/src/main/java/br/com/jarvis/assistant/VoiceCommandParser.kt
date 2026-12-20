@@ -11,6 +11,7 @@ enum class VoiceCommand {
     MY_LOCATION, ROUTE_TO,
     CAMERA_ON, CAMERA_OFF,
     TAKE_PHOTO, OPEN_CAMERA, RECORD_VIDEO,
+    FLASH_ON, FLASH_OFF, VOLUME_UP, VOLUME_DOWN, VOLUME_MUTE, OPEN_WIFI, OPEN_BLUETOOTH,
     PAUSE_SESSION, RESUME_SESSION, END_SESSION,
     HELP,
     UNKNOWN
@@ -43,6 +44,9 @@ object VoiceCommandParser {
         "onde estou · rota para <destino>",
         "tirar foto · tirar selfie · abrir câmera · gravar vídeo",
         "ligar câmera · desligar câmera (leitura de texto)",
+        "ligar lanterna · desligar lanterna",
+        "aumentar volume · diminuir volume · silenciar",
+        "abrir wi-fi · abrir bluetooth",
         "iniciar sessão · pausar · retomar · encerrar sessão",
         "ajuda"
     )
@@ -60,7 +64,7 @@ object VoiceCommandParser {
             }
         tokens = stripFillers(tokens)
         if (tokens.isEmpty()) return ParsedCommand(VoiceCommand.UNKNOWN, strict = false)
-        val text = tokens.joinToString(" ") { it.norm }
+        val text = tokens.joinToString(" ") { it.norm }.replace("wi-fi", "wifi").replace("wi fi", "wifi")
 
         argumentAfter(tokens, listOf("digitar", "digite", "escrever", "escreva"), keepOriginal = true)?.let {
             return ParsedCommand(VoiceCommand.TYPE_TEXT, it)
@@ -84,6 +88,9 @@ object VoiceCommandParser {
                 return ParsedCommand(command, if (frente) "frente" else null, strict = true)
             }
             if (command == VoiceCommand.RECORD_VIDEO) return ParsedCommand(command, strict = true)
+            // Funções do celular (lanterna, volume, wi-fi): pedido claro mesmo no meio da frase.
+            if (command in setOf(VoiceCommand.FLASH_ON, VoiceCommand.FLASH_OFF, VoiceCommand.VOLUME_UP, VoiceCommand.VOLUME_DOWN,
+                    VoiceCommand.VOLUME_MUTE, VoiceCommand.OPEN_WIFI, VoiceCommand.OPEN_BLUETOOTH)) return ParsedCommand(command, strict = true)
             return ParsedCommand(command, strict = isStrict(text, phrases))
         }
         return parseOpen(tokens, text)
@@ -97,6 +104,19 @@ object VoiceCommandParser {
         VoiceCommand.RESUME_SESSION to listOf("retomar", "retomar sessao", "continuar sessao", "despausar", "iniciar sessao",
             "iniciar a sessao", "comecar sessao", "ativar controle", "ligar controle", "ativar o controle", "ligar o controle"),
         VoiceCommand.HELP to listOf("ajuda", "quais comandos", "o que voce faz", "o que voce pode fazer"),
+        VoiceCommand.FLASH_OFF to listOf("desligar lanterna", "desligar a lanterna", "desliga a lanterna", "desliga lanterna", "apagar lanterna",
+            "apagar a lanterna", "apaga a lanterna", "apaga lanterna", "desligar o flash", "desliga o flash", "fechar lanterna"),
+        VoiceCommand.FLASH_ON to listOf("ligar lanterna", "ligar a lanterna", "liga a lanterna", "liga lanterna", "acender lanterna",
+            "acender a lanterna", "acende a lanterna", "acende lanterna", "ligar o flash", "liga o flash", "abrir lanterna", "abre a lanterna", "lanterna"),
+        VoiceCommand.VOLUME_MUTE to listOf("silenciar", "silencia", "tirar o som", "tira o som", "sem som", "mudo", "modo mudo"),
+        VoiceCommand.VOLUME_UP to listOf("aumentar volume", "aumentar o volume", "aumenta o volume", "aumenta volume", "subir volume",
+            "sobe o volume", "mais volume", "volume mais alto", "volume no maximo"),
+        VoiceCommand.VOLUME_DOWN to listOf("diminuir volume", "diminuir o volume", "diminui o volume", "diminui volume", "abaixar volume",
+            "abaixa o volume", "baixar o volume", "baixa o volume", "menos volume", "volume mais baixo"),
+        VoiceCommand.OPEN_WIFI to listOf("ligar wifi", "liga o wifi", "ligar o wifi", "desligar wifi", "desliga o wifi", "abrir wifi", "abre o wifi",
+            "ligar wi fi", "liga o wi fi", "desligar wi fi", "desliga o wi fi", "abrir wi fi", "abre o wi fi"),
+        VoiceCommand.OPEN_BLUETOOTH to listOf("ligar bluetooth", "liga o bluetooth", "ligar o bluetooth", "desligar bluetooth", "desliga o bluetooth",
+            "abrir bluetooth", "abre o bluetooth"),
         VoiceCommand.RECORD_VIDEO to listOf("gravar video", "gravar um video", "grava um video", "grava video", "filmar", "fazer um video",
             "abrir a camera de video", "abrir camera de video"),
         VoiceCommand.TAKE_PHOTO to listOf("tirar foto", "tirar uma foto", "tira foto", "tira uma foto", "tire uma foto", "tire foto",
