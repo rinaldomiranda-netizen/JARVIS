@@ -135,6 +135,10 @@ class MainScreenTest {
         // A sessão começa sozinha com o pedido; sem o serviço de acessibilidade, o JARVIS explica como ligar.
         send("voltar", "controle do celular")
         assertTrue(JarvisSession.isActive)
+        // Ele abre a tela Controle do celular para mostrar como ligar; volta para a conversa.
+        rule.waitUntil(5_000) { JarvisNav.screen.value == Screen.CONTROLE }
+        rule.runOnUiThread { JarvisNav.go(Screen.INICIO) }
+        rule.waitForIdle()
         send("ajuda", "Comandos disponíveis")
         // Sem a chave do Gemini, pergunta comum recebe aviso claro, e não "comando desconhecido".
         rule.runOnUiThread { JarvisSettings.deleteGeminiKey(context) }
