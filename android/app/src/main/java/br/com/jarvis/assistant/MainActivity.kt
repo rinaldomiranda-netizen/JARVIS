@@ -112,6 +112,8 @@ class MainActivity : ComponentActivity() {
         if (JarvisSettings.continuousListening.value) JarvisListener.start(this)
         PcBridge.buscarAvisosAgora(this)
         JarvisUpdater.checkOnResume(this)
+        VigiaCasa.iniciar(this)
+        PcBridge.informarPresencaAgora(this)
     }
 
     override fun onPause() {

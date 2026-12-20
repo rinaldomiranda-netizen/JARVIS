@@ -158,6 +158,20 @@ fun ComputerScreen(env: JarvisEnv) {
         }
     }
 
+    SectionLabel("VIGIA DA CASA")
+    JCard {
+        val grande = context.resources.configuration.smallestScreenWidthDp >= 600
+        if (grande) {
+            BodyText("O vigia roda no celular que sai com você. Este aparelho (tablet) fica em casa e não conta como presença.")
+        } else {
+            ToggleRow("Vigia da casa", "Avisa na hora se você sair com luz acesa, ou se uma luz acender com você fora, com o botão APAGAR AS LUZES.",
+                VigiaCasa.ligado.value, "toggle_vigia_casa") { VigiaCasa.ligar(context, it) }
+            Text("Você: " + PcBridge.presenca.value.ifBlank { "ainda sem notícia (o computador precisa estar ligado)" },
+                Modifier.testTag("txt_presenca"), color = p.soft, style = MaterialTheme.typography.bodySmall)
+            BodyText("Em casa = o celular no Wi-Fi de casa. Só este celular conta: outras pessoas da casa não aparecem.")
+        }
+    }
+
     SectionLabel("TELA DO COMPUTADOR")
     JCard {
         ToggleRow("Ver a tela ao vivo", "Atualiza sozinha enquanto esta tela estiver aberta.", aoVivo, "toggle_pc_live") { aoVivo = it }

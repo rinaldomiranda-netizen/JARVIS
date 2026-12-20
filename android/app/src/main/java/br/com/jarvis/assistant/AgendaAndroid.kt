@@ -163,7 +163,7 @@ class AgendaReceiver : BroadcastReceiver() {
         try {
             when (intent.action) {
                 Intent.ACTION_BOOT_COMPLETED, "android.intent.action.QUICKBOOT_POWERON", Intent.ACTION_MY_PACKAGE_REPLACED ->
-                    AgendaAndroid.reprogramarTudo(context)
+                    run { AgendaAndroid.reprogramarTudo(context); VigiaCasa.iniciar(context) }
                 else -> intent.getStringExtra("id")?.let { AgendaAndroid.disparar(context, it) }
             }
         } finally {

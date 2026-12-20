@@ -79,6 +79,7 @@ object PcBridge {
         JarvisSession.record("Computador conectado: ${p.nome}", true)
         agendarAvisos(context)
         procurar(context)
+        VigiaCasa.iniciar(context)
     }
 
     /**
@@ -317,6 +318,15 @@ object PcBridge {
         }) { r -> r.onSuccess { lerCasa(it) }.onFailure { casaEstado.value = motivo(it) } }
     }
 
+    /** Apaga todas as luzes já (botão da notificação). Chamar fora da linha principal. */
+    fun apagarTodasAgora(context: Context): JSONObject {
+        val (code, dados) = pedir(context.applicationContext, "POST", "/p/casa/comando", JSONObject().put("id", "todas").put("acao", "desligar"), tempo = 25_000)
+        val o = JSONObject(String(dados, Charsets.UTF_8))
+        if (code != 200) throw IllegalStateException(o.optString("detail", "erro $code"))
+        main.post { lerCasa(o) }
+        return o
+    }
+
     /** id de uma luz, ou "todas"; acao = ligar, desligar ou alternar. */
     fun comandarCasa(context: Context, id: String, acao: String) {
         val app = context.applicationContext
@@ -352,19 +362,73 @@ object PcBridge {
     fun buscarAvisos(context: Context): Int {
         val app = context.applicationContext
         val p = pareamento(app) ?: return 0
+        val desde = prefs(app).getString("ultimo_aviso", null) ?: "1h"
+        val n = processarAvisos(app, lerCanal(p, desde))
+        informarPresenca(app)
+        return n
+    }
+
+    /** Mostra os avisos (também os que chegam na hora pelo Vigia da casa) e guarda até onde já leu. */
+    @Synchronized
+    fun processarAvisos(context: Context, msgs: List<Ponte.Mensagem>): Int {
+        val app = context.applicationContext
         val pr = prefs(app)
-        val desde = pr.getString("ultimo_aviso", null) ?: "1h"
-        val msgs = lerCanal(p, desde)
+        val visto = pr.getString("ultimo_aviso", null)
         Ponte.ultimoEndereco(msgs)?.let { endereco = it }
-        val novos = msgs.filter { it.tipo == "aviso" }
+        val ja = pr.getStringSet("avisos_mostrados", emptySet()) ?: emptySet()
+        val novos = msgs.filter { it.tipo == "aviso" && it.id !in ja }
         novos.forEach { m ->
             val titulo = m.dados.optString("titulo", "JARVIS")
             val texto = m.dados.optString("texto")
-            notificar(app, titulo, texto, m.id.hashCode())
+            notificar(app, titulo, texto, m.id.hashCode(), m.dados.optString("acao"))
             main.post { avisos.add(0, "$titulo: $texto"); while (avisos.size > 20) avisos.removeAt(avisos.lastIndex) }
         }
-        msgs.lastOrNull()?.let { pr.edit().putString("ultimo_aviso", it.id).apply() }
+        val ed = pr.edit()
+        msgs.lastOrNull()?.let { if (it.id != visto) ed.putString("ultimo_aviso", it.id) }
+        if (novos.isNotEmpty()) ed.putStringSet("avisos_mostrados", (ja + novos.map { it.id }).toList().takeLast(60).toSet())
+        ed.apply()
         return novos.size
+    }
+
+    /**
+     * Conta ao computador se o celular está em casa: manda o endereço público da internet (o mesmo do
+     * computador = Wi-Fi de casa). O tablet fica em casa, então não conta. Roda fora da tela principal.
+     */
+    fun informarPresenca(context: Context): Boolean {
+        val app = context.applicationContext
+        if (pareamento(app) == null || app.resources.configuration.smallestScreenWidthDp >= 600) return false
+        val ip = runCatching { String(abrir("https://api.ipify.org", tempo = 10_000).second).trim() }.getOrDefault("")
+        if (!ip.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}"))) return false
+        val (code, dados) = runCatching { pedir(app, "POST", "/p/presenca", JSONObject().put("ip", ip), tempo = 20_000) }.getOrNull() ?: return false
+        if (code != 200) return false
+        runCatching {
+            val o = JSONObject(String(dados, Charsets.UTF_8))
+            main.post { presenca.value = o.optString("texto") }
+        }
+        return true
+    }
+
+    fun informarPresencaAgora(context: Context) = io.execute { runCatching { informarPresenca(context) } }
+
+    val presenca = mutableStateOf("")
+
+    /** Fluxo do canal ao vivo (Vigia da casa): cada linha que chega vira aviso na hora. */
+    fun escutarCanal(context: Context, parar: () -> Boolean) {
+        val app = context.applicationContext
+        val p = pareamento(app) ?: return
+        val desde = prefs(app).getString("ultimo_aviso", null) ?: "10m"
+        val c = URL("$NTFY/${p.canal}/json?since=${URLEncoder.encode(desde, "UTF-8")}").openConnection() as HttpURLConnection
+        c.connectTimeout = 20_000; c.readTimeout = 90_000
+        c.setRequestProperty("User-Agent", "JARVIS-Android")
+        try {
+            c.inputStream.bufferedReader().useLines { linhas ->
+                for (linha in linhas) {
+                    if (parar()) break
+                    val msgs = runCatching { Ponte.lerCanal(p.chave, linha) }.getOrDefault(emptyList())
+                    if (msgs.isNotEmpty()) processarAvisos(app, msgs)
+                }
+            }
+        } finally { c.disconnect() }
     }
 
     fun buscarAvisosAgora(context: Context) {
@@ -372,7 +436,7 @@ object PcBridge {
         io.execute { runCatching { buscarAvisos(context) } }
     }
 
-    private fun notificar(context: Context, titulo: String, texto: String, id: Int) {
+    private fun notificar(context: Context, titulo: String, texto: String, id: Int, acao: String = "") {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CANAL_AVISOS) == null) {
             nm.createNotificationChannel(NotificationChannel(CANAL_AVISOS, "Avisos do computador", NotificationManager.IMPORTANCE_HIGH))
@@ -384,7 +448,14 @@ object PcBridge {
             .setContentTitle(titulo.ifBlank { "JARVIS" }).setContentText(texto)
             .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
             .setAutoCancel(true).setContentIntent(abrir)
-            .setPriority(NotificationCompat.PRIORITY_HIGH).build()
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .apply {
+                if (acao == "apagar_luzes") {
+                    val apagar = PendingIntent.getBroadcast(context, id, Intent(context, CasaAcaoReceiver::class.java)
+                        .putExtra("acao", "apagar_luzes").putExtra("notif", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                    addAction(android.R.drawable.ic_lock_power_off, "APAGAR AS LUZES", apagar)
+                }
+            }.build()
         runCatching { NotificationManagerCompat.from(context).notify(id, n) }
     }
 }

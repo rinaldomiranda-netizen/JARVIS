@@ -78,7 +78,7 @@ jobs:
         run: Get-ExecutionPolicy -List | Format-Table -HideTableHeaders | Out-String | Set-Content -Encoding utf8 "$env:RUNNER_TEMP\policy-before.txt"
       - name: Build Windows executable
         working-directory: desktop/agent
-        run: pyinstaller --noconfirm --clean --onefile --name JARVIS-Desktop --add-data "dashboard.html;." --add-data "ui;ui" --collect-submodules uvicorn --collect-submodules qrcode --hidden-import psutil --hidden-import ponte --hidden-import casa --hidden-import pareamento main.py
+        run: pyinstaller --noconfirm --clean --onefile --name JARVIS-Desktop --add-data "dashboard.html;." --add-data "ui;ui" --collect-submodules uvicorn --collect-submodules qrcode --hidden-import psutil --hidden-import ponte --hidden-import casa --hidden-import pareamento --hidden-import presenca main.py
       - name: Assemble and zip Windows package
         shell: pwsh
         working-directory: desktop/agent

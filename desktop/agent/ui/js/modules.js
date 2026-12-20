@@ -529,6 +529,9 @@ export function createModules(ctx) {
         grade.replaceChildren();
         return;
       }
+      const pr = e.presenca || {};
+      quem.textContent = 'VOCÊ (CELULAR): ' + (pr.texto || 'sem notícia do celular').toUpperCase();
+      quem.style.color = pr.em_casa === true ? 'rgb(61,255,168)' : pr.em_casa === false ? 'rgb(255,181,71)' : '';
       const acesos = e.dispositivos.filter(d => d.ligado).length;
       status.textContent = 'CENTRAL CONECTADA · ' + (acesos ? acesos + ' ACESO' + (acesos > 1 ? 'S' : '') : 'TUDO APAGADO') + (e.caminho ? ' · caminho: ' + e.caminho : '');
       grade.replaceChildren(...e.dispositivos.map(d => h('button', {
@@ -558,6 +561,7 @@ export function createModules(ctx) {
       if (await ctx.confirm('DESCONECTAR A CENTRAL', 'O JARVIS deixa de comandar as luzes até a central ser conectada de novo.', 'DESCONECTAR'))
         comandar('/casa/desconectar', undefined, 'Desconectar a central da casa');
     } });
+    const quem = h('span', { class: 'readout', text: '' });
     const todas = h('div', { class: 'row', style: 'margin-top:10px', hidden: true },
       h('button', { class: 'hbtn hbtn-prime', type: 'button', text: 'ACENDER TODAS', onclick: () => comandar('/casa/todas', { acao: 'ligar' }, 'Acender todas as luzes') }),
       h('button', { class: 'hbtn', type: 'button', text: 'APAGAR TODAS', onclick: () => comandar('/casa/todas', { acao: 'desligar' }, 'Apagar todas as luzes') }));
@@ -568,6 +572,9 @@ export function createModules(ctx) {
         h('p', { class: 'hint', text: 'CONECTAR A CENTRAL cria sozinho a chave do Home Assistant usando o RM Automação deste computador (nada para digitar). Se o Wi-Fi da central cair, o JARVIS usa um caminho interno do próprio computador.' })),
       h('div', { class: 'group', style: 'margin-top:14px' }, h('div', { class: 'group-title', text: 'LUZES' }),
         todas, grade, dica),
+      h('div', { class: 'group', style: 'margin-top:14px' }, h('div', { class: 'group-title', text: 'VIGIA DA CASA' }),
+        h('div', { class: 'row' }, quem),
+        h('p', { class: 'hint', text: 'O celular avisa quando você sai ou chega (pela internet de casa). Se você sair com luz acesa, ou se uma luz acender com você fora, chega um aviso no celular com o botão APAGAR AS LUZES.' })),
       h('div', { class: 'group', style: 'margin-top:14px' }, h('div', { class: 'group-title', text: 'CELULAR E TABLET' }),
         h('p', { class: 'hint', text: 'Para usar a casa no celular ou tablet, conecte o aparelho no botão CELULAR deste painel (automático pelo Wi-Fi ou por QR Code).' })));
     atualizar();

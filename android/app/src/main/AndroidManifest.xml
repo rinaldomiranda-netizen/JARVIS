@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- Vigia da casa: recebe na hora os avisos do computador e conta se o celular está em casa. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Despertadores e lembretes: alarme no app Relógio, alarme exato do JARVIS e remarcar depois de religar o celular. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
@@ -82,6 +84,15 @@
         <receiver
             android:name=".UpdateReceiver"
             android:exported="false" />
+        <service
+            android:name=".VigiaCasaService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Vigia da casa: avisos imediatos da automação residencial do próprio dono (luz acesa com a casa vazia) e presença em casa." />
+        </service>
+        <receiver android:name=".CasaAcaoReceiver" android:exported="false" />
         <receiver android:name=".AgendaReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

@@ -484,7 +484,21 @@ async def p_ordem(request: Request):
 
 @ponte.get("/p/casa")
 def p_casa():
-    return _main.casa.estado(_main.get_cofre())
+    import presenca
+    return {**_main.casa.estado(_main.get_cofre()), "presenca": presenca.estado()}
+
+
+@ponte.post("/p/presenca")
+async def p_presenca(request: Request):
+    """O celular do dono conta o endereço público da internet dele (em casa = o mesmo do computador)."""
+    import re as _re
+    import anyio
+    import presenca
+    corpo = await request.json()
+    ip = str(corpo.get("ip", "")).strip()
+    if not _re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", ip):
+        return JSONResponse({"detail": "endereço inválido"}, status_code=422)
+    return await anyio.to_thread.run_sync(lambda: presenca.informar(ip))
 
 
 @ponte.post("/p/casa/comando")

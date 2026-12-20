@@ -34,9 +34,10 @@ import ponte
 import agenda
 import casa
 import pareamento
+import presenca
 
 APP_NAME = "JARVIS Desktop Control"
-APP_VERSION = "0.7.3"
+APP_VERSION = "0.7.4"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("JARVIS_DESKTOP_PORT", "8765"))
 TOKEN = os.getenv("JARVIS_CONTROL_TOKEN", "")
@@ -889,7 +890,7 @@ class ComandoCasaTodas(BaseModel):
 @app.get("/casa")
 def casa_estado(x_jarvis_token: str | None = Header(default=None)):
     authorize(x_jarvis_token)
-    return casa.estado(get_cofre())
+    return {**casa.estado(get_cofre()), "presenca": presenca.estado()}
 
 
 def _casa_fazer(acao: str, alvos: list[str]) -> dict:
@@ -983,10 +984,15 @@ def run() -> int:
     except Exception as erro:
         print(f"Emparelhamento automático não iniciou: {erro}")
     try:
+        presenca.iniciar(casa, ponte, get_cofre, pareamento.ip_publico)
+    except Exception as erro:
+        print(f"Vigia da casa não iniciou: {erro}")
+    try:
         server.run()
     finally:
         agenda.encerrar()
         pareamento.encerrar()
+        presenca.encerrar()
         ponte.encerrar()
     return 0 if server.started else 1
 
