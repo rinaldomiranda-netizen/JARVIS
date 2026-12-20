@@ -211,6 +211,7 @@ class TabletBridge(private val context: Context) {
             .put("empresa", JarvisSettings.company.value.ifBlank { "RMD" })
             .put("versao", BuildConfig.VERSION_NAME)
             .put("estado", TabletHud.state())
+            .put("emocao", JarvisAssistant.emocaoRecente())
             .put("sub", if (TabletHud.state() == "listening" && heard.isNotBlank()) heard.take(40) else null)
             .put("modulos", modulos).put("subsistemas", subs).put("linhas", linhas)
             .put("pendente", JarvisAssistant.pending.value != null)

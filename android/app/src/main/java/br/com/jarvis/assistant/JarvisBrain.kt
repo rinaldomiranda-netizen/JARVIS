@@ -86,11 +86,18 @@ object JarvisBrain {
     }
 
     /** Conversa com o Gemini em segundo plano. A resposta chega na thread principal. */
-    fun chat(context: Context, text: String, tratamento: String? = null, visitante: Boolean = false, onDone: (Result<BrainReply>) -> Unit) {
+    /** Número da pergunta mais nova: perguntas antigas ainda na fila são descartadas (responde só a última). */
+    private val ultimaPergunta = java.util.concurrent.atomic.AtomicInteger(0)
+
+    fun chat(context: Context, text: String, tratamento: String? = null, visitante: Boolean = false, outraPessoa: Boolean = false,
+             onDone: (Result<BrainReply>) -> Unit) {
         val app = context.applicationContext
-        val config = JarvisSettings.brain.value.let { c -> if (tratamento != null) c.copy(title = tratamento) else c }
+        val config = JarvisSettings.brain.value.let { c -> (if (tratamento != null) c.copy(title = tratamento) else c).copy(outraPessoa = outraPessoa) }
         val device = runCatching { deviceInfo(app) }.getOrDefault("")
+        val numero = ultimaPergunta.incrementAndGet()
         worker.execute {
+            // Se a pessoa já perguntou outra coisa enquanto esta esperava na fila, esta não é mais respondida.
+            if (numero != ultimaPergunta.get()) return@execute
             loadMemory(app)
             val result = runCatching { client.chat(text, history, config, key(app), device, memory.facts().map { it.text }) }
             result.onSuccess { r ->
@@ -154,9 +161,10 @@ object JarvisBrain {
     fun speech(context: Context, text: String, voice: String, onDone: (Result<BrainProtocol.Audio>) -> Unit) {
         val app = context.applicationContext
         val config = JarvisSettings.brain.value
+        val estilo = BrainProtocol.estiloDaEmocao(JarvisAssistant.emocaoRecente())
         voiceWorker.execute {
             val started = System.nanoTime()
-            val result = runCatching { client.speech(text, voice, config, key(app)) }
+            val result = runCatching { client.speech(text, voice, config, key(app), estilo) }
             val millis = (System.nanoTime() - started) / 1_000_000
             main.post {
                 result.onSuccess { JarvisDiagnostics.voiceOk(voice, config.ttsModel, millis) }

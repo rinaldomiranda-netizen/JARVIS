@@ -27,6 +27,10 @@ object JarvisAssistant {
 
     val lines = mutableStateListOf<Line>()
     val thinking = mutableStateOf(false)
+    /** Emoção da última resposta (o holograma e a voz mostram). */
+    val emocao = mutableStateOf("neutro")
+    private var emocaoEm = 0L
+    fun emocaoRecente(): String = if (System.currentTimeMillis() - emocaoEm < 25_000) emocao.value else "neutro"
     val pending = mutableStateOf<Pending?>(null)
     /** Último resultado, mostrado no topo de todas as telas (✓ deu certo, ✕ não deu). */
     val result = mutableStateOf("Nenhum comando executado ainda.")
@@ -180,9 +184,12 @@ object JarvisAssistant {
         thinking.value = true
         result.value = "… Pensando"
         val visitante = quem is VozesDaCasa.Quem.Desconhecido
-        JarvisBrain.chat(app, text, tratamento = title(), visitante = visitante) { outcome ->
+        val outraPessoa = quem is VozesDaCasa.Quem.Desconhecido ||
+            (quem is VozesDaCasa.Quem.Conhecido && quem.papel != br.com.jarvis.assistant.core.Autorizacao.Papel.PROPRIETARIO)
+        JarvisBrain.chat(app, text, tratamento = title(), visitante = visitante, outraPessoa = outraPessoa) { outcome ->
             thinking.value = false
             outcome.onSuccess { reply ->
+                emocao.value = reply.emocao; emocaoEm = System.currentTimeMillis()
                 result.value = "✓ " + reply.speech
                 reply.remember?.let { if (!MemoryBook.looksSecret(it)) add(Kind.ACTION_OK, "Memória: guardei “$it”.") }
                 reply.schedule?.takeIf { !visitante }?.let { pedido ->

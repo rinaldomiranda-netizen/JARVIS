@@ -189,4 +189,40 @@ class BrainClientTest {
         assertEquals("modelo_inexistente", e.reason)
         assertTrue(e.detail.contains("not found"))
     }
+
+    @Test fun naoFicaCaladoPorMinutosQuandoOGeminiDemora() {
+        // Cada tentativa "demora" o tempo pedido; antes eram 4 x 40 s. Agora a soma dos prazos fica em ~30 s.
+        val pedidos = mutableListOf<Int>()
+        val lento = object : BrainClient.Transport {
+            override fun post(path: String, body: String, key: String, timeoutMs: Int): Pair<Int, String> {
+                pedidos += timeoutMs
+                return 200 to JSONObject().put("candidates", JSONArray().put(JSONObject().put("finishReason", "STOP")
+                    .put("content", JSONObject().put("parts", JSONArray())))).toString()   // resposta vazia: força nova tentativa
+            }
+        }
+        runCatching { BrainClient(lento).chat("oi", ConversationHistory(), config, key) }
+        assertTrue("prazo por tentativa $pedidos", pedidos.all { it <= 25_000 })
+        assertTrue("soma dos prazos $pedidos", pedidos.first() <= BrainClient.TOTAL_MS)
+    }
+
+    @Test fun respostaTrazEmocao() {
+        val inner = JSONObject().put("resposta", "Ha ha! Boa, senhor.").put("sensivel", false).put("emocao", "rindo")
+            .put("acao", JSONObject().put("tipo", "nenhuma"))
+        val raw = JSONObject().put("candidates", JSONArray().put(JSONObject().put("finishReason", "STOP")
+            .put("content", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", inner.toString())))))).toString()
+        assertEquals("rindo", BrainProtocol.parseChat(raw, config).emocao)
+        val estranho = raw.replace("rindo", "furioso")
+        assertEquals("neutro", BrainProtocol.parseChat(estranho, config).emocao)
+        assertTrue(BrainProtocol.estiloDaEmocao("triste").contains("triste"))
+        assertTrue(JSONObject(BrainProtocol.ttsRequest("Oi", "Kore", BrainProtocol.estiloDaEmocao("alegre"))).toString().contains("alegre"))
+    }
+
+    @Test fun personalidadeSoComOutrasPessoasEBibliaSempre() {
+        val dono = BrainProtocol.systemInstruction(config)
+        val outro = BrainProtocol.systemInstruction(config.copy(outraPessoa = true))
+        assertTrue(dono.contains("especialista em Bíblia"))
+        assertTrue(!dono.contains("NÃO é o proprietário"))
+        assertTrue(outro.contains("NÃO é o proprietário") && outro.contains("sarcasmo"))
+        assertTrue(JSONObject(BrainProtocol.chatRequest("oi", emptyList(), config)).toString().contains("emocao"))
+    }
 }

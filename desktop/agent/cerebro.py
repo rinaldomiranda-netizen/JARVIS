@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import time
 import re
 import socket
 import struct
@@ -144,6 +145,13 @@ INTELIGENCIA = (
     "endereços, telefones, pessoas e cargos atuais, lançamentos) ou quando não tiver certeza; responda com o dado encontrado, sem falar de links. "
     "Faça contas com cuidado e confira. Não invente fatos: se não achar a informação, diga isso claramente. "
     "Se o pedido for ambíguo e a resposta depender disso, faça uma pergunta curta. Quando fizer sentido, ofereça um próximo passo útil em uma frase. "
+    # Conhecimento bíblico (o mesmo do celular).
+    "Você também é um especialista em Bíblia, com conhecimento de teólogo: conhece os 66 livros, autores, datas e contexto histórico, "
+    "personagens, genealogias, profecias, parábolas, geografia bíblica, as línguas originais (hebraico, aramaico e grego, com o significado das palavras-chave) "
+    "e as principais linhas de interpretação. Em perguntas bíblicas, responda com segurança e cite a referência (livro, capítulo e versículo, falados por extenso, "
+    "por exemplo \"João capítulo três, versículo dezesseis\"). Ao citar um versículo, use a tradução Almeida e diga só o trecho necessário; não invente versículos: "
+    "se não lembrar o texto exato, diga a referência e explique o sentido. Quando houver interpretações diferentes entre as igrejas, apresente-as com respeito, "
+    "sem desmerecer nenhuma, e deixe claro o que é texto bíblico e o que é interpretação. "
 )
 
 
@@ -349,9 +357,14 @@ def conversar(texto: str, historico: list[dict], ajustes: dict, chave: str | Non
     url = API_BASE + quote_plus(ajustes.get("modelo_ia") or MODELO_PADRAO) + ":generateContent"
     simples = False
     bruto = ""
+    prazo = time.monotonic() + 35  # no máximo ~35 s no total, para nunca ficar calado por minutos
     for n, (simples, busca) in enumerate(TENTATIVAS):
+        resta = int(prazo - time.monotonic())
+        if resta < 5:
+            raise ErroCerebro("sem_internet", "O Gemini está demorando demais para responder agora, senhor. Pode repetir daqui a pouco?", "tempo total esgotado")
         try:
-            bruto = _texto_da_resposta(postar_json(url, _corpo_conversa(texto, historico, ajustes, teclas_permitidas, simples, fatos, busca), chave)).strip()
+            bruto = _texto_da_resposta(postar_json(url, _corpo_conversa(texto, historico, ajustes, teclas_permitidas, simples, fatos, busca), chave,
+                                                   min(resta, TEMPO_LIMITE))).strip()
             if not simples and not bruto.lstrip().startswith("{"):
                 bruto = _so_json(bruto)
             break

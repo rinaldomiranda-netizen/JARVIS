@@ -53,11 +53,15 @@ class BrainClient(private val transport: Transport) {
         // Tentativas: completo com pesquisa, completo sem pesquisa, simples com pesquisa, simples sem nada.
         val attempts = listOf(false to true, false to false, true to true, true to false)
         var got: BrainReply? = null
+        // Prazo total da pergunta: antes eram até 4 tentativas de 40 s (quase 3 minutos calado). Agora, no máximo ~30 s.
+        val prazo = started + TOTAL_MS * 1_000_000L
         for ((i, attempt) in attempts.withIndex()) {
             simple = attempt.first
+            val resta = ((prazo - System.nanoTime()) / 1_000_000).toInt()
+            if (resta < 5_000) throw BrainProtocol.offline(config.title, "tempo esgotado (${TOTAL_MS / 1000}s no total)")
             try {
                 got = BrainProtocol.parseChat(call(path, BrainProtocol.chatRequest(text, past, config, device, simple = simple,
-                    facts = facts, search = attempt.second), key, config, 40_000), config)
+                    facts = facts, search = attempt.second), key, config, minOf(resta, 25_000)), config)
                 break
             } catch (e: BrainError) {
                 if (e.reason !in setOf("pedido_recusado", "resposta_vazia", "resposta_cortada") || i == attempts.lastIndex) throw e
@@ -70,13 +74,14 @@ class BrainClient(private val transport: Transport) {
     }
 
     /** Voz do Gemini: devolve PCM 16 bits mono, ou lança BrainError com o motivo. */
-    fun speech(text: String, voice: String, config: BrainConfig, key: String?): BrainProtocol.Audio {
-        val raw = call(model(config.ttsModel) + ":generateContent", BrainProtocol.ttsRequest(text, voice), key, config, 45_000)
+    fun speech(text: String, voice: String, config: BrainConfig, key: String?, estilo: String = BrainProtocol.TTS_STYLE): BrainProtocol.Audio {
+        val raw = call(model(config.ttsModel) + ":generateContent", BrainProtocol.ttsRequest(text, voice, estilo), key, config, 20_000)
         return BrainProtocol.parseTts(raw)
             ?: throw BrainError("sem_audio", "A voz do Gemini não devolveu áudio.", "resposta sem inlineData de áudio PCM/WAV")
     }
 
     companion object {
+        const val TOTAL_MS = 30_000
         /** Transporte real, só com java.net (funciona no Android e no computador). */
         val HTTP = Transport { path, body, key, timeoutMs ->
             val conn = URL(BrainProtocol.API_BASE + path).openConnection() as HttpURLConnection

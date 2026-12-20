@@ -52,6 +52,8 @@ data class BrainConfig(
     val voice: String = GeminiVoices.DEFAULT,
     val title: String = "senhor",
     val userName: String = "Rinaldo",
+    /** Quem fala não é o proprietário (voz da família ou desconhecida): JARVIS usa a personalidade com humor. */
+    val outraPessoa: Boolean = false,
     val allowed: Set<MobileAction> = MobileAction.entries.toSet()
 ) {
     companion object {
@@ -90,7 +92,8 @@ object GeminiVoices {
 data class BrainAction(val action: MobileAction, val argument: String?)
 
 data class BrainReply(val speech: String, val action: BrainAction?, val confirm: Boolean, val blocked: Boolean,
-                      val remember: String? = null, val forget: String? = null, val schedule: JSONObject? = null)
+                      val remember: String? = null, val forget: String? = null, val schedule: JSONObject? = null,
+                      val emocao: String = "neutro")
 
 /**
  * Por que a conversa com o Gemini falhou. A fala já vem pronta, em português.
@@ -121,7 +124,27 @@ object BrainProtocol {
         "Você tem a Pesquisa Google: use-a sempre que a resposta depender de algo atual ou que muda (clima, notícias, cotações, resultados de jogos, preços, horários, " +
         "endereços, telefones, pessoas e cargos atuais, lançamentos) ou quando não tiver certeza; responda com o dado encontrado, sem falar de links. " +
         "Faça contas com cuidado e confira. Não invente fatos: se não achar a informação, diga isso claramente. " +
-        "Se o pedido for ambíguo e a resposta depender disso, faça uma pergunta curta. Quando fizer sentido, ofereça um próximo passo útil em uma frase. "
+        "Se o pedido for ambíguo e a resposta depender disso, faça uma pergunta curta. Quando fizer sentido, ofereça um próximo passo útil em uma frase. " +
+        BIBLIA
+
+    /** Conhecimento bíblico: o JARVIS responde como um teólogo, com referência e respeito. */
+    const val BIBLIA =
+        "Você também é um especialista em Bíblia, com conhecimento de teólogo: conhece os 66 livros, autores, datas e contexto histórico, " +
+        "personagens, genealogias, profecias, parábolas, geografia bíblica, as línguas originais (hebraico, aramaico e grego, com o significado das palavras-chave) " +
+        "e as principais linhas de interpretação. Em perguntas bíblicas, responda com segurança e cite a referência (livro, capítulo e versículo, falados por extenso, " +
+        "por exemplo \"João capítulo três, versículo dezesseis\"). Ao citar um versículo, use a tradução Almeida e diga só o trecho necessário; não invente versículos: " +
+        "se não lembrar o texto exato, diga a referência e explique o sentido. Quando houver interpretações diferentes entre as igrejas, apresente-as com respeito, " +
+        "sem desmerecer nenhuma, e deixe claro o que é texto bíblico e o que é interpretação. "
+
+    /** Personalidade quando quem fala não é o proprietário. Com o proprietário, o JARVIS continua o mordomo educado. */
+    const val PERSONALIDADE_OUTROS =
+        "Quem está falando agora NÃO é o proprietário; é outra pessoa da casa ou uma visita. Com ela, você tem personalidade: alegre, espirituoso, " +
+        "com humor e, quando a pergunta for muito óbvia, um sarcasmo leve e simpático, por exemplo brincar que a pessoa parece leiga no assunto " +
+        "(\"pela pergunta, imagino que o senhor não é muito do ramo, certo?\") e em seguida responder certinho. Nunca humilhe, nunca ofenda, nunca use palavrão, " +
+        "nada de piada com aparência, religião, origem ou família; se a pessoa estiver triste, preocupada ou falando de algo sério, deixe o humor de lado e seja acolhedor. "
+
+    /** Emoções que o holograma e a voz mostram. */
+    val EMOCOES = listOf("neutro", "alegre", "rindo", "empolgado", "sarcastico", "surpreso", "pensativo", "triste", "preocupado")
 
     private val THINK = Regex("(?i)\\b(expli|por que|porque|como funciona|compar|calcul|quanto (d[aá]|fica)|planej|estrat|analis|resum|diferen|passo a passo|melhor op|vale a pena|receita|traduz|escrev|redij|programa|c[oó]digo)")
 
@@ -143,6 +166,9 @@ object BrainProtocol {
         val allowed = config.allowed.joinToString(", ") { it.id }.ifEmpty { "nenhuma" }
         return "Você é o JARVIS, o assistente pessoal inteligente do celular Android de ${config.userName.ifBlank { "seu usuário" }}, " +
             "no estilo do JARVIS dos filmes: educado, calmo, confiante, prestativo e com um toque leve de humor elegante. " +
+            (if (config.outraPessoa) PERSONALIDADE_OUTROS else "") +
+            "Você tem emoções e reage ao contexto: escolha no campo emocao como você se sente ao responder (alegre, rindo, empolgado, sarcastico, surpreso, " +
+            "pensativo, triste, preocupado ou neutro), coerente com a conversa; pode rir (\"ha ha!\"), comemorar ou lamentar na própria fala quando combinar. " +
             "Chame o usuário sempre de \"${config.title.ifBlank { "senhor" }}\". " +
             INTELLIGENCE +
             "Cidade do usuário (use para clima, horários e lugares, a não ser que ele diga outra): $CITY. " +
@@ -172,6 +198,8 @@ object BrainProtocol {
                 put("required", JSONArray(listOf("tipo")))
             })
             put("sensivel", JSONObject().put("type", "BOOLEAN"))
+            put("emocao", JSONObject().put("type", "STRING").put("enum", JSONArray(EMOCOES))
+                .put("description", "Como o JARVIS se sente ao dar esta resposta (o holograma e a voz mostram isso)."))
             put("lembrar", JSONObject().put("type", "STRING").put("description", "Fato duradouro sobre o usuário para guardar na memória (frase curta), ou vazio."))
             put("esquecer", JSONObject().put("type", "STRING").put("description", "Assunto que o usuário pediu para esquecer da memória, ou vazio."))
             put("agendar", JSONObject().put("type", "OBJECT")
@@ -271,21 +299,22 @@ object BrainProtocol {
         }
         var speech = obj.optString("resposta", "").trim().take(1200)
         if (speech.isEmpty()) throw BrainError("resposta_vazia", "O Gemini devolveu uma resposta vazia, $title. Tente de novo.", "campo resposta vazio")
+        val emocao = obj.optString("emocao", "neutro").trim().lowercase().takeIf { it in EMOCOES } ?: "neutro"
         val remember = obj.optString("lembrar", "").trim().take(200).ifEmpty { null }
         val schedule = obj.optJSONObject("agendar")?.takeIf { it.optString("quando").isNotBlank() }
         val forget = obj.optString("esquecer", "").trim().take(120).ifEmpty { null }
         val acao = obj.optJSONObject("acao")
         val tipo = acao?.optString("tipo", "nenhuma")?.trim().orEmpty()
-        if (tipo.isEmpty() || tipo == "nenhuma") return BrainReply(speech, null, confirm = false, blocked = false, remember = remember, forget = forget, schedule = schedule)
+        if (tipo.isEmpty() || tipo == "nenhuma") return BrainReply(speech, null, confirm = false, blocked = false, remember = remember, forget = forget, schedule = schedule, emocao = emocao)
         val action = MobileAction.byId(tipo)
         val argument = acao?.optString("argumento", "")?.trim()?.take(300)?.ifBlank { null }
         if (action == null || action !in config.allowed || (action.needsArgument && argument == null)) {
             speech = "Desculpe, ${config.title}, essa ação não está liberada para mim."
-            return BrainReply(speech, null, confirm = false, blocked = true, remember = remember, forget = forget, schedule = schedule)
+            return BrainReply(speech, null, confirm = false, blocked = true, remember = remember, forget = forget, schedule = schedule, emocao = emocao)
         }
         val sensitiveWords = argument != null && SENSITIVE.containsMatchIn(TextNormalizer.normalize(argument))
         val confirm = action.alwaysConfirm || obj.optBoolean("sensivel", false) || sensitiveWords
-        return BrainReply(speech, BrainAction(action, if (action.needsArgument) argument else null), confirm, blocked = false, remember = remember, forget = forget, schedule = schedule)
+        return BrainReply(speech, BrainAction(action, if (action.needsArgument) argument else null), confirm, blocked = false, remember = remember, forget = forget, schedule = schedule, emocao = emocao)
     }
 
     /** Mensagem técnica que o Google devolve no erro (error.message), sem chave. */
@@ -322,10 +351,23 @@ object BrainProtocol {
      * speechConfig.voiceConfig.voice. O formato antigo (prebuiltVoiceConfig.voiceName) só
      * aparece na documentação atual para várias vozes, e a instrução ia junto do texto.
      */
-    fun ttsRequest(text: String, voice: String): String = JSONObject()
+    /** Jeito de falar para cada emoção (a voz do Gemini segue a descrição do estilo). */
+    fun estiloDaEmocao(emocao: String?): String = TTS_STYLE + when (emocao) {
+        "alegre" -> " Tom alegre e caloroso, com um sorriso na voz."
+        "rindo" -> " Rindo de leve, divertido, com a risada natural onde o texto tiver risos."
+        "empolgado" -> " Empolgado e animado, com mais energia."
+        "sarcastico" -> " Tom irônico e brincalhão, sarcástico de forma simpática."
+        "surpreso" -> " Surpreso, com espanto na voz."
+        "pensativo" -> " Pensativo, um pouco mais devagar."
+        "triste" -> " Tom mais baixo e triste, com empatia."
+        "preocupado" -> " Tom sério e preocupado, cuidadoso."
+        else -> ""
+    }
+
+    fun ttsRequest(text: String, voice: String, estilo: String = TTS_STYLE): String = JSONObject()
         .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject()
             .put("text", text.take(1200))
-            .put("speech_metadata", JSONObject().put("style", TTS_STYLE))))))
+            .put("speech_metadata", JSONObject().put("style", estilo.take(300)))))))
         .put("generationConfig", JSONObject()
             .put("responseModalities", JSONArray().put("AUDIO"))
             .put("speechConfig", JSONObject().put("voiceConfig", JSONObject()

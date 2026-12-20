@@ -244,11 +244,16 @@ form{display:flex;gap:10px;align-items:center;margin:0}
     else if (est === 'listening') { alvo = 0.08 + Math.min(1, nivel * 1.4) * 0.7; vel = 0.7; }
     else if (est === 'thinking') { alvo = 0.22; vel = 2.2; }
     else if (est === 'alert') { alvo = 0.3; vel = 0.5; }
+    // Emoção da resposta: muda cor e jeito de mexer do holograma (sorri, ri, fica triste, se assusta…).
+    var em = EMOCAO[emocaoAtual] || EMOCAO.neutro, cor = em.cor || paleta;
+    vel *= em.vel; alvo = alvo * em.amp + (em.base || 0);
     amp += (alvo - amp) * 0.14;
     giro += 0.012 * vel;
     cx2.clearRect(0, 0, W, H);
-    var ca = Math.cos(giro), sa = Math.sin(giro), tl = Math.cos(0.38), sl = Math.sin(0.38);
-    var raio = Math.min(W, H) * 0.42;
+    var incl = 0.38 + (em.balanca ? Math.sin(t * 2.2) * em.balanca : 0);
+    var ca = Math.cos(giro), sa = Math.sin(giro), tl = Math.cos(incl), sl = Math.sin(incl);
+    var raio = Math.min(W, H) * 0.42 * (em.pulso ? 1 + em.pulso * Math.abs(Math.sin(t * 3.2)) : 1) * (em.tam || 1);
+    cy += (em.pula ? -Math.abs(Math.sin(t * 9)) * raio * em.pula : 0) + (em.cai || 0) * raio + (em.treme ? Math.sin(t * 40) * raio * em.treme : 0);
     for (var k = 0; k < N; k++) {
       var p = pts[k];
       var onda = 1 + amp * 0.2 * Math.sin(p[1] * 7 + t * 6 + p[3] * 6) + amp * 0.08 * Math.sin(p[0] * 9 - t * 5) + 0.022 * Math.sin(t * 1.8 + p[3] * 12);
@@ -257,7 +262,7 @@ form{display:flex;gap:10px;align-items:center;margin:0}
       var esc = 1 / (1.75 - pz2 * 0.5), R = raio * onda * esc * 1.05;
       var luz = 0.15 + 0.85 * ((pz2 + 1) / 2);
       cx2.globalAlpha = luz;
-      cx2.fillStyle = pz2 > 0.6 ? paleta[1] : paleta[0];
+      cx2.fillStyle = pz2 > 0.6 ? cor[1] : cor[0];
       cx2.beginPath();
       cx2.arc(cx + px * R, cy + py2 * R, (W / 420) * (0.9 + 2.1 * luz) * (1 + amp * 0.45), 0, 6.2832);
       cx2.fill();
@@ -270,6 +275,18 @@ form{display:flex;gap:10px;align-items:center;margin:0}
   if (reduz.addEventListener) reduz.addEventListener('change', iniciarLaco);
 
   // ---------------- dados do JARVIS ----------------
+  var EMOCAO = {
+    neutro: { vel: 1, amp: 1 },
+    alegre: { cor: ['#ffc94d', '#fff3c4'], vel: 1.3, amp: 1.15, base: 0.05, pulso: 0.03, nome: 'ALEGRE' },
+    rindo: { cor: ['#ffb63d', '#fff6d6'], vel: 1.6, amp: 1.3, base: 0.1, pula: 0.05, nome: 'RINDO' },
+    empolgado: { cor: ['#3dffa8', '#d9fff0'], vel: 2.4, amp: 1.3, base: 0.12, pulso: 0.05, nome: 'EMPOLGADO' },
+    sarcastico: { cor: ['#b48cff', '#efe6ff'], vel: 1, amp: 1, balanca: 0.35, nome: 'SARCÁSTICO' },
+    surpreso: { cor: ['#9ff6ff', '#ffffff'], vel: 1.8, amp: 1.2, base: 0.08, tam: 1.12, nome: 'SURPRESO' },
+    pensativo: { vel: 0.5, amp: 0.8, nome: 'PENSATIVO' },
+    triste: { cor: ['#4a7dff', '#c4d4ff'], vel: 0.45, amp: 0.7, cai: 0.06, tam: 0.94, nome: 'TRISTE' },
+    preocupado: { cor: ['#ff9a3d', '#ffe0bd'], vel: 0.9, amp: 0.9, treme: 0.006, nome: 'PREOCUPADO' }
+  };
+  var emocaoAtual = 'neutro';
   var NOMES = { standby: 'EM ESPERA', listening: 'OUVINDO', thinking: 'PENSANDO', speaking: 'FALANDO', alert: 'CONFIRMAÇÃO' };
   var QUEM = { user: 'VOCÊ', jarvis: 'JARVIS', ok: 'FEITO', bad: 'FALHOU', warn: 'ATENÇÃO' };
   function txt(el, v) { if (el.textContent !== v) el.textContent = v; }
@@ -389,7 +406,9 @@ form{display:flex;gap:10px;align-items:center;margin:0}
       paleta = cores();
     }
     estadoAtual = d.estado || 'standby';
-    txt($('estado'), (NOMES[estadoAtual] || 'EM ESPERA') + (d.sub ? ' · ' + d.sub : ''));
+    emocaoAtual = EMOCAO[d.emocao] ? d.emocao : 'neutro';
+    var nomeEm = (EMOCAO[emocaoAtual] || {}).nome;
+    txt($('estado'), (NOMES[estadoAtual] || 'EM ESPERA') + (d.sub ? ' · ' + d.sub : nomeEm ? ' · ' + nomeEm : ''));
     txt($('sub'), (d.empresa || 'RMD').toUpperCase() + ' · NÚCLEO MÓVEL v' + d.versao);
     var pcOn = /ONLINE/.test(d.pc || ''), pcSem = /NÃO CONECTADO/.test(d.pc || '');
     $('pc').className = 'bq' + (pcOn ? ' on' : pcSem ? '' : ' warn');
@@ -446,7 +465,7 @@ form{display:flex;gap:10px;align-items:center;margin:0}
         return JSON.stringify({ tema: 'escuro', empresa: 'RMD', versao: '0.7.0', estado: e, pc: 'PC ONLINE', nivel: Math.random() * 0.6,
           linhas: [{ k: 'user', t: 'Jarvis, apaga a luz da sala.' }, { k: 'jarvis', t: 'Luz da sala apagada, senhor.' }, { k: 'user', t: 'Como está a casa?' }, { k: 'jarvis', t: 'Meu quarto e cozinha acesos. O resto apagado.' }],
           modulos: [{ id: 'computador', label: 'COMPUTADOR' }, { id: 'casa', label: 'CASA' }, { id: 'controle', label: 'CONTROLE' }, { id: 'apps', label: 'APLICATIVOS' }, { id: 'visao', label: 'VISÃO' }, { id: 'local', label: 'LOCAL' }, { id: 'atualizacoes', label: 'ATUALIZAR' }, { id: 'ajustes', label: 'AJUSTES' }],
-          subsistemas: [{ nome: 'Casa', val: '2 acesas' }], casa: { ativo: !/semcasa/.test(location.search), situacao: 'Em casa', estado: '', luzes: demoLuzes }, telemetria: { bateria: 72 }, alertas: /aviso/.test(location.search) ? [{ sev: 'warn', t: 'Controle do celular desligado: toque aqui para ligar.' }] : [{ sev: 'info', t: 'Diga "Jarvis" e o pedido.' }], pendente: false });
+          emocao: (location.search.match(/emocao=(\w+)/) || [])[1] || 'neutro', subsistemas: [{ nome: 'Casa', val: '2 acesas' }], casa: { ativo: !/semcasa/.test(location.search), situacao: 'Em casa', estado: '', luzes: demoLuzes }, telemetria: { bateria: 72 }, alertas: /aviso/.test(location.search) ? [{ sev: 'warn', t: 'Controle do celular desligado: toque aqui para ligar.' }] : [{ sev: 'info', t: 'Diga "Jarvis" e o pedido.' }], pendente: false });
       },
       luz: function (id, acao) { setTimeout(function () { demoLuzes.forEach(function (l) { if (l.id === id) l.ligado = acao === 'ligar'; }); }, 1500); }, luzes: function (a) { demoLuzes.forEach(function (l) { l.ligado = a === 'ligar'; }); },
       enviar: function () {}, falar: function () {}, abrir: function () {}, confirmar: function () {}, pronto: function () {}, erro: function (t) { console.log(t); }
