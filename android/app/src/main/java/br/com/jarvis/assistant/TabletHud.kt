@@ -243,8 +243,12 @@ class TabletBridge(private val context: Context) {
     }
 
     /** Botão de luz do Modo Casa: alterna a luz (liga/desliga). */
+    /** Botão de luz do Modo Casa: manda o estado que o botão mostra ("ligar"/"desligar"), não "alternar". */
     @JavascriptInterface
-    fun luz(id: String) = onMain { if (id.isNotBlank()) PcBridge.comandarCasa(context, id.take(120), "alternar") }
+    fun luz(id: String, acao: String) = onMain {
+        val a = if (acao == "ligar" || acao == "desligar") acao else "alternar"
+        if (id.isNotBlank()) PcBridge.comandarCasa(context, id.take(120), a)
+    }
 
     @JavascriptInterface
     fun luzes(acao: String) = onMain { if (acao == "ligar" || acao == "desligar") PcBridge.comandarCasa(context, "todas", acao) }

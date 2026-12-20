@@ -48,8 +48,9 @@ button.bq{cursor:pointer;padding:0}
 #aviso{position:absolute;left:16px;right:16px;bottom:118px;text-align:center;font-size:13px;letter-spacing:.5px;color:var(--alerta);z-index:4;min-height:18px;background:none;border:0;font-family:inherit;padding:6px 0}
 #aviso.link{text-decoration:underline;cursor:pointer}
 footer{position:absolute;left:16px;right:16px;bottom:16px;display:flex;flex-direction:column;gap:10px;z-index:5}
-#info{display:flex;justify-content:space-between;gap:8px;font-size:11px;letter-spacing:2px;color:var(--fraco);white-space:nowrap}
-#info span{overflow:hidden;text-overflow:ellipsis}
+#info{display:flex;justify-content:space-between;gap:10px;font-size:11px;letter-spacing:1.2px;color:var(--fraco);white-space:nowrap}
+#info span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#iDica{flex:none}
 form{display:flex;gap:10px;align-items:center;margin:0}
 #cmd{flex:1;min-width:0;height:52px;border-radius:26px;border:1px solid var(--borda);background:var(--painel);color:var(--brilho);padding:0 20px;font-family:inherit;font-size:17px;outline:none;user-select:text}
 #cmd::placeholder{color:var(--fraco)}
@@ -69,41 +70,49 @@ form{display:flex;gap:10px;align-items:center;margin:0}
 @media (prefers-reduced-motion: reduce){.fala,#menu.on,#mic.vivo{animation:none}}
 
 /* ---------- MODO CASA: botões holográficos das luzes ---------- */
-#casa{position:absolute;left:16px;right:16px;top:var(--CT);bottom:136px;z-index:4;display:none;flex-direction:column;gap:10px}
+#casa{position:absolute;left:16px;right:16px;top:300px;bottom:136px;z-index:4;display:none;flex-direction:column;gap:8px}
 #casa.on{display:flex;animation:abre .5s ease-out}
-#casaTit{display:flex;align-items:center;justify-content:space-between;font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:3px;color:var(--claro);text-shadow:0 0 8px rgba(41,227,255,.6)}
+#casaTit{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:3px;color:var(--claro);text-shadow:0 0 8px rgba(41,227,255,.6)}
 #casaTit i{font-style:normal;font-family:'Rajdhani',sans-serif;font-size:12px;letter-spacing:1.5px;color:var(--fraco)}
-#casaGrade{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(70px,1fr);gap:12px;padding:4px;margin:-4px}
-.luz{position:relative;overflow:hidden;border-radius:20px;border:1px solid var(--borda);background:linear-gradient(150deg,rgba(41,227,255,.10),rgba(41,227,255,.02) 55%,rgba(41,227,255,.07));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:inset 0 0 18px rgba(41,227,255,.10),0 0 10px rgba(41,227,255,.10);color:var(--texto);font-family:inherit;text-align:left;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-height:0;transition:background .35s,box-shadow .35s,border-color .35s,transform .12s}
+#casaGrade{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--COLS,2),minmax(0,1fr));grid-auto-rows:var(--RH,80px);gap:10px;padding:6px;margin:-6px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+#casaGrade::-webkit-scrollbar{display:none}
+.luz{position:relative;overflow:hidden;min-width:0;border-radius:18px;border:1px solid var(--borda);background:linear-gradient(150deg,rgba(41,227,255,.10),rgba(41,227,255,.02) 55%,rgba(41,227,255,.07));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:inset 0 0 18px rgba(41,227,255,.10),0 0 10px rgba(41,227,255,.10);color:var(--texto);font-family:inherit;text-align:left;padding:9px 11px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:4px;transition:background .35s,box-shadow .35s,border-color .35s,transform .12s;touch-action:manipulation}
 .luz::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(41,227,255,.06) 0 1px,transparent 1px 4px);pointer-events:none;opacity:.7}
 .luz::after{content:"";position:absolute;top:-40%;left:-60%;width:50%;height:180%;transform:rotate(20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.10),transparent);animation:varre 5s linear infinite;pointer-events:none}
 @keyframes varre{to{left:140%}}
 .luz:active{transform:scale(.97)}
-.luz .topo{display:flex;align-items:center;justify-content:space-between;position:relative}
-.luz svg{width:24px;height:24px;flex:none;stroke:var(--ciano);fill:none;stroke-width:1.6;filter:drop-shadow(0 0 4px rgba(41,227,255,.6));transition:all .35s}
-.luz .est{font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:2px;padding:3px 8px;border-radius:10px;border:1px solid var(--borda);color:var(--fraco)}
-.luz .nome{position:relative;font-size:16px;font-weight:700;letter-spacing:1px;color:var(--brilho);text-transform:uppercase;line-height:1.2;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* acesa: o botão vira a própria luz */
-.luz.acesa{border-color:rgba(255,214,120,.95);background:radial-gradient(circle at 22% 30%,#fffef5 0%,rgba(255,243,196,.97) 26%,rgba(255,215,110,.9) 60%,rgba(255,180,50,.8) 100%);box-shadow:0 0 22px rgba(255,214,110,.95),0 0 56px rgba(255,196,80,.55),inset 0 0 20px rgba(255,255,255,.7)}
+.luz > *{pointer-events:none}
+.luz .topo{display:flex;align-items:center;gap:8px;min-width:0;position:relative}
+.luz svg{width:22px;height:22px;flex:none;stroke:var(--ciano);fill:none;stroke-width:1.6;filter:drop-shadow(0 0 4px rgba(41,227,255,.6));transition:all .35s}
+.luz .est{min-width:0;margin-left:auto;font-family:'Rajdhani',sans-serif;font-weight:700;font-size:11px;letter-spacing:1.5px;padding:2px 8px;border-radius:9px;border:1px solid var(--borda);color:var(--fraco);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.luz .nome{position:relative;min-width:0;font-size:15px;font-weight:700;letter-spacing:.8px;color:var(--brilho);text-transform:uppercase;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;hyphens:none}
+.luz.acesa{border-color:rgba(255,214,120,.95);background:radial-gradient(circle at 22% 30%,#fffef5 0%,rgba(255,243,196,.97) 26%,rgba(255,215,110,.9) 60%,rgba(255,180,50,.8) 100%);box-shadow:0 0 18px rgba(255,214,110,.9),0 0 40px rgba(255,196,80,.45),inset 0 0 20px rgba(255,255,255,.7)}
 .luz.acesa .nome{color:#3a2400;text-shadow:0 0 6px rgba(255,255,255,.6)}
 .luz.acesa svg{stroke:#5a3600;fill:rgba(255,255,255,.85);filter:drop-shadow(0 0 10px #fff6c8)}
-.luz.acesa .est{color:#3a2400;border-color:rgba(90,54,0,.55);background:rgba(255,255,255,.45);font-weight:700}
+.luz.acesa .est{color:#3a2400;border-color:rgba(90,54,0,.55);background:rgba(255,255,255,.45)}
 .luz.indisp{opacity:.45}
 .luz.esperando{animation:espera .9s ease-in-out infinite}
 @keyframes espera{50%{box-shadow:0 0 22px rgba(41,227,255,.6)}}
-#casaRodape{display:flex;gap:10px}
-#casaRodape button{flex:1;height:40px;border-radius:14px;border:1px solid var(--borda);background:var(--painel);color:var(--claro);font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:2px;cursor:pointer}
-#casaMsg{font-size:12px;color:var(--fraco);text-align:center;min-height:14px}
-#tela.largo #casa{left:auto;right:24px;width:46%;top:84px;bottom:110px}
-#tela.largo #casaGrade{grid-auto-rows:minmax(90px,1fr)}
-#tela.largo.casa #chip{right:52%}
-#tela.largo .luz{padding:16px 18px;border-radius:26px}
-#tela.largo .luz svg{width:38px;height:38px}
-#tela.largo .luz .nome{font-size:24px}
-#tela.largo .luz .est{font-size:12px;padding:4px 10px}
-#tela.largo.casa #falas{right:52%}
-#tela.largo.casa #confirma,#tela.largo.casa #aviso{right:52%}
-@media (min-width:600px){.luz .nome{font-size:22px}.luz svg{width:34px;height:34px}.luz .est{font-size:12px}}
+#casaRodape{flex:none;display:flex;gap:10px}
+#casaRodape button{flex:1;height:40px;border-radius:14px;border:1px solid var(--borda);background:var(--painel);color:var(--claro);font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:2px;cursor:pointer;touch-action:manipulation}
+#casaMsg{flex:none;font-size:12px;color:var(--fraco);text-align:center;min-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tela.casa #iCasa{display:none}
+#tela.grande .luz{padding:14px 16px;border-radius:24px}
+#tela.grande .luz svg{width:34px;height:34px}
+#tela.grande .luz .nome{font-size:22px}
+#tela.grande .luz .est{font-size:13px;padding:3px 10px}
+#tela.baixo header{padding-top:8px}
+#tela.baixo .bq{width:40px;height:40px}
+#tela.baixo #marca b{font-size:16px;letter-spacing:5px}
+#tela.baixo #chip{top:56px}
+#tela.baixo footer{bottom:8px;gap:6px}
+#tela.baixo #mic{width:50px;height:50px}
+#tela.baixo #cmd{height:44px}
+#tela.baixo .fala{font-size:15px;margin-bottom:6px}
+#tela.baixo .luz{padding:6px 10px;gap:2px}
+#tela.baixo .luz .nome{-webkit-line-clamp:1;white-space:nowrap;text-overflow:ellipsis;display:block}
+#tela.baixo #casa{gap:6px}
+#tela.baixo #casaRodape button{height:34px}
 @media (prefers-reduced-motion: reduce){.luz::after,.luz.esperando,#casa.on{animation:none}}
 </style>
 </head>
@@ -150,7 +159,7 @@ form{display:flex;gap:10px;align-items:center;margin:0}
 
   var $ = function (id) { return document.getElementById(id); };
   var reduz = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var dados = null, ultimoTexto = '', estadoAtual = 'standby', avisoAbre = '', modoCasa = false;
+  var dados = null, ultimoTexto = '', estadoAtual = 'standby', avisoAbre = '', modoCasa = false, nLuzes = 0;
 
   // ---------------- holograma de pontos ----------------
   var cv = $('esfera'), cx2 = cv.getContext('2d'), pts = [], N = 1100, t = 0, amp = 0, giro = 0;
@@ -159,28 +168,68 @@ form{display:flex;gap:10px;align-items:center;margin:0}
     var y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), th = ouro * i;
     pts.push([Math.cos(th) * r, y, Math.sin(th) * r, (i * 0.618034) % 1]);
   }
+  function px(el, prop, v) { el.style[prop] = v == null ? '' : Math.round(v) + 'px'; }
   function medir() {
-    // No WebView do celular vw/vh podem valer 0: o tamanho do holograma é calculado aqui, em px.
+    // No WebView do celular vw/vh podem valer 0: tudo é calculado aqui, em px, a partir do que está na tela
+    // (rodapé, aviso e quantidade de luzes), para nada ficar por cima de nada — em pé e deitado.
     var W = window.innerWidth || document.documentElement.clientWidth || screen.width || 360;
     var H = window.innerHeight || document.documentElement.clientHeight || screen.height || 640;
-    var largo = W > H * 1.15, S, CX, CY, CT = 0, FB;
-    $('tela').classList.toggle('largo', largo);
-    $('tela').classList.toggle('casa', modoCasa);
-    if (!modoCasa) { S = Math.max(160, Math.min(W * 0.86, H * 0.46)); CX = W / 2; CY = H / 2; FB = H / 2 + S * 0.33; }
-    else if (largo) { S = Math.max(150, Math.min(W * 0.4, H * 0.5)); CX = W * 0.26; CY = H * 0.5; FB = H - (CY - S * 0.3); }
-    else {
-      // Celular em pé: holograma menor e mais alto; os botões das luzes ocupam a parte de baixo.
-      S = Math.max(130, Math.min(W * 0.6, H * 0.27)); CX = W / 2; CY = 96 + S * 0.62 + Math.min(60, H * 0.05);
-      FB = H - (CY - S * 0.34); CT = CY + S / 2 + S * 0.16 + 10;
+    var largo = W > H * 1.15, baixo = largo && H < 560, grande = Math.min(W, H) >= 600;
+    var tela = $('tela');
+    tela.classList.toggle('largo', largo); tela.classList.toggle('baixo', baixo);
+    tela.classList.toggle('grande', grande); tela.classList.toggle('casa', modoCasa);
+    var rod = document.querySelector('footer'), ft = rod.getBoundingClientRect().top;
+    if (!(ft > 0)) ft = H - (baixo ? 84 : 104);
+    var av = $('aviso'), temAviso = !!av.textContent.trim();
+    var colEsq = largo && modoCasa ? W * 0.5 : W;        // deitado + casa: holograma à esquerda, luzes à direita
+    // Aviso fica logo acima do rodapé (na coluna do holograma quando deitado).
+    px(av, 'left', 16); px(av, 'right', W - colEsq + 16); px(av, 'bottom', H - ft + 2);
+    var avH = temAviso ? (av.offsetHeight || 30) + 4 : 0;
+    var topo = baixo ? 88 : 110;                          // abaixo do cabeçalho e do chip
+    var limite = ft - 6 - avH;                            // até onde o meio da tela pode ir
+    var chip = $('chip'); px(chip, 'right', W - colEsq);
+    var S, CX, CY, casaTop = limite, casa = $('casa'), conf = $('confirma');
+    var n = Math.max(1, nLuzes);
+    if (modoCasa && !largo) {
+      // Em pé: holograma em cima, luzes embaixo.
+      var cols = n === 1 ? 1 : 2, linhas = Math.ceil(n / cols), rh = grande ? 112 : 78;
+      var visiveis = Math.min(linhas, grande ? 3 : 2);
+      var casaH = 20 + visiveis * rh + (visiveis - 1) * 10 + 15 + 40 + 3 * 8;
+      casaTop = Math.max(topo + 150, limite - casaH);
+      px(casa, 'left', 16); px(casa, 'right', 16); px(casa, 'top', casaTop); px(casa, 'bottom', H - limite);
+      casa.style.setProperty('--COLS', cols); casa.style.setProperty('--RH', rh + 'px');
+      var area = casaTop - topo;
+      S = Math.max(100, Math.min(W * 0.62, area * 0.6, 380)); CX = W / 2; CY = casaTop - S * 0.68;
+    } else if (modoCasa) {
+      // Deitado: luzes na metade direita, do topo até o rodapé.
+      var cTop = baixo ? 58 : 84, cBot = ft - 8;
+      px(casa, 'left', colEsq + 8); px(casa, 'right', 16); px(casa, 'top', cTop); px(casa, 'bottom', H - cBot);
+      var alt = cBot - cTop - (baixo ? 20 + 15 + 34 + 3 * 6 : 20 + 15 + 40 + 3 * 8);
+      var colsL = n === 1 ? 1 : 2, linL = Math.ceil(n / colsL);
+      var rhL = Math.max(58, Math.min(grande ? 210 : 120, (alt - (Math.min(linL, 2) - 1) * 10) / Math.min(linL, 2)));
+      casa.style.setProperty('--COLS', colsL); casa.style.setProperty('--RH', rhL + 'px');
+      S = Math.max(90, Math.min(colEsq * 0.62, (limite - topo) * 0.78, 420)); CX = colEsq / 2;
+      CY = topo + (limite - topo) / 2 - S * 0.06;
+    } else {
+      S = Math.max(110, Math.min(W * (largo ? 0.4 : 0.86), (limite - topo) * (largo ? 0.78 : 0.62), 460)); CX = W / 2;
+      CY = topo + (limite - topo) * (largo ? 0.5 : 0.56) - (largo ? S * 0.06 : 0);
     }
+    // Falas: da linha do chip até um pouco acima do meio do holograma (somem por trás dele).
+    var falas = $('falas');
+    px(falas, 'top', topo); px(falas, 'left', 24); px(falas, 'right', W - colEsq + 24);
+    falas.style.bottom = Math.max(0, H - (CY - S * (largo ? 0.2 : 0.38))) + 'px';
+    // SIM/NÃO: logo acima das luzes (em pé) ou do aviso (deitado / sem casa).
+    px(conf, 'left', 16); px(conf, 'right', W - colEsq + 16);
+    px(conf, 'bottom', H - (modoCasa && !largo ? casaTop : limite) + 8);
     var raiz = document.documentElement.style;
     raiz.setProperty('--W', W + 'px'); raiz.setProperty('--H', H + 'px'); raiz.setProperty('--S', S + 'px');
-    raiz.setProperty('--CX', CX + 'px'); raiz.setProperty('--CY', CY + 'px'); raiz.setProperty('--FB', Math.max(0, FB) + 'px'); raiz.setProperty('--CT', CT + 'px');
-    var dpr = Math.min(window.devicePixelRatio || 1, 2.5), b = cv.getBoundingClientRect();
-    if (b.width < 10) b = { width: S, height: S };
-    cv.width = Math.max(10, Math.round(b.width * dpr)); cv.height = Math.max(10, Math.round(b.height * dpr));
+    raiz.setProperty('--CX', CX + 'px'); raiz.setProperty('--CY', CY + 'px');
+    var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    cv.width = Math.max(10, Math.round(S * dpr)); cv.height = Math.max(10, Math.round(S * dpr));
   }
   window.addEventListener('resize', medir);
+  // Ao girar o celular, o WebView às vezes só informa o tamanho novo um pouco depois.
+  window.addEventListener('orientationchange', function () { setTimeout(medir, 120); setTimeout(medir, 450); });
   function cores() {
     var s = getComputedStyle(document.documentElement);
     return [s.getPropertyValue('--ciano').trim() || '#29e3ff', s.getPropertyValue('--brilho').trim() || '#d9fdff'];
@@ -274,35 +323,56 @@ form{display:flex;gap:10px;align-items:center;margin:0}
 
   // ---------------- MODO CASA ----------------
   var LAMPADA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>';
-  var casaChave = '', esperando = {};
+  // Botões das luzes: criados uma vez e só atualizados (assim um toque nunca se perde numa troca da tela).
+  // O toque já mostra a luz no estado novo e manda "ligar" ou "desligar" (não "alternar"), então tocar de novo
+  // enquanto a casa responde não inverte nada por engano.
+  var botoesLuz = {}, pedidoLuz = {}, luzesAtuais = {};
+  function pintarLuz(b, l) {
+    var p = pedidoLuz[l.id], agora = Date.now();
+    if (p && (p.ate < agora || p.valor === l.ligado && p.visto)) { delete pedidoLuz[l.id]; p = null; }
+    var ligado = p ? p.valor : l.ligado;
+    b.classList.toggle('acesa', !!ligado);
+    b.classList.toggle('indisp', !l.ok);
+    b.classList.toggle('esperando', !!p);
+    b.disabled = !l.ok;
+    b.setAttribute('aria-pressed', ligado ? 'true' : 'false');
+    b.setAttribute('aria-label', (l.comodo || l.nome) + ': ' + (ligado ? 'ligada' : 'desligada'));
+    txt(b.querySelector('.est'), !l.ok ? 'SEM RESPOSTA' : ligado ? 'LIGADO' : 'DESLIGADO');
+    txt(b.querySelector('.nome'), l.comodo || l.nome);
+  }
+  function novoBotaoLuz(id) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'luz';
+    b.innerHTML = '<div class="topo">' + LAMPADA + '<span class="est"></span></div><div class="nome"></div>';
+    b.addEventListener('click', function () {
+      var l = luzesAtuais[id]; if (!l || !l.ok) return;
+      var atual = pedidoLuz[id] ? pedidoLuz[id].valor : l.ligado, quero = !atual;
+      pedidoLuz[id] = { valor: quero, ate: Date.now() + 9000, visto: false };
+      setTimeout(function () { if (pedidoLuz[id]) pedidoLuz[id].visto = true; }, 1500);
+      try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) {}
+      pintarLuz(b, l);
+      J.luz(id, quero ? 'ligar' : 'desligar');
+    });
+    return b;
+  }
   function casaMontar(c) {
     var lig = !!(c && c.ativo);
-    if (lig !== modoCasa) { modoCasa = lig; $('casa').classList.toggle('on', lig); medir(); }
+    var luzes = lig ? (c.luzes || []) : [];
+    var mudouTam = lig !== modoCasa || luzes.length !== nLuzes;
+    modoCasa = lig; nLuzes = luzes.length;
+    $('casa').classList.toggle('on', lig);
+    if (mudouTam) medir();
     if (!lig) return;
     txt($('casaSit'), (c.situacao && /Fora/.test(c.situacao)) ? 'FORA' : 'EM CASA');
-    var luzes = c.luzes || [];
-    luzes.forEach(function (l) { if (esperando[l.id] !== undefined && esperando[l.id] !== l.ligado) delete esperando[l.id]; });
-    var chave = JSON.stringify(luzes) + JSON.stringify(esperando);
     txt($('casaMsg'), luzes.length ? (c.estado || '') : (c.estado || 'Buscando as luzes da casa…'));
-    if (chave === casaChave) return;
-    casaChave = chave;
-    var g = $('casaGrade'); g.textContent = '';
-    luzes.forEach(function (l) {
-      var b = document.createElement('button'); b.type = 'button';
-      b.className = 'luz' + (l.ligado ? ' acesa' : '') + (l.ok ? '' : ' indisp') + (esperando[l.id] !== undefined ? ' esperando' : '');
-      b.setAttribute('aria-pressed', l.ligado ? 'true' : 'false');
-      b.setAttribute('aria-label', (l.comodo || l.nome) + ': ' + (l.ligado ? 'ligada' : 'desligada'));
-      b.innerHTML = '<div class="topo">' + LAMPADA + '<span class="est"></span></div><div class="nome"></div>';
-      b.querySelector('.est').textContent = !l.ok ? 'SEM RESPOSTA' : l.ligado ? 'LIGADO' : 'DESLIGADO';
-      b.querySelector('.nome').textContent = l.comodo || l.nome;
-      b.disabled = !l.ok;
-      b.addEventListener('click', function () {
-        esperando[l.id] = l.ligado; casaChave = '';
-        try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) {}
-        J.luz(l.id); setTimeout(atualizar, 120);
-        setTimeout(function () { delete esperando[l.id]; casaChave = ''; }, 6000);
-      });
-      g.appendChild(b);
+    var g = $('casaGrade'), vistos = {};
+    luzes.forEach(function (l, i) {
+      vistos[l.id] = 1; luzesAtuais[l.id] = l;
+      var b = botoesLuz[l.id] || (botoesLuz[l.id] = novoBotaoLuz(l.id));
+      if (g.children[i] !== b) g.insertBefore(b, g.children[i] || null);
+      pintarLuz(b, l);
+    });
+    Object.keys(botoesLuz).forEach(function (id) {
+      if (!vistos[id]) { var b = botoesLuz[id]; if (b.parentNode) b.parentNode.removeChild(b); delete botoesLuz[id]; delete luzesAtuais[id]; }
     });
   }
   $('casaTodasOn').addEventListener('click', function () { J.luzes('ligar'); });
@@ -337,7 +407,9 @@ form{display:flex;gap:10px;align-items:center;margin:0}
     txt($('iCasa'), 'CASA · ' + (casa ? casa.val : '—').toUpperCase());
     txt($('iBat'), 'BATERIA ' + ((d.telemetria && d.telemetria.bateria) || 0) + '%');
     var alerta = (d.alertas || []).filter(function (a) { return a.sev === 'warn' || a.sev === 'bad'; })[0];
+    var avisoAntes = !!$('aviso').textContent.trim();
     txt($('aviso'), alerta ? alerta.t : '');
+    if (avisoAntes !== !!(alerta && alerta.t)) medir();
     avisoAbre = alerta && alerta.abrir ? alerta.abrir : '';
     $('aviso').classList.toggle('link', !!avisoAbre);
     var dica = (d.alertas || []).filter(function (a) { return a.sev === 'info' && /Diga|Fale/.test(a.t); })[0];
@@ -366,7 +438,7 @@ form{display:flex;gap:10px;align-items:center;margin:0}
   // Só para ver o desenho fora do app (navegador comum).
   function demo() {
     var n = 0;
-    var demoLuzes = [{ id: 'l1', nome: 'Sala', comodo: 'Sala', ligado: true, ok: true }, { id: 'l2', nome: 'Cozinha', comodo: 'Cozinha', ligado: false, ok: true }, { id: 'l3', nome: 'Quarto', comodo: 'Quarto', ligado: true, ok: true }, { id: 'l4', nome: 'Quarto 2', comodo: 'Quarto 2', ligado: false, ok: true }];
+    var demoLuzes = [{ id: 'l1', nome: 'Cozinha', comodo: 'Cozinha', ligado: false, ok: true }, { id: 'l2', nome: 'Suíte', comodo: 'Suíte', ligado: true, ok: true }, { id: 'l3', nome: 'Quarto 2', comodo: 'Quarto 2', ligado: false, ok: true }, { id: 'l4', nome: 'Sala de estar', comodo: 'Sala de estar', ligado: true, ok: true }];
     return {
       estado: function () {
         n++;
@@ -374,9 +446,9 @@ form{display:flex;gap:10px;align-items:center;margin:0}
         return JSON.stringify({ tema: 'escuro', empresa: 'RMD', versao: '0.7.0', estado: e, pc: 'PC ONLINE', nivel: Math.random() * 0.6,
           linhas: [{ k: 'user', t: 'Jarvis, apaga a luz da sala.' }, { k: 'jarvis', t: 'Luz da sala apagada, senhor.' }, { k: 'user', t: 'Como está a casa?' }, { k: 'jarvis', t: 'Meu quarto e cozinha acesos. O resto apagado.' }],
           modulos: [{ id: 'computador', label: 'COMPUTADOR' }, { id: 'casa', label: 'CASA' }, { id: 'controle', label: 'CONTROLE' }, { id: 'apps', label: 'APLICATIVOS' }, { id: 'visao', label: 'VISÃO' }, { id: 'local', label: 'LOCAL' }, { id: 'atualizacoes', label: 'ATUALIZAR' }, { id: 'ajustes', label: 'AJUSTES' }],
-          subsistemas: [{ nome: 'Casa', val: '2 acesas' }], casa: { ativo: !/semcasa/.test(location.search), situacao: 'Em casa', estado: '', luzes: demoLuzes }, telemetria: { bateria: 72 }, alertas: [{ sev: 'info', t: 'Diga "Jarvis" e o pedido.' }], pendente: false });
+          subsistemas: [{ nome: 'Casa', val: '2 acesas' }], casa: { ativo: !/semcasa/.test(location.search), situacao: 'Em casa', estado: '', luzes: demoLuzes }, telemetria: { bateria: 72 }, alertas: /aviso/.test(location.search) ? [{ sev: 'warn', t: 'Controle do celular desligado: toque aqui para ligar.' }] : [{ sev: 'info', t: 'Diga "Jarvis" e o pedido.' }], pendente: false });
       },
-      luz: function (id) { demoLuzes.forEach(function (l) { if (l.id === id) l.ligado = !l.ligado; }); }, luzes: function (a) { demoLuzes.forEach(function (l) { l.ligado = a === 'ligar'; }); },
+      luz: function (id, acao) { setTimeout(function () { demoLuzes.forEach(function (l) { if (l.id === id) l.ligado = acao === 'ligar'; }); }, 1500); }, luzes: function (a) { demoLuzes.forEach(function (l) { l.ligado = a === 'ligar'; }); },
       enviar: function () {}, falar: function () {}, abrir: function () {}, confirmar: function () {}, pronto: function () {}, erro: function (t) { console.log(t); }
     };
   }
