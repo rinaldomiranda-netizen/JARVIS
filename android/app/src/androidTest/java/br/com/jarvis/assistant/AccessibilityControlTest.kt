@@ -223,9 +223,12 @@ class AccessibilityControlTest {
         assertFalse(onMain { service.tap(100f, 100f) })
         assertFalse(onMain { service.typeIntoFocusedField("teste") })
         assertTrue(onMain { service.readScreen() }.isEmpty)
+        // Pedido do dono abre a sessão sozinho; com a sessão PAUSADA, nada é executado.
+        onMain { JarvisSession.start(); JarvisSession.pause() }
         val back = TestSupport.execute(VoiceCommand.BACK)
         assertFalse(back.success)
-        assertTrue(back.message.contains("Inicie uma sessão"))
+        assertTrue(back.message.contains("pausada"))
+        TestSupport.endSession()
         // Ajuda continua disponível.
         assertTrue(TestSupport.execute(VoiceCommand.HELP).success)
         assertFalse(JarvisAccessibilityService.overlayVisible.value)
