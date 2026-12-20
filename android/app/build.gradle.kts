@@ -11,8 +11,8 @@ android {
         applicationId = "br.com.jarvis.assistant"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.7.1"
+        versionCode = 23
+        versionName = "0.7.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Endereço público do arquivo de versão (versao.json). Vem do pipeline de release;
         // vazio = atualização automática desligada nesta compilação.

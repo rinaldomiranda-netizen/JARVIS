@@ -97,7 +97,7 @@ object ControleCelular {
 
     /** Abre direto a página do "JARVIS Mobile Control" (Android 13+); nos outros, a lista de acessibilidade. */
     fun abrirServico(context: Context) {
-        val direto = if (Build.VERSION.SDK_INT >= 33) Intent(Settings.ACTION_ACCESSIBILITY_DETAILS_SETTINGS)
+        val direto = if (Build.VERSION.SDK_INT >= 33) Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
             .putExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName(context, JarvisAccessibilityService::class.java).flattenToString()) else null
         val ok = direto?.let { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess } ?: false
         if (!ok) runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
