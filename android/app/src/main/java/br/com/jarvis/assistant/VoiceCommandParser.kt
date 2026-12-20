@@ -10,6 +10,7 @@ enum class VoiceCommand {
     TAP_TEXT, TYPE_TEXT,
     MY_LOCATION, ROUTE_TO,
     CAMERA_ON, CAMERA_OFF,
+    TAKE_PHOTO, OPEN_CAMERA, RECORD_VIDEO,
     PAUSE_SESSION, RESUME_SESSION, END_SESSION,
     HELP,
     UNKNOWN
@@ -40,8 +41,9 @@ object VoiceCommandParser {
         "digitar <texto>",
         "rolar para cima · rolar para baixo",
         "onde estou · rota para <destino>",
-        "ligar câmera · desligar câmera",
-        "pausar · retomar · encerrar sessão",
+        "tirar foto · tirar selfie · abrir câmera · gravar vídeo",
+        "ligar câmera · desligar câmera (leitura de texto)",
+        "iniciar sessão · pausar · retomar · encerrar sessão",
         "ajuda"
     )
 
@@ -76,6 +78,12 @@ object VoiceCommandParser {
 
         for ((command, phrases) in phraseTable) {
             if (phrases.none { hasAny(text, it) }) continue
+            // Foto e vídeo são pedidos claros mesmo no meio da frase ("abre a câmera do celular pra tirar foto").
+            if (command == VoiceCommand.TAKE_PHOTO) {
+                val frente = listOf("selfie", "frontal", "da frente", "de frente").any { hasAny(text, it) }
+                return ParsedCommand(command, if (frente) "frente" else null, strict = true)
+            }
+            if (command == VoiceCommand.RECORD_VIDEO) return ParsedCommand(command, strict = true)
             return ParsedCommand(command, strict = isStrict(text, phrases))
         }
         return parseOpen(tokens, text)
@@ -86,8 +94,14 @@ object VoiceCommandParser {
         VoiceCommand.END_SESSION to listOf("encerrar sessao", "finalizar sessao", "parar controle", "encerrar controle", "desligar jarvis",
             "encerrar a sessao"),
         VoiceCommand.PAUSE_SESSION to listOf("pausar", "pause", "pausar sessao", "pausar controle"),
-        VoiceCommand.RESUME_SESSION to listOf("retomar", "retomar sessao", "continuar sessao", "despausar"),
+        VoiceCommand.RESUME_SESSION to listOf("retomar", "retomar sessao", "continuar sessao", "despausar", "iniciar sessao",
+            "iniciar a sessao", "comecar sessao", "ativar controle", "ligar controle", "ativar o controle", "ligar o controle"),
         VoiceCommand.HELP to listOf("ajuda", "quais comandos", "o que voce faz", "o que voce pode fazer"),
+        VoiceCommand.RECORD_VIDEO to listOf("gravar video", "gravar um video", "grava um video", "grava video", "filmar", "fazer um video",
+            "abrir a camera de video", "abrir camera de video"),
+        VoiceCommand.TAKE_PHOTO to listOf("tirar foto", "tirar uma foto", "tira foto", "tira uma foto", "tire uma foto", "tire foto",
+            "bater foto", "bater uma foto", "bate uma foto", "fotografar", "fotografe", "tirar selfie", "tirar uma selfie", "tira uma selfie",
+            "tire uma selfie", "selfie", "fazer uma foto", "foto agora"),
         VoiceCommand.CAMERA_ON to listOf("ligar camera", "ativar camera", "ligar a camera", "ativar a camera"),
         VoiceCommand.CAMERA_OFF to listOf("desligar camera", "desativar camera", "fechar camera", "desligar a camera"),
         VoiceCommand.READ_SCREEN_OCR to listOf("ocr", "reconhecer texto da tela", "capturar tela", "ler imagem da tela"),
@@ -134,7 +148,7 @@ object VoiceCommandParser {
     private fun parseOpen(tokens: List<Token>, text: String): ParsedCommand {
         val target = argumentAfter(tokens, listOf(
             "abrir o aplicativo", "abrir aplicativo", "abrir o app", "abrir app", "abrir o", "abrir a", "abrir os", "abrir as",
-            "abrir", "abra o", "abra a", "abra", "iniciar o", "iniciar a", "iniciar", "executar"
+            "abrir", "abra o", "abra a", "abra", "abre o", "abre a", "abre", "iniciar o", "iniciar a", "iniciar", "executar"
         ), keepOriginal = false) ?: run {
             // Frases antigas suportadas sem o verbo "abrir".
             val old = listOf(
@@ -155,6 +169,8 @@ object VoiceCommandParser {
             "mapas", "mapa", "navegacao" -> ParsedCommand(VoiceCommand.OPEN_MAPS)
             "navegador", "internet", "google" -> ParsedCommand(VoiceCommand.OPEN_BROWSER)
             "calculadora" -> ParsedCommand(VoiceCommand.OPEN_CALCULATOR)
+            "camera", "a camera", "camera do celular", "a camera do celular", "camera fotografica", "camera do telefone" ->
+                ParsedCommand(VoiceCommand.OPEN_CAMERA)
             else -> ParsedCommand(VoiceCommand.OPEN_APP, target, strict)
         }
     }

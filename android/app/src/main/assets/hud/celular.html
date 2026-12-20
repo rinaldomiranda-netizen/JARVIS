@@ -45,7 +45,8 @@ button.bq{cursor:pointer;padding:0}
 #confirma.on{display:flex}
 #confirma button{flex:1;height:52px;border-radius:16px;font-family:'Orbitron',sans-serif;font-size:15px;letter-spacing:3px;cursor:pointer}
 #sim{border:1px solid var(--ok);color:var(--ok);background:var(--painel)}#nao{border:1px solid var(--ruim);color:var(--ruim);background:var(--painel)}
-#aviso{position:absolute;left:16px;right:16px;bottom:118px;text-align:center;font-size:13px;letter-spacing:.5px;color:var(--alerta);z-index:4;min-height:18px}
+#aviso{position:absolute;left:16px;right:16px;bottom:118px;text-align:center;font-size:13px;letter-spacing:.5px;color:var(--alerta);z-index:4;min-height:18px;background:none;border:0;font-family:inherit;padding:6px 0}
+#aviso.link{text-decoration:underline;cursor:pointer}
 footer{position:absolute;left:16px;right:16px;bottom:16px;display:flex;flex-direction:column;gap:10px;z-index:5}
 #info{display:flex;justify-content:space-between;gap:8px;font-size:11px;letter-spacing:2px;color:var(--fraco);white-space:nowrap}
 #info span{overflow:hidden;text-overflow:ellipsis}
@@ -80,7 +81,7 @@ form{display:flex;gap:10px;align-items:center;margin:0}
   <div id="feixe" aria-hidden="true"></div><div id="base" aria-hidden="true"></div>
   <div id="holo"><canvas id="esfera" role="img" aria-label="Holograma do JARVIS"></canvas></div>
   <div id="confirma"><button id="sim" type="button">SIM</button><button id="nao" type="button">NÃO</button></div>
-  <div id="aviso" role="status"></div>
+  <button id="aviso" type="button" role="status"></button>
   <footer>
     <div id="info"><span id="iCasa">CASA</span><span id="iDica">DIGA “JARVIS”</span><span id="iBat">BATERIA</span></div>
     <form id="form" autocomplete="off">
@@ -103,7 +104,7 @@ form{display:flex;gap:10px;align-items:center;margin:0}
 
   var $ = function (id) { return document.getElementById(id); };
   var reduz = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var dados = null, ultimoTexto = '', estadoAtual = 'standby';
+  var dados = null, ultimoTexto = '', estadoAtual = 'standby', avisoAbre = '';
 
   // ---------------- holograma de pontos ----------------
   var cv = $('esfera'), cx2 = cv.getContext('2d'), pts = [], N = 1100, t = 0, amp = 0, giro = 0;
@@ -233,6 +234,8 @@ form{display:flex;gap:10px;align-items:center;margin:0}
     txt($('iBat'), 'BATERIA ' + ((d.telemetria && d.telemetria.bateria) || 0) + '%');
     var alerta = (d.alertas || []).filter(function (a) { return a.sev === 'warn' || a.sev === 'bad'; })[0];
     txt($('aviso'), alerta ? alerta.t : '');
+    avisoAbre = alerta && alerta.abrir ? alerta.abrir : '';
+    $('aviso').classList.toggle('link', !!avisoAbre);
     var dica = (d.alertas || []).filter(function (a) { return a.sev === 'info' && /Diga|Fale/.test(a.t); })[0];
     txt($('iDica'), dica && /Diga/.test(dica.t) ? 'DIGA “JARVIS”' : 'ESTOU OUVINDO');
     if (reduz.matches) desenhar();
@@ -244,6 +247,7 @@ form{display:flex;gap:10px;align-items:center;margin:0}
     if (v) { J.enviar(v); $('cmd').value = ''; $('cmd').blur(); setTimeout(atualizar, 150); }
   });
   $('mic').addEventListener('click', function () { J.falar(); });
+  $('aviso').addEventListener('click', function () { if (avisoAbre) J.abrir(avisoAbre); });
   $('sim').addEventListener('click', function () { J.confirmar(true); });
   $('nao').addEventListener('click', function () { J.confirmar(false); });
 

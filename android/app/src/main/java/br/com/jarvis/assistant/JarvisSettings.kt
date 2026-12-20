@@ -79,13 +79,20 @@ object JarvisSettings {
             voice = voice.value.removePrefix("gemini:").takeIf(GeminiVoices::isValid) ?: GeminiVoices.DEFAULT,
             title = p.getString("tratamento", "senhor") ?: "senhor",
             userName = p.getString("nome_usuario", "Rinaldo") ?: "Rinaldo",
-            allowed = allowedIds?.mapNotNull(MobileAction::byId)?.toSet() ?: MobileAction.entries.toSet()
+            allowed = allowedIds?.mapNotNull(MobileAction::byId)?.toSet()?.plus(acoesNovas(p)) ?: MobileAction.entries.toSet()
         )
         // Menus que surgiram numa versão nova aparecem ligados, mesmo para quem já tinha escolhido os seus.
         val conhecidos = p.getStringSet("menus_conhecidos", null) ?: JarvisMenu.entries.filter { it != JarvisMenu.COMPUTADOR }.map { it.id }.toSet()
         val novos = JarvisMenu.entries.filter { it.id !in conhecidos }.toSet()
         menus.value = (menuIds?.mapNotNull { id -> JarvisMenu.entries.firstOrNull { it.id == id } }?.toSet()?.plus(novos) ?: JarvisMenu.entries.toSet()) + JarvisMenu.ALWAYS
         geminiConfigured.value = SecretStore.has(context, GEMINI_SECRET)
+    }
+
+    /** Ações que surgiram numa versão nova (ex.: tirar foto) entram ligadas, mesmo para quem já escolheu as suas. */
+    private fun acoesNovas(p: android.content.SharedPreferences): Set<MobileAction> {
+        val conhecidas = p.getStringSet("acoes_conhecidas", null)
+            ?: MobileAction.entries.filter { it !in setOf(MobileAction.TIRAR_FOTO, MobileAction.ABRIR_CAMERA, MobileAction.GRAVAR_VIDEO) }.map { it.id }.toSet()
+        return MobileAction.entries.filter { it.id !in conhecidas }.toSet()
     }
 
     fun save(context: Context) {
@@ -104,6 +111,7 @@ object JarvisSettings {
             .putString("tratamento", b.title.take(30))
             .putString("nome_usuario", b.userName.take(40))
             .putStringSet("acoes", b.allowed.map { it.id }.toSet())
+            .putStringSet("acoes_conhecidas", MobileAction.entries.map { it.id }.toSet())
             .putStringSet("menus", (menus.value + JarvisMenu.ALWAYS).map { it.id }.toSet())
             .putStringSet("menus_conhecidos", JarvisMenu.entries.map { it.id }.toSet())
             .apply()

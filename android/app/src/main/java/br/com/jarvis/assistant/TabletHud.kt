@@ -150,7 +150,7 @@ class TabletBridge(private val context: Context) {
                 else -> sub("Voz", listen.label.lowercase(), "ok", 60)
             })
             .put(if (gemini) sub("Inteligência", "Gemini ativo", "ok", 100) else sub("Inteligência", "falta a chave", "warn", 15))
-            .put(if (access) sub("Controle do tablet", "acessibilidade", "ok", 100) else sub("Controle do tablet", "desligado", "off", 0))
+            .put(if (access) sub("Controle do aparelho", "acessibilidade", "ok", 100) else sub("Controle do aparelho", "desligado", "off", 0))
             .put(when (pc) {
                 PcBridge.Estado.ONLINE -> sub("Computador", "conectado", "ok", 100)
                 PcBridge.Estado.PROCURANDO -> sub("Computador", "procurando", "live", 50)
@@ -184,6 +184,7 @@ class TabletBridge(private val context: Context) {
         if (!gemini) alertas.put(JSONObject().put("sev", "warn").put("t", "Inteligência desligada: coloque a chave do Gemini em Desenvolvedor RMD."))
         JarvisSpeaker.mainVoiceProblem.value?.let { alertas.put(JSONObject().put("sev", "bad").put("t", it)) }
         update?.let { alertas.put(JSONObject().put("sev", "info").put("t", "Nova versão ${it.versionName}: toque em ATUALIZAR.")) }
+        if (!access) alertas.put(JSONObject().put("sev", "warn").put("t", "Controle do celular desligado: toque aqui para ligar.").put("abrir", "controle"))
         if (pc == PcBridge.Estado.OFFLINE) alertas.put(JSONObject().put("sev", "warn").put("t", "Computador sem resposta."))
         if (alertas.length() == 0) alertas.put(JSONObject().put("sev", "ok").put("t", "Todos os sistemas operacionais."))
         alertas.put(JSONObject().put("sev", "info").put("t", if (JarvisSettings.wakeWord.value) "Diga \"Jarvis\" e o pedido." else "Fale naturalmente; estou ouvindo."))

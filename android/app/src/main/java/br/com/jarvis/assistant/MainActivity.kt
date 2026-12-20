@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Visibility
@@ -141,7 +142,8 @@ enum class Screen(val title: String, val menu: JarvisMenu?, val icon: ImageVecto
     ATUALIZACOES("Atualizações", JarvisMenu.ATUALIZACOES, Icons.Filled.SystemUpdate),
     AJUSTES("Ajustes", JarvisMenu.AJUSTES, Icons.Filled.Settings),
     DESENVOLVEDOR("Desenvolvedor RMD", JarvisMenu.DESENVOLVEDOR, Icons.Filled.DeveloperMode),
-    DIAGNOSTICO("Diagnóstico", JarvisMenu.DIAGNOSTICO, Icons.Filled.MonitorHeart)
+    DIAGNOSTICO("Diagnóstico", JarvisMenu.DIAGNOSTICO, Icons.Filled.MonitorHeart),
+    FOTO("Câmera do JARVIS", null, Icons.Filled.PhotoCamera)
 }
 
 object JarvisNav {
@@ -285,6 +287,7 @@ private fun JarvisApp() {
                             when (screen) {
                                 Screen.INICIO -> HomeScreen(env)
                                 Screen.MENU -> MenuScreen()
+                                Screen.FOTO -> FotoScreen(env)
                                 else -> ScrollScreen(screen) {
                                     when (screen) {
                                         Screen.CONTROLE -> ControlScreen(env)

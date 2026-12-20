@@ -44,12 +44,16 @@ class CommandExecutor(context: Context) {
             onResult(result)
         }
         val alwaysAllowed = parsed.command in setOf(VoiceCommand.HELP, VoiceCommand.RESUME_SESSION, VoiceCommand.END_SESSION, VoiceCommand.UNKNOWN)
-        if (!alwaysAllowed && !JarvisSession.isActive) {
-            finish(CommandResult(false, JarvisSession.blockedReason()))
+        // Pedido feito pelo dono, falando ou digitando no JARVIS: a sessão começa sozinha.
+        // Pausada continua pausada até ele dizer "retomar" (foi ele quem pausou).
+        if (!alwaysAllowed && JarvisSession.state.value == SessionState.INACTIVE) JarvisSession.start()
+        if (!alwaysAllowed && JarvisSession.state.value == SessionState.PAUSED) {
+            finish(CommandResult(false, "A sessão está pausada. Diga \"retomar\" ou toque em Retomar."))
             return
         }
         val service = JarvisAccessibilityService.instance
-        val needsService = "Ative o serviço JARVIS Mobile Control nas configurações de acessibilidade para usar este comando."
+        if (service == null && parsed.command in ControleCelular.precisamDoServico) ControleCelular.mostrarGuia()
+        val needsService = "Para isso eu preciso do controle do celular ligado. Abri a tela Controle do celular: toque em LIGAR CONTROLE DO CELULAR e siga os passos."
 
         when (parsed.command) {
             VoiceCommand.UNKNOWN -> {
@@ -60,7 +64,8 @@ class CommandExecutor(context: Context) {
             VoiceCommand.HELP -> finish(CommandResult(true, "Comandos disponíveis: " + VoiceCommandParser.supportedPhrases.joinToString("; ") + "."))
             VoiceCommand.PAUSE_SESSION -> { JarvisSession.pause(); finish(CommandResult(true, "Sessão pausada.")) }
             VoiceCommand.RESUME_SESSION -> {
-                if (JarvisSession.state.value == SessionState.PAUSED) { JarvisSession.resume(); finish(CommandResult(true, "Sessão retomada.")) }
+                if (JarvisSession.state.value == SessionState.INACTIVE) { JarvisSession.start(); finish(CommandResult(true, "Sessão iniciada. Pode mandar, senhor.")) }
+                else if (JarvisSession.state.value == SessionState.PAUSED) { JarvisSession.resume(); finish(CommandResult(true, "Sessão retomada.")) }
                 else finish(CommandResult(false, if (JarvisSession.isActive) "A sessão já está ativa." else "Não há sessão pausada para retomar."))
             }
             VoiceCommand.END_SESSION -> { JarvisSession.end(context); finish(CommandResult(true, "Sessão encerrada. Leituras apagadas da memória.")) }
@@ -123,6 +128,17 @@ class CommandExecutor(context: Context) {
                 JarvisSession.cameraOn.value = false
                 finish(CommandResult(true, "Câmera desligada."))
             }
+            VoiceCommand.TAKE_PHOTO -> {
+                // A câmera do próprio JARVIS: abre, conta 3, 2, 1, tira a foto e salva na galeria.
+                FotoJarvis.pedir(context, frente = parsed.argument == "frente")
+                finish(CommandResult(true, if (parsed.argument == "frente") "Câmera da frente. Sorria, senhor: foto em três segundos." else "Abrindo a câmera. Foto em três segundos."))
+            }
+            VoiceCommand.OPEN_CAMERA -> {
+                val r = launch(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "Abrindo a câmera do celular.", "")
+                finish(if (r.success) r else { FotoJarvis.pedir(context, frente = false, automatica = false); CommandResult(true, "Abrindo a câmera do JARVIS.") })
+            }
+            VoiceCommand.RECORD_VIDEO -> finish(launch(Intent(android.provider.MediaStore.INTENT_ACTION_VIDEO_CAMERA),
+                "Abrindo a câmera de vídeo. Toque no botão vermelho para gravar.", "Não encontrei a câmera de vídeo neste aparelho."))
         }
     }
 

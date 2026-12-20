@@ -87,6 +87,21 @@ class VoiceCommandParserTest {
         assertEquals(VoiceCommand.HELP, cmd("ajuda"))
     }
 
+    @Test fun parsesPhotoAndCamera() {
+        // O pedido que falhou em 19/12: tem que virar foto mesmo com a frase longa.
+        val p = VoiceCommandParser.parse("Jarvis, abre a câmera do celular para tirar foto")
+        assertEquals(VoiceCommand.TAKE_PHOTO, p.command)
+        assertEquals(true, p.strict)
+        assertEquals(VoiceCommand.TAKE_PHOTO, cmd("tira uma foto"))
+        assertEquals("frente", arg("tira uma selfie"))
+        assertEquals(VoiceCommand.OPEN_CAMERA, cmd("abrir a câmera"))
+        assertEquals(VoiceCommand.OPEN_CAMERA, cmd("abre a câmera do celular"))
+        assertEquals(VoiceCommand.RECORD_VIDEO, cmd("gravar um vídeo"))
+        assertEquals(VoiceCommand.CAMERA_ON, cmd("ligar câmera"))
+        assertEquals(VoiceCommand.RESUME_SESSION, cmd("iniciar sessão"))
+        assertEquals(VoiceCommand.RESUME_SESSION, cmd("ligar o controle"))
+    }
+
     @Test fun rejectsUnknownCommand() {
         assertEquals(VoiceCommand.UNKNOWN, cmd("bom dia, como vai o tempo"))
         assertEquals(VoiceCommand.UNKNOWN, cmd("jarvis"))

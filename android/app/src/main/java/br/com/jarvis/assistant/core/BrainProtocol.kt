@@ -29,7 +29,10 @@ enum class MobileAction(val id: String, val command: String, val label: String, 
     MINHA_LOCALIZACAO("minha_localizacao", "MY_LOCATION", "Dizer minha localização"),
     ROTA("rota", "ROUTE_TO", "Abrir rota", needsArgument = true),
     CAMERA_LIGAR("camera_ligar", "CAMERA_ON", "Ligar câmera"),
-    CAMERA_DESLIGAR("camera_desligar", "CAMERA_OFF", "Desligar câmera");
+    CAMERA_DESLIGAR("camera_desligar", "CAMERA_OFF", "Desligar câmera"),
+    TIRAR_FOTO("tirar_foto", "TAKE_PHOTO", "Tirar foto"),
+    ABRIR_CAMERA("abrir_camera", "OPEN_CAMERA", "Abrir a câmera do celular"),
+    GRAVAR_VIDEO("gravar_video", "RECORD_VIDEO", "Gravar vídeo");
 
     companion object {
         fun byId(id: String?): MobileAction? = entries.firstOrNull { it.id == id }

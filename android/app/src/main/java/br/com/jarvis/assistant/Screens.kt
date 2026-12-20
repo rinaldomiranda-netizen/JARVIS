@@ -94,9 +94,14 @@ fun ControlScreen(env: JarvisEnv) {
         Text(session.label, Modifier.testTag("txt_session_state"), color = if (session == SessionState.ACTIVE) p.ok else p.warn, fontWeight = FontWeight.Bold)
         Text(JarvisSession.lastFeedback.value, Modifier.testTag("txt_feedback"), color = p.soft, style = MaterialTheme.typography.bodySmall)
         if (!serviceEnabled) {
-            Text("O serviço de acessibilidade está desativado: abra as configurações e ative \"JARVIS Mobile Control\" para liberar o controle do celular.", color = p.warn, style = MaterialTheme.typography.bodySmall)
-            BigButton("Abrir acessibilidade", "btn_open_accessibility", outlined = true) {
-                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Text("CONTROLE DO CELULAR DESLIGADO", color = p.warn, fontWeight = FontWeight.Bold)
+            BodyText("Sem ele o JARVIS não consegue voltar, ir ao início, rolar, ler a tela, tocar em botões nem digitar em outros apps. Foto, câmera, apps, rotas e a casa funcionam mesmo assim.")
+            BodyText("1. Toque em LIGAR CONTROLE DO CELULAR. Na tela que abrir, toque em \"JARVIS Mobile Control\" e ligue a chave (confirme em Permitir).")
+            BigButton("Ligar controle do celular", "btn_open_accessibility") { ControleCelular.abrirServico(context) }
+            if (ControleCelular.temConfiguracaoRestrita) {
+                BodyText("2. Se a chave estiver apagada ou aparecer \"Configuração restrita\": é uma trava do Android para apps instalados fora da Play Store. Toque em LIBERAR CONFIGURAÇÃO RESTRITA, depois nos três pontinhos (⋮) no canto de cima e em \"Permitir configurações restritas\" (pode pedir sua senha ou digital). Volte e repita o passo 1.")
+                BigButton("Liberar configuração restrita", "btn_restricted_settings", outlined = true) { ControleCelular.abrirInfoDoApp(context) }
+                BodyText("Em alguns celulares (Samsung, Xiaomi) o JARVIS fica em Acessibilidade › Aplicativos instalados (ou Serviços baixados).")
             }
         }
         ButtonColumn(listOf(
@@ -450,8 +455,9 @@ fun SettingsScreen(env: JarvisEnv) {
                 }
             }
         }
-        BigButton("Abrir acessibilidade do Android", "btn_settings_accessibility", outlined = true) {
-            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        BigButton("Ligar controle do celular (acessibilidade)", "btn_settings_accessibility", outlined = true) { ControleCelular.abrirServico(context) }
+        if (ControleCelular.temConfiguracaoRestrita) {
+            BigButton("Liberar configuração restrita", "btn_settings_restricted", outlined = true) { ControleCelular.abrirInfoDoApp(context) }
         }
     }
 
