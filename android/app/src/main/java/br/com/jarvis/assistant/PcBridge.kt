@@ -439,6 +439,26 @@ object PcBridge {
         return pr.getString("origem", null) ?: java.util.UUID.randomUUID().toString().take(12).also { pr.edit().putString("origem", it).apply() }
     }
 
+    /** Manda ao computador o registro de diagnóstico deste aparelho (escuta, conversa, voz), para achar defeitos. */
+    @Volatile private var enviandoDiag = false
+    fun enviarDiagnostico(context: Context) {
+        val app = context.applicationContext
+        if (pareamento(app) == null || enviandoDiag) return
+        val linhas = JarvisDiagnostics.novosEventos()
+        if (linhas.isEmpty()) return
+        enviandoDiag = true
+        val aparelho = (if (app.resources.configuration.smallestScreenWidthDp >= 600) "tablet" else "celular") +
+            " ${android.os.Build.MODEL} · JARVIS ${BuildConfig.VERSION_NAME}"
+        io.execute {
+            try {
+                val arr = org.json.JSONArray(); linhas.forEach { arr.put(it) }
+                val (code, _) = pedir(app, "POST", "/p/diagnostico", JSONObject().put("aparelho", aparelho).put("linhas", arr), tempo = 20_000)
+                if (code == 200) JarvisDiagnostics.marcarEnviados(linhas.size)
+            } catch (_: Exception) {
+            } finally { enviandoDiag = false }
+        }
+    }
+
     /** Manda um aviso ao proprietário pelo computador (chega no celular dele e aparece no computador). */
     fun avisarDono(context: Context, titulo: String, texto: String) {
         val app = context.applicationContext

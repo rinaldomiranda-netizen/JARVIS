@@ -160,3 +160,14 @@ def test_aviso_de_um_aparelho_vai_para_o_canal(pareado, monkeypatch):
     vazio = json.dumps({"texto": "  "}).encode()
     r = cli.post("/p/avisar", content=vazio, headers={**assinar(chave, "POST", "/p/avisar", vazio), "content-type": "application/json"})
     assert r.status_code == 422
+
+
+def test_diagnostico_dos_aparelhos_vai_para_arquivo(pareado, monkeypatch, tmp_path):
+    chave, _ = pareado
+    arq = tmp_path / "diag.txt"
+    monkeypatch.setattr(ponte, "arquivo_diagnostico", lambda: arq)
+    cli = TestClient(ponte.ponte)
+    corpo = json.dumps({"aparelho": "celular X · JARVIS 0.7.9", "linhas": ["10:00 · ouviu e vai responder: que horas são"]}).encode()
+    r = cli.post("/p/diagnostico", content=corpo, headers={**assinar(chave, "POST", "/p/diagnostico", corpo), "content-type": "application/json"})
+    assert r.status_code == 200 and r.json()["linhas"] == 1
+    assert "ouviu e vai responder" in arq.read_text(encoding="utf-8")

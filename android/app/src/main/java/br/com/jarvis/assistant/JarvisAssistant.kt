@@ -27,6 +27,13 @@ object JarvisAssistant {
 
     val lines = mutableStateListOf<Line>()
     val thinking = mutableStateOf(false)
+    /** Pensando há pouco (no máximo 40 s, para o microfone nunca ficar preso se algo falhar). */
+    private var pensandoDesde = 0L
+    fun pensandoAgora(): Boolean {
+        if (!thinking.value) { pensandoDesde = 0L; return false }
+        if (pensandoDesde == 0L) pensandoDesde = System.currentTimeMillis()
+        return System.currentTimeMillis() - pensandoDesde < 40_000
+    }
     /** Emoção da última resposta (o holograma e a voz mostram). */
     val emocao = mutableStateOf("neutro")
     private var emocaoEm = 0L
@@ -67,15 +74,31 @@ object JarvisAssistant {
     }
 
     /** Frases do microfone contínuo: só valem com a palavra "Jarvis" (se ligada nos Ajustes). */
+    /** Última fala do JARVIS: se o microfone pegar a própria voz dele, a frase é descartada. */
+    @Volatile var ultimaFala: String = ""
+    @Volatile var ultimaFalaEm = 0L
+
+    fun eco(ouvido: String): Boolean {
+        if (System.currentTimeMillis() - ultimaFalaEm > 40_000 || ultimaFala.isBlank()) return false
+        fun palavras(t: String) = br.com.jarvis.assistant.core.TextNormalizer.normalize(t).split(' ').filter { it.length > 2 }
+        val o = palavras(ouvido); if (o.size < 3) return false
+        val f = palavras(ultimaFala).toSet()
+        return o.count { it in f } >= (o.size * 0.7)
+    }
+
     fun heard(context: Context, alternatives: List<String>) {
         val first = alternatives.firstOrNull()?.trim().orEmpty()
         if (first.isEmpty()) return
-        if (pending.value != null) { handle(context, first, spoken = true); return }
+        if (eco(first)) { JarvisDiagnostics.evento("ouviu a própria voz (descartado): $first"); return }
+        if (pending.value != null) { JarvisDiagnostics.evento("ouviu (confirmação): $first"); handle(context, first, spoken = true); return }
         val withWake = alternatives.firstOrNull { WakeGate.containsWake(it) } ?: first
         when (val d = wake.hear(withWake, JarvisSettings.wakeWord.value)) {
-            is WakeGate.Decision.Run -> handle(context, d.text, spoken = true)
-            WakeGate.Decision.Attend -> say(context, "Pois não, ${title()}?", spoken = true)
-            WakeGate.Decision.Ignore -> JarvisListener.heard.value = "Ignorado (sem “Jarvis”): $first"
+            is WakeGate.Decision.Run -> { JarvisDiagnostics.evento("ouviu e vai responder: $first"); handle(context, d.text, spoken = true) }
+            WakeGate.Decision.Attend -> { JarvisDiagnostics.evento("ouviu só “Jarvis”: $first"); say(context, "Pois não, ${title()}?", spoken = true) }
+            WakeGate.Decision.Ignore -> {
+                JarvisDiagnostics.evento("ignorado, sem “Jarvis”: $first")
+                JarvisListener.heard.value = "Ignorado (sem “Jarvis”): $first"
+            }
         }
     }
 
@@ -298,6 +321,7 @@ object JarvisListener {
     fun listenNow(context: Context) {
         JarvisSpeaker.stop()
         forceAttentive = true
+        forcarAgora = true
         JarvisAssistant.wake.follow()
         if (!running) start(context) else { release(); schedule(50) }
     }
@@ -315,6 +339,25 @@ object JarvisListener {
     }
 
     private var captura: VozesDaCasa.Captura? = null
+    /** Toque no microfone: ouve mesmo se o JARVIS ainda estiver pensando na pergunta anterior. */
+    private var forcarAgora = false
+
+    /**
+     * O JARVIS vai falar: fecha o microfone na hora. Antes, a escuta que tinha aberto enquanto ele pensava
+     * continuava aberta e ouvia a própria resposta — virava uma "pergunta nova" que cortava a fala e
+     * tomava o lugar da pergunta de verdade (por isso ele ouvia e não respondia).
+     */
+    fun pausarParaFalar() {
+        if (!running) return
+        captura?.cancelar(); captura = null
+        if (recognizer != null) {
+            JarvisDiagnostics.evento("microfone fechado para o JARVIS falar")
+            release()
+        }
+        appContext?.let { MicSilencer.restore(it) }
+        state.value = State.PAUSED
+        schedule(400)
+    }
 
     private fun release() {
         captura?.cancelar(); captura = null
@@ -325,13 +368,16 @@ object JarvisListener {
     private fun listenOnce() {
         val app = appContext ?: return
         if (!running) return
-        // Não abre o microfone enquanto o JARVIS fala, nem disputa com o botão "Falar comando".
-        if (JarvisSpeaker.busy() || JarvisVoice.state.value == JarvisVoice.State.LISTENING || JarvisVoice.state.value == JarvisVoice.State.PROCESSING) {
+        // Não abre o microfone enquanto o JARVIS pensa ou fala (senão ele ouve a própria resposta),
+        // nem disputa com o botão "Falar comando". O toque no microfone fura a espera do "pensando".
+        val pensando = !forcarAgora && JarvisAssistant.pensandoAgora()
+        if (pensando || JarvisSpeaker.busy() || JarvisVoice.state.value == JarvisVoice.State.LISTENING || JarvisVoice.state.value == JarvisVoice.State.PROCESSING) {
             state.value = State.PAUSED
             MicSilencer.restore(app)
             schedule(400)
             return
         }
+        forcarAgora = false
         release()
         val sr = runCatching { SpeechRecognizer.createSpeechRecognizer(app) }.getOrNull() ?: run { state.value = State.UNAVAILABLE; return }
         recognizer = sr
@@ -369,6 +415,7 @@ object JarvisListener {
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> { stop(); heard.value = "Autorize o microfone em Ajustes para eu ouvir “Jarvis”." }
                     else -> {
                         errors++
+                        JarvisDiagnostics.evento("erro na escuta $error: " + JarvisVoice.errorMessage(error))
                         heard.value = "Escuta: " + JarvisVoice.errorMessage(error)
                         schedule((1_000L * errors).coerceAtMost(10_000))
                     }

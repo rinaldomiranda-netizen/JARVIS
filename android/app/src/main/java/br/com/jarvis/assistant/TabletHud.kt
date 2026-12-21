@@ -344,6 +344,7 @@ fun TabletHudScreen(env: JarvisEnv, pagina: String = "tablet.html") {
         var n = 0
         while (true) {
             if (n % 8 == 0) ModoCasa.verificar(context)
+            if (n % 5 == 0) PcBridge.enviarDiagnostico(context)
             if (ModoCasa.ativo.value && PcBridge.conectado(context)) PcBridge.atualizarCasa(context)
             n++
             kotlinx.coroutines.delay(8_000)

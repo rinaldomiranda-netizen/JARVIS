@@ -244,6 +244,8 @@ object JarvisSpeaker {
         if (text.isBlank()) return
         if (!force && !JarvisSettings.speakReplies.value) return
         stop()
+        JarvisAssistant.ultimaFala = text; JarvisAssistant.ultimaFalaEm = System.currentTimeMillis()
+        JarvisListener.pausarParaFalar()
         val choice = JarvisSettings.voice.value
         if (!choice.startsWith("gemini:")) {
             lastEngine.value = "Android (escolhida nos Ajustes)"
@@ -337,7 +339,8 @@ object JarvisSpeaker {
 
     private fun speakSystem(text: String) {
         val engine = tts ?: return
-        if (!ready.value) return
+        if (!ready.value) { JarvisDiagnostics.evento("voz do aparelho indisponível: ${status.value}"); return }
+        JarvisDiagnostics.evento("falando com a voz do aparelho")
         applySystemVoice()
         speaking.value = true
         engine.speak(text.take(3900), TextToSpeech.QUEUE_FLUSH, null, "jarvis-${System.currentTimeMillis()}")

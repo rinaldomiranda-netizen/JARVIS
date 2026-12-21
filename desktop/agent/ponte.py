@@ -520,6 +520,37 @@ async def p_avisar(request: Request):
 _AVISOS_RECEBIDOS: list = []
 
 
+def arquivo_diagnostico():
+    """Registro dos aparelhos fica na pasta JARVIS da Área de Trabalho (se existir), para achar defeitos."""
+    from pathlib import Path
+    for base in (Path.home() / "Desktop" / "JARVIS", Path.home() / "OneDrive" / "Desktop" / "JARVIS"):
+        if base.is_dir():
+            return base / "diagnostico_aparelhos.txt"
+    pasta = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "JARVIS" / "dados"
+    pasta.mkdir(parents=True, exist_ok=True)
+    return pasta / "diagnostico_aparelhos.txt"
+
+
+@ponte.post("/p/diagnostico")
+async def p_diagnostico(request: Request):
+    """Celular/tablet mandam o que aconteceu na escuta, na conversa e na voz (sem chaves: já vêm limpos)."""
+    corpo = await request.json()
+    aparelho = str(corpo.get("aparelho", "aparelho"))[:80]
+    linhas = [str(x)[:300] for x in (corpo.get("linhas") or [])][:200]
+    if not linhas:
+        return {"ok": True, "linhas": 0}
+    arq = arquivo_diagnostico()
+    try:
+        if arq.exists() and arq.stat().st_size > 400_000:
+            antigo = arq.read_text(encoding="utf-8", errors="replace")
+            arq.write_text(antigo[-200_000:], encoding="utf-8")
+        with arq.open("a", encoding="utf-8") as f:
+            f.write(f"\n== {aparelho}\n" + "\n".join(linhas) + "\n")
+    except OSError as e:
+        return JSONResponse({"detail": f"não gravou: {e}"}, status_code=500)
+    return {"ok": True, "linhas": len(linhas)}
+
+
 @ponte.post("/p/casa/comando")
 async def p_casa_comando(request: Request):
     corpo = await request.json()
