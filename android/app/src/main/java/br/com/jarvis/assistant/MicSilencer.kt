@@ -32,7 +32,7 @@ object MicSilencer {
         // Música ou vídeo de outro app tocando: não corta o som da pessoa (o bipe pode aparecer nesse caso).
         val midiaLivre = AudioManager.STREAM_MUSIC in mutedByUs || !runCatching { am.isMusicActive }.getOrDefault(true)
         val canais = buildList {
-            if (midiaLivre) add(AudioManager.STREAM_MUSIC)
+            // teste: sem midia
             add(AudioManager.STREAM_SYSTEM)
             add(AudioManager.STREAM_NOTIFICATION)
         }
