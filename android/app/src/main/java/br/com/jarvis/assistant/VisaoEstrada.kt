@@ -73,6 +73,13 @@ object VisaoEstrada {
             .getOrNull()?.also { detector = it; estado.value = "" }
     }
 
+    /** Carrega o modelo de reconhecimento (usado também pelos testes automáticos). */
+    fun prepararDetector(c: Context): Boolean = abrir(c) != null
+
+    /** Reconhece objetos numa imagem pronta (testes automáticos). */
+    fun reconhecer(c: Context, bmp: Bitmap): List<String> =
+        abrir(c)?.detect(BitmapImageBuilder(bmp).build())?.detections()?.mapNotNull { it.categories().firstOrNull()?.categoryName() } ?: emptyList()
+
     fun fechar() {
         runCatching { detector?.close() }; detector = null; falhou = false
         runCatching { tom?.release() }; tom = null

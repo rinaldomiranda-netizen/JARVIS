@@ -256,6 +256,12 @@ object NavegacaoGps {
 
     fun ativo() = fase.value != Fase.PARADO
 
+    /** Só para os testes automáticos: entra direto na navegação com uma rota pronta. */
+    internal fun navegarParaTeste(r: Rota, alvo: Lugar) {
+        rota.value = r; acumulado = Navegacao.acumulado(r); destino.value = alvo; pedido.value = alvo.nome
+        fase.value = Fase.NAVEGANDO; mensagem.value = ""; falados.clear(); manobraFalada = null
+    }
+
     /** Frases ditas com a tela do GPS aberta: escolha da opção e "encerrar rota". */
     fun interceptar(c: Context, texto: String, spoken: Boolean): Boolean {
         if (!ativo()) return false
