@@ -6,8 +6,12 @@ import android.os.Handler
 import android.os.Looper
 
 /**
- * Abafa somente o bipe do canal de sistema enquanto o reconhecimento está aberto.
- * Não altera volume de notificações, chamadas, música ou vídeos.
+ * Abafa o "plim" do reconhecimento de voz enquanto a escuta contínua está aberta.
+ *
+ * Antes só o canal de sistema era abafado, mas no celular esse canal é o mesmo da campainha
+ * (o Android não deixa mudar sem acesso ao "Não perturbe") e o bipe do Google toca pelo canal
+ * de mídia — por isso o plim continuava. Agora abafa também a mídia (onde o bipe toca), mas só
+ * se nenhuma música/vídeo estiver tocando, e devolve tudo antes de o JARVIS falar e ao sair da tela.
  */
 object MicSilencer {
     private const val PREFS = "jarvis_som"
@@ -25,11 +29,19 @@ object MicSilencer {
         appContext = app
         main.removeCallbacks(restoreTask)
         val am = audio(app) ?: return
-        val stream = AudioManager.STREAM_SYSTEM
-        if (stream !in mutedByUs && !runCatching { am.isStreamMute(stream) }.getOrDefault(true)) {
+        // Música ou vídeo de outro app tocando: não corta o som da pessoa (o bipe pode aparecer nesse caso).
+        val midiaLivre = AudioManager.STREAM_MUSIC in mutedByUs || !runCatching { am.isMusicActive }.getOrDefault(true)
+        val canais = buildList {
+            if (midiaLivre) add(AudioManager.STREAM_MUSIC)
+            add(AudioManager.STREAM_SYSTEM)
+            add(AudioManager.STREAM_NOTIFICATION)
+        }
+        for (stream in canais) {
+            if (stream in mutedByUs || runCatching { am.isStreamMute(stream) }.getOrDefault(true)) continue
+            // Canal ligado à campainha pode recusar (exige "Não perturbe"): ignora e segue com os outros.
             runCatching {
                 am.adjustStreamVolume(stream, AudioManager.ADJUST_MUTE, 0)
-                mutedByUs += stream
+                mutedByUs += stream   // anotado sempre que aceito: devolver um canal que não abafou não faz mal
             }
         }
         save(app)
