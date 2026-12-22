@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -84,7 +86,7 @@ val baixarModeloVisao = tasks.register("baixarModeloVisao") {
         var ultimoErro: Exception? = null
         for (url in enderecos) {
             try {
-                java.net.URI(url).toURL().openStream().use { entrada -> arquivo.outputStream().use { entrada.copyTo(it) } }
+                URI(url).toURL().openStream().use { entrada -> arquivo.outputStream().use { entrada.copyTo(it) } }
                 if (arquivo.length() > 1_000_000) { println("Modelo da câmera baixado: $url (${arquivo.length()} bytes)"); return@doLast }
             } catch (e: Exception) { ultimoErro = e }
         }
