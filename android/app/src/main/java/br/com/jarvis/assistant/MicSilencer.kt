@@ -34,7 +34,7 @@ object MicSilencer {
         val canais = buildList {
             if (midiaLivre) add(AudioManager.STREAM_MUSIC)
             add(AudioManager.STREAM_SYSTEM)
-            add(AudioManager.STREAM_NOTIFICATION)
+            // teste: sem notificacao
         }
         for (stream in canais) {
             if (stream in mutedByUs || runCatching { am.isStreamMute(stream) }.getOrDefault(true)) continue
