@@ -2,6 +2,7 @@ package br.com.jarvis.assistant
 
 import android.content.Context
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 
@@ -25,10 +26,18 @@ object MicSilencer {
     private fun audio(context: Context) =
         context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
+    // Emulador de testes (sem placa de som): mexer no volume de mídia derruba o emulador do GitHub.
+    // Num aparelho de verdade isso não acontece; no emulador não há plim para abafar.
+    private val emulador: Boolean by lazy {
+        Build.HARDWARE in setOf("goldfish", "ranchu") || Build.FINGERPRINT.startsWith("generic") ||
+            Build.FINGERPRINT.contains("emulator") || Build.PRODUCT.contains("sdk")
+    }
+
     fun mute(context: Context) {
         val app = context.applicationContext
         appContext = app
         main.removeCallbacks(restoreTask)
+        if (emulador) return
         val am = audio(app) ?: return
         // Música ou vídeo de outro app tocando: não corta o som da pessoa (o bipe pode aparecer nesse caso).
         val midiaLivre = AudioManager.STREAM_MUSIC in mutedByUs || !runCatching { am.isMusicActive }.getOrDefault(true)
