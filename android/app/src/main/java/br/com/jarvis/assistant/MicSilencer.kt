@@ -12,6 +12,7 @@ import android.os.Looper
  * (o Android não deixa mudar sem acesso ao "Não perturbe") e o bipe do Google toca pelo canal
  * de mídia — por isso o plim continuava. Agora abafa também a mídia (onde o bipe toca), mas só
  * se nenhuma música/vídeo estiver tocando, e devolve tudo antes de o JARVIS falar e ao sair da tela.
+ * Não mexe no canal de notificações/campainha: no celular ele pode virar o modo silencioso.
  */
 object MicSilencer {
     private const val PREFS = "jarvis_som"
@@ -34,7 +35,6 @@ object MicSilencer {
         val canais = buildList {
             if (midiaLivre) add(AudioManager.STREAM_MUSIC)
             add(AudioManager.STREAM_SYSTEM)
-            add(AudioManager.STREAM_NOTIFICATION)
         }
         for (stream in canais) {
             if (stream in mutedByUs || runCatching { am.isStreamMute(stream) }.getOrDefault(true)) continue
