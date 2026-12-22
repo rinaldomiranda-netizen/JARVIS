@@ -119,7 +119,8 @@ class CommandExecutor(context: Context) {
                 JarvisSession.record("Localização: ${status.kind.label}", status.hasPosition)
                 finish(CommandResult(status.hasPosition, status.message))
             }
-            VoiceCommand.ROUTE_TO -> finish(openRoute(parsed.argument.orEmpty()))
+            VoiceCommand.ROUTE_TO -> finish(parsed.argument.orEmpty().takeIf { it.isNotBlank() }
+                ?.let { d -> NavegacaoGps.iniciar(context, d)?.let { CommandResult(true, it) } } ?: openRoute(parsed.argument.orEmpty()))
             VoiceCommand.CAMERA_ON -> {
                 JarvisSession.cameraOn.value = true
                 finish(CommandResult(true, "Câmera solicitada. A prévia aparece na tela do JARVIS enquanto ele estiver aberto."))

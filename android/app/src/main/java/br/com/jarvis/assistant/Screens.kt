@@ -607,6 +607,38 @@ fun DeveloperScreen(env: JarvisEnv) {
         BodyText("A chave fica cifrada no aparelho e nunca volta para a tela.")
     }
 
+    SectionLabel("GPS REALÍSTICO (OPENROUTESERVICE)")
+    JCard {
+        var orsKey by remember { mutableStateOf("") }
+        var orsMsg by remember { mutableStateOf("") }
+        LaunchedEffect(Unit) { NavegacaoGps.carregar(context) }
+        val orsOk = NavegacaoGps.chaveConfigurada.value
+        Text(if (orsOk) "✓ Chave do GPS guardada com proteção do Android" else "Nenhuma chave do GPS guardada",
+            Modifier.testTag("txt_ors_state"), color = if (orsOk) p.ok else p.warn, fontWeight = FontWeight.Bold)
+        OutlinedTextField(
+            orsKey, { orsKey = it.trim().take(400) }, Modifier.fillMaxWidth().testTag("input_ors_key"),
+            label = { Text(if (orsOk) "Nova chave do OpenRouteService" else "Chave do OpenRouteService") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+        )
+        BigButton("Guardar chave do GPS", "btn_ors_save", enabled = orsKey.isNotEmpty()) {
+            orsMsg = NavegacaoGps.guardarChave(context, orsKey)?.let { "✕ $it" } ?: "✓ Chave guardada. Diga: Jarvis, me leva para…"
+            orsKey = ""
+        }
+        if (orsOk) {
+            BigButton("Testar GPS agora", "btn_ors_test", outlined = true) { orsMsg = "Testando…"; NavegacaoGps.testar(context) { orsMsg = it } }
+            BigButton("Apagar chave do GPS", "btn_ors_delete", outlined = true) {
+                NavegacaoGps.apagarChave(context); orsMsg = "Chave apagada. As rotas voltam a abrir no Google Maps."
+            }
+        }
+        if (orsMsg.isNotEmpty()) Text(orsMsg, Modifier.testTag("txt_ors_message"), color = if (orsMsg.startsWith("✕")) p.bad else p.soft, style = MaterialTheme.typography.bodySmall)
+        Text("Como criar a chave (grátis, 2.000 rotas por dia):", color = p.text, style = MaterialTheme.typography.labelLarge)
+        BodyText("1. Abra account.heigit.org/signup (pode ser no navegador do celular) e crie a conta.")
+        BodyText("2. Confirme o e-mail, entre no painel e crie um token no plano Standard (gratuito).")
+        BodyText("3. Copie o token, cole no campo acima e toque em Guardar chave do GPS.")
+        BodyText("Com a chave, “Jarvis, me leva para…” abre o GPS com a câmera e a seta na pista. Sem ela, a rota abre no Google Maps.")
+    }
+
     SectionLabel("MODELO DE IA")
     JCard {
         BrainConfig.MODELS.forEach { m ->

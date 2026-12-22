@@ -147,6 +147,9 @@ object JarvisAssistant {
             }
         }
 
+        // GPS aberto: "primeiro", "segundo", "encerrar rota", "quanto falta".
+        if (NavegacaoGps.interceptar(app, text, spoken)) { wake.follow(); return }
+
         // Confirmação pedida pelo computador ("sim"/"não").
         if (PcBridge.confirmar.value != null) {
             confirmationAnswer(text)?.let { sim ->
