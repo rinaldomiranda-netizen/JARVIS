@@ -82,11 +82,11 @@ import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val CIANO = Color(0xFF00E5FF)
-private val CIANO_CLARO = Color(0xFF7FF6FF)
-private val FUNDO = Color(0xE6041624)
-private val TEXTO = Color(0xFFE8FBFF)
-private val SUAVE = Color(0xFF9FE3EE)
+internal val CIANO = Color(0xFF00E5FF)
+internal val CIANO_CLARO = Color(0xFF7FF6FF)
+internal val FUNDO = Color(0xE6041624)
+internal val TEXTO = Color(0xFFE8FBFF)
+internal val SUAVE = Color(0xFF9FE3EE)
 
 /** Tela do GPS realístico: câmera de trás em tela cheia com a seta desenhada sobre a pista. */
 class NavegacaoActivity : ComponentActivity() {
@@ -108,6 +108,7 @@ class NavegacaoActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         atual = WeakReference(this)
+        org.maplibre.android.MapLibre.getInstance(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         val faltam = listOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -126,6 +127,7 @@ class NavegacaoActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         iniciarGps()
+        SensorRumo.iniciar(this)
         // A escuta do JARVIS continua com o GPS aberto ("Jarvis, encerrar rota", "primeiro", "quanto falta").
         if (JarvisSettings.continuousListening.value) JarvisListener.start(this)
     }
@@ -133,12 +135,14 @@ class NavegacaoActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         runCatching { gps.removeLocationUpdates(callback) }
+        SensorRumo.parar()
         JarvisListener.stop()
     }
 
     override fun onDestroy() {
         super.onDestroy()
         if (atual?.get() === this) atual = null
+        if (isFinishing) VisaoEstrada.fechar()
         if (isFinishing && NavegacaoGps.ativo()) NavegacaoGps.encerrar(this)
     }
 }
@@ -223,131 +227,7 @@ private fun Holograma(modifier: Modifier) {
 // ---------------- dirigindo: câmera + seta na pista ----------------
 
 @Composable
-private fun Dirigindo(onEncerrar: () -> Unit) {
-    val pr = NavegacaoGps.progresso.value
-    val m = pr?.proxima
-    val chegou = NavegacaoGps.fase.value == NavegacaoGps.Fase.CHEGOU
-    Box(Modifier.fillMaxSize()) {
-        Camera(Modifier.fillMaxSize())
-        Box(Modifier.fillMaxWidth().height(230.dp).background(Brush.verticalGradient(listOf(Color(0xDD020A14), Color(0x00020A14)))))
-        if (m != null && pr != null && !chegou) SetaNaPista(Modifier.fillMaxSize(), Navegacao.seta(m.tipo), pr.ateManobra)
-
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
-            CartaoManobra(m, pr?.ateManobra ?: 0.0, chegou)
-            pr?.depois?.let { d ->
-                Text("Depois: ${Navegacao.titulo(d).replaceFirstChar { it.lowercase() }}${d.rua.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""}",
-                    Modifier.padding(top = 8.dp).clip(RoundedCornerShape(50)).background(Color(0x99041624))
-                        .border(1.dp, CIANO.copy(alpha = .35f), RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp),
-                    color = Color(0xFFBDF6FF), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (NavegacaoGps.mensagem.value.isNotBlank()) Text(NavegacaoGps.mensagem.value, Modifier.padding(top = 8.dp), color = Color(0xFFFFE08A), fontSize = 14.sp)
-            Spacer(Modifier.weight(1f))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Minimapa(Modifier.size(96.dp))
-                Velocimetro(NavegacaoGps.velocidadeKmh.value)
-            }
-            Spacer(Modifier.height(12.dp))
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xEE020A14)).padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val chegada = SimpleDateFormat("HH:mm", Locale("pt", "BR")).format(Date(System.currentTimeMillis() + ((pr?.tempoRestante ?: 0.0) * 1000).toLong()))
-                    Info(Modifier.weight(1f), Navegacao.textoTempo(pr?.tempoRestante ?: 0.0), "tempo")
-                    Info(Modifier.weight(1f), Navegacao.textoDistancia(pr?.restante ?: 0.0).replace("agora", "0 m"), "falta")
-                    Info(Modifier.weight(1f), chegada, "chegada")
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text(NavegacaoGps.destino.value?.nome ?: "", color = Color(0xFFCFEFF5), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("\"Jarvis, encerrar rota\"", color = CIANO_CLARO, fontSize = 14.sp)
-                    }
-                    Botao(if (chegou) "Fechar" else "Encerrar", Color(0xFFFF5A6E), "nav_encerrar", onEncerrar)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Camera(modifier: Modifier) {
-    val context = LocalContext.current
-    val dono = LocalLifecycleOwner.current
-    val temCamera = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-    if (!temCamera) {
-        Box(modifier.background(Color(0xFF0A0F16)), contentAlignment = Alignment.Center) {
-            Text("Sem permissão da câmera: a seta aparece sem a imagem da rua.", Modifier.padding(32.dp), color = SUAVE, textAlign = TextAlign.Center)
-        }
-        return
-    }
-    val vista = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER; implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
-    AndroidView({ vista }, modifier.testTag("nav_camera"))
-    DisposableEffect(dono) {
-        var provedor: ProcessCameraProvider? = null
-        var fim = false
-        val futuro = ProcessCameraProvider.getInstance(context)
-        futuro.addListener({
-            if (fim) return@addListener
-            runCatching {
-                val p = futuro.get(); provedor = p
-                val prev = Preview.Builder().build().also { it.surfaceProvider = vista.surfaceProvider }
-                p.unbindAll(); p.bindToLifecycle(dono, CameraSelector.DEFAULT_BACK_CAMERA, prev)
-            }
-        }, ContextCompat.getMainExecutor(context))
-        onDispose { fim = true; runCatching { provedor?.unbindAll() } }
-    }
-}
-
-/**
- * Seta "deitada" na faixa: começa embaixo, no meio da pista, sobe em perspectiva e dobra para o lado da manobra.
- * Quanto mais perto da manobra, mais cedo (mais embaixo na tela) a seta dobra.
- */
-@Composable
-private fun SetaNaPista(modifier: Modifier, seta: Seta, ateManobra: Double) {
-    val t = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) { while (true) withFrameNanos { t.floatValue = ((it / 1_000_000L) % 1400L) / 1400f } }
-    val curva = Navegacao.curva(seta).toFloat()
-    // 0 = longe (dobra perto do horizonte), 1 = em cima (dobra logo à frente)
-    val perto = (1f - (ateManobra.toFloat() / 250f)).coerceIn(0f, 1f)
-    Canvas(modifier.semantics { contentDescription = "Seta: ${seta.name.lowercase().replace('_', ' ')}" }) {
-        val w = size.width; val h = size.height
-        val base = Offset(w * .56f, h * 1.0f)
-        val horizonte = h * .42f
-        val dobraY = horizonte + (h * .5f - horizonte) * perto + 40f
-        val dobra = Offset(w * .55f, dobraY)
-        val fimX = (w * .55f + curva * w * .42f).coerceIn(w * .05f, w * .95f)
-        val fim = Offset(fimX, dobraY - h * .07f * (1f - kotlin.math.abs(curva) * .5f))
-        val caminho = Path().apply {
-            moveTo(base.x, base.y)
-            quadraticTo(w * .55f, (base.y + dobra.y) / 2, dobra.x, dobra.y)
-            quadraticTo(dobra.x + (fim.x - dobra.x) * .3f, fim.y, fim.x, fim.y)
-        }
-        drawPath(caminho, Brush.verticalGradient(listOf(CIANO.copy(alpha = .15f), CIANO.copy(alpha = .55f)), startY = horizonte, endY = h),
-            style = Stroke(width = w * .13f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        // divisas pulsando ao longo do caminho, menores perto do horizonte
-        val medida = android.graphics.PathMeasure(caminho.asAndroidPath(), false)
-        val comp = medida.length
-        val pos = FloatArray(2); val tan = FloatArray(2)
-        for (i in 0 until 6) {
-            val f = ((i + t.floatValue) / 6f).coerceIn(0f, 1f)
-            medida.getPosTan(comp * (1f - f), pos, tan)
-            val escala = (0.35f + 0.65f * ((pos[1] - horizonte) / (h - horizonte)).coerceIn(0f, 1f))
-            val ang = Math.toDegrees(kotlin.math.atan2(tan[1].toDouble(), tan[0].toDouble())).toFloat() + 180f
-            chevron(Offset(pos[0], pos[1]), w * .09f * escala, ang, alpha = .5f + .5f * (1f - f))
-        }
-    }
-}
-
-private fun DrawScope.chevron(c: Offset, tam: Float, anguloGraus: Float, alpha: Float) {
-    rotate(anguloGraus + 90f, c) {
-        val p = Path().apply {
-            moveTo(c.x - tam, c.y + tam * .55f); lineTo(c.x, c.y - tam * .55f); lineTo(c.x + tam, c.y + tam * .55f)
-        }
-        drawPath(p, CIANO.copy(alpha = alpha * .35f), style = Stroke(tam * .6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawPath(p, CIANO.copy(alpha = alpha), style = Stroke(tam * .32f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
-}
-
-@Composable
-private fun CartaoManobra(m: Manobra?, ate: Double, chegou: Boolean) {
+internal fun CartaoManobra(m: Manobra?, ate: Double, chegou: Boolean) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xB8041624))
         .border(1.dp, CIANO.copy(alpha = .55f), RoundedCornerShape(20.dp)).padding(14.dp).testTag("nav_manobra"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -365,7 +245,7 @@ private fun CartaoManobra(m: Manobra?, ate: Double, chegou: Boolean) {
 }
 
 @Composable
-private fun IconeSeta(seta: Seta, modifier: Modifier) {
+internal fun IconeSeta(seta: Seta, modifier: Modifier) {
     Canvas(modifier) {
         val w = size.width; val h = size.height; val cor = Color(0xFF02121C); val s = Stroke(w * .12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         val curva = Navegacao.curva(seta).toFloat()
@@ -390,7 +270,7 @@ private fun IconeSeta(seta: Seta, modifier: Modifier) {
 }
 
 @Composable
-private fun Velocimetro(kmh: Int) {
+internal fun Velocimetro(kmh: Int) {
     Box(Modifier.size(96.dp).clip(CircleShape).background(Color(0xEB041624)).border(2.dp, CIANO, CircleShape).testTag("nav_velocidade"),
         contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -402,10 +282,12 @@ private fun Velocimetro(kmh: Int) {
 
 /** Mapinha com a rota à frente, girado para o lado em que o carro anda. */
 @Composable
-private fun Minimapa(modifier: Modifier) {
+internal fun Minimapa(modifier: Modifier) {
     val rota = NavegacaoGps.rota.value ?: return
     val aqui = NavegacaoGps.posicao.value ?: return
-    val rumo = NavegacaoGps.rumoCarro.value
+    val acc = NavegacaoGps.acumuladoAtual()
+    val s = NavegacaoGps.percorridoAgora()
+    val rumo = if (acc != null && s != null) br.com.jarvis.assistant.core.ArGeo.rumoSuave(rota, acc, s, 20.0) else NavegacaoGps.rumoCarro.value
     Canvas(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF06131F)).border(1.dp, CIANO.copy(alpha = .55f), RoundedCornerShape(18.dp))
         .semantics { contentDescription = "Mapinha da rota" }) {
         val escala = size.width / 700f   // ~700 m de largura
@@ -427,7 +309,7 @@ private fun Minimapa(modifier: Modifier) {
 }
 
 @Composable
-private fun Info(modifier: Modifier, valor: String, rotulo: String) {
+internal fun Info(modifier: Modifier, valor: String, rotulo: String) {
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xCC041624)).border(1.dp, CIANO.copy(alpha = .3f), RoundedCornerShape(14.dp))
         .padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(valor, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 19.sp, maxLines = 1)
@@ -436,7 +318,7 @@ private fun Info(modifier: Modifier, valor: String, rotulo: String) {
 }
 
 @Composable
-private fun Botao(texto: String, cor: Color, tag: String, onClick: () -> Unit) {
+internal fun Botao(texto: String, cor: Color, tag: String, onClick: () -> Unit) {
     Text(texto, Modifier.clip(RoundedCornerShape(14.dp)).background(cor.copy(alpha = .2f)).border(1.dp, cor, RoundedCornerShape(14.dp))
         .clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 13.dp).testTag(tag), color = Color(0xFFFFD0D6), fontWeight = FontWeight.Bold, fontSize = 16.sp)
 }

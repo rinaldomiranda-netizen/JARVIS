@@ -42,7 +42,8 @@ data class Progresso(
     val restante: Double,            // metros até o destino
     val tempoRestante: Double,       // segundos até o destino (proporcional ao tempo do serviço)
     val chegou: Boolean,
-    val foraDaRota: Boolean
+    val foraDaRota: Boolean,
+    val percorrido: Double = 0.0     // metros já andados na rota (onde o carro está na linha)
 )
 
 object Navegacao {
@@ -165,7 +166,8 @@ object Navegacao {
             restante = restante,
             tempoRestante = tempo,
             chegou = restante < CHEGADA_M || distancia(pos, rota.pontos.last()) < CHEGADA_M,
-            foraDaRota = nr.distancia > FORA_DA_ROTA_M
+            foraDaRota = nr.distancia > FORA_DA_ROTA_M,
+            percorrido = nr.percorrido
         )
     }
 

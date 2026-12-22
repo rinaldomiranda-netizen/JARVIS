@@ -50,6 +50,9 @@ android {
     }
     // Tela do tablet: usa os mesmos arquivos de desenho do JARVIS do computador (desktop/agent/ui).
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/hud-assets").get().asFile)
+    // Modelo de reconhecimento da câmera do GPS (baixado na compilação, não fica no repositório).
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/modelos").get().asFile)
+    androidResources { noCompress += "tflite" }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -64,7 +67,32 @@ val copiarVisualDoComputador = tasks.register<Sync>("copiarVisualDoComputador") 
     }
     into(layout.buildDirectory.dir("generated/hud-assets/hud/ui"))
 }
-tasks.named("preBuild") { dependsOn(copiarVisualDoComputador) }
+// Modelo EfficientDet-Lite0 (COCO: pessoas, animais, ciclistas, veículos, semáforos, placa de PARE),
+// publicado pelo Google para o MediaPipe. Licença Apache 2.0.
+val baixarModeloVisao = tasks.register("baixarModeloVisao") {
+    val destino = layout.buildDirectory.file("generated/modelos/visao/efficientdet_lite0.tflite")
+    outputs.file(destino)
+    doLast {
+        val arquivo = destino.get().asFile
+        if (arquivo.exists() && arquivo.length() > 1_000_000) return@doLast
+        arquivo.parentFile.mkdirs()
+        val enderecos = listOf(
+            "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/latest/efficientdet_lite0.tflite",
+            "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite",
+            "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float32/1/efficientdet_lite0.tflite"
+        )
+        var ultimoErro: Exception? = null
+        for (url in enderecos) {
+            try {
+                java.net.URI(url).toURL().openStream().use { entrada -> arquivo.outputStream().use { entrada.copyTo(it) } }
+                if (arquivo.length() > 1_000_000) { println("Modelo da câmera baixado: $url (${arquivo.length()} bytes)"); return@doLast }
+            } catch (e: Exception) { ultimoErro = e }
+        }
+        arquivo.delete()
+        throw GradleException("Não consegui baixar o modelo da câmera do GPS", ultimoErro)
+    }
+}
+tasks.named("preBuild") { dependsOn(copiarVisualDoComputador, baixarModeloVisao) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.10.00")
@@ -78,6 +106,9 @@ dependencies {
     implementation("androidx.camera:camera-view:1.5.2")
     implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // GPS: mapa de navegação gratuito (MapLibre) e reconhecimento de objetos na câmera (MediaPipe)
+    implementation("org.maplibre.gl:android-sdk:13.8.0")
+    implementation("com.google.mediapipe:tasks-vision:0.10.+")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("androidx.work:work-runtime-ktx:2.10.3")
     implementation("androidx.webkit:webkit:1.14.0")

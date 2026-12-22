@@ -39,6 +39,23 @@ object NavegacaoGps {
     val rumoCarro = mutableStateOf(0.0)
     val velocidadeKmh = mutableStateOf(0)
     val chaveConfigurada = mutableStateOf(false)
+    /** Modo da tela: mapa (padrão) ou câmera com a faixa na pista. */
+    val modoCamera = mutableStateOf(false)
+
+    // Última posição na rota (para prever onde o carro está entre uma leitura do GPS e outra).
+    @Volatile private var sFix = 0.0
+    @Volatile private var tFix = 0L
+    @Volatile private var velFix = 0.0
+    @Volatile private var naLinha = false
+
+    fun acumuladoAtual(): DoubleArray? = acumulado
+
+    /** Metros andados na rota agora, previstos pela velocidade desde a última leitura do GPS. */
+    fun percorridoAgora(agora: Long = System.currentTimeMillis()): Double? {
+        if (!naLinha || rota.value == null) return null
+        val dt = ((agora - tFix) / 1000.0).coerceIn(0.0, 2.5)
+        return sFix + velFix * dt
+    }
 
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -81,7 +98,7 @@ object NavegacaoGps {
             val r = runCatching {
                 buscarLugares(k, "Aracaju", null, 1).isNotEmpty()
             }
-            main.post { pronto(r.fold({ if (it) "✓ Chave funcionando. O GPS está pronto." else "✕ A chave respondeu, mas sem resultado." }, { "✕ " + (it.message ?: "Falha ao testar.") })) }
+            main.post { pronto(r.fold({ if (it) "✓ Chave funcionando. O GPS está pronto." else "✕ A chave respondeu, mas sem resultado." }, { "✕ " + traduzir(it, "Falha ao testar.") })) }
         }
     }
 
@@ -95,14 +112,15 @@ object NavegacaoGps {
             }
             return ler(conn)
         }
+        fun get2(url: String) = comNovaTentativa { get(url) }
         val foco = aqui?.let { "&lat=${it.lat}&lon=${it.lon}" } ?: ""
         val photon = runCatching {
-            Navegacao.lerLugares(get("$BASE/photon/v1/api?api_key=${enc(k)}&q=${enc(texto)}&countrycode=BR&lang=default&limit=${limite + 2}$foco"), aqui)
+            Navegacao.lerLugares(get2("$BASE/photon/v1/api?api_key=${enc(k)}&q=${enc(texto)}&countrycode=BR&lang=default&limit=${limite + 2}$foco"), aqui)
         }
         photon.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
         val focoP = aqui?.let { "&focus.point.lat=${it.lat}&focus.point.lon=${it.lon}" } ?: ""
         val pelias = runCatching {
-            Navegacao.lerLugares(get("$BASE/pelias/v1/search?api_key=${enc(k)}&text=${enc(texto)}&boundary.country=BR&size=$limite$focoP"), aqui)
+            Navegacao.lerLugares(get2("$BASE/pelias/v1/search?api_key=${enc(k)}&text=${enc(texto)}&boundary.country=BR&size=$limite$focoP"), aqui)
         }
         return pelias.getOrElse { e -> photon.exceptionOrNull()?.let { throw it } ?: throw e }
     }
@@ -133,7 +151,7 @@ object NavegacaoGps {
                                 JarvisSpeaker.speak(app, mensagem.value + " Diga primeiro, segundo, ou toque na opção.")
                             }
                         }
-                    }.onFailure { erro(app, it.message ?: "Falha ao procurar o lugar.") }
+                    }.onFailure { erro(app, traduzir(it, "Falha ao procurar o lugar.")) }
                 }
             }
         }
@@ -155,7 +173,7 @@ object NavegacaoGps {
             val de = posicao.value ?: if (st.hasPosition) Ponto(st.latitude!!, st.longitude!!) else null
             if (de == null) return@request erro(app, "Sem sinal de GPS. Ligue a localização e tente de novo.")
             worker.execute {
-                val r = runCatching {
+                val r = runCatching { comNovaTentativa {
                     val conn = (URL(ROTAS).openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"; doOutput = true; connectTimeout = 10000; readTimeout = 20000
                         setRequestProperty("Authorization", k); setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -164,7 +182,7 @@ object NavegacaoGps {
                     val corpo = """{"coordinates":[[${de.lon},${de.lat}],[${alvo.ponto.lon},${alvo.ponto.lat}]],"language":"pt","instructions":true,"units":"m"}"""
                     conn.outputStream.use { it.write(corpo.toByteArray()) }
                     Navegacao.lerRota(ler(conn))
-                }
+                } }
                 main.post {
                     r.onSuccess { nova ->
                         rota.value = nova; acumulado = Navegacao.acumulado(nova); trechoAtual = 0
@@ -173,7 +191,7 @@ object NavegacaoGps {
                         atualizar(app, de, null, null)
                         if (falar) JarvisSpeaker.speak(app, "Rota para ${alvo.nome}: ${Navegacao.textoDistancia(nova.distancia)}, cerca de ${Navegacao.textoTempo(nova.duracao)}. Vamos lá.")
                         else JarvisSpeaker.speak(app, "Recalculando. Nova rota pronta.")
-                    }.onFailure { erro(app, it.message ?: "Falha ao calcular o caminho.") }
+                    }.onFailure { erro(app, traduzir(it, "Falha ao calcular o caminho.")) }
                 }
             }
         }
@@ -188,6 +206,12 @@ object NavegacaoGps {
         val acc = acumulado ?: Navegacao.acumulado(r).also { acumulado = it }
         val pr = Navegacao.progresso(r, p, acc, (trechoAtual - 3).coerceAtLeast(0))
         progresso.value = pr
+        sFix = pr.percorrido; tFix = System.currentTimeMillis(); velFix = (velocidadeMs ?: 0f).toDouble().coerceAtLeast(0.0)
+        naLinha = !pr.foraDaRota
+        // Corrige a direção da câmera com a rota (o celular fica preso olhando para a frente do carro).
+        val v = (velocidadeMs ?: 0f).toDouble()
+        if (v > 3.5 && !pr.foraDaRota && pr.distanciaDaRota < 15) SensorRumo.rumoReal(br.com.jarvis.assistant.core.ArGeo.rumoSuave(r, acc, pr.percorrido, 20.0), 0.25)
+        else if (v > 5 && rumo != null) SensorRumo.rumoReal(rumo.toDouble(), 0.15)
         if (fase.value != Fase.NAVEGANDO) return
         if (pr.chegou) {
             fase.value = Fase.CHEGOU
@@ -205,6 +229,19 @@ object NavegacaoGps {
             falados += nivel
             JarvisSpeaker.speak(c.applicationContext, Navegacao.fala(m, if (nivel == 0) null else pr.ateManobra))
         }
+    }
+
+    /** Mensagem em português para falhas de internet. */
+    private fun traduzir(e: Throwable, padrao: String): String = when (e) {
+        is java.net.UnknownHostException -> "Sem internet no celular agora. Confira os dados móveis ou o Wi-Fi e tente de novo."
+        is java.net.SocketTimeoutException -> "A internet está lenta e o serviço de rotas não respondeu a tempo. Tente de novo."
+        is java.io.IOException -> e.message?.takeIf { it.any { c -> c in "ãçéêóõí" } } ?: "Falha de conexão com o serviço de rotas. Tente de novo."
+        else -> e.message ?: padrao
+    }
+
+    /** Tenta de novo uma vez quando a internet falha (comum no celular em movimento). */
+    private fun <T> comNovaTentativa(bloco: () -> T): T = try { bloco() } catch (e: java.io.IOException) {
+        if (e is java.net.UnknownHostException || e is java.net.SocketTimeoutException || e is java.net.ConnectException) { Thread.sleep(1500); bloco() } else throw e
     }
 
     private fun erro(app: Context, msg: String) {
