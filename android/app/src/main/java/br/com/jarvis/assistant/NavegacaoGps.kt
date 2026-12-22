@@ -22,7 +22,9 @@ import java.util.concurrent.Executors
  */
 object NavegacaoGps {
     const val SEGREDO = "openrouteservice"
-    private const val BASE = "https://api.openrouteservice.org"
+    // api.openrouteservice.org foi desligado em 24/11/2026 (respondia 410). Endereço novo da HeiGIT:
+    private const val BASE = "https://api.heigit.org"
+    private const val ROTAS = "$BASE/openrouteservice/v2/directions/driving-car/geojson"
 
     enum class Fase { PARADO, BUSCANDO, ESCOLHENDO, CALCULANDO, NAVEGANDO, CHEGOU, ERRO }
 
@@ -66,6 +68,7 @@ object NavegacaoGps {
             401, 403 -> "A chave do OpenRouteService foi recusada. Confira a chave na área Desenvolvedor."
             404 -> "Não encontrei caminho de carro até esse lugar."
             429 -> "O limite gratuito de rotas de hoje acabou. Amanhã volta."
+            410 -> "O endereço do serviço de rotas mudou. Atualize o JARVIS."
             else -> "O serviço de rotas não respondeu (erro ${conn.responseCode})."
         })
         return txt
@@ -76,15 +79,33 @@ object NavegacaoGps {
         val k = chave(c) ?: return pronto("✕ Nenhuma chave guardada.")
         worker.execute {
             val r = runCatching {
-                val u = URL("$BASE/geocode/search?api_key=${enc(k)}&text=${enc("Aracaju")}&boundary.country=BR&size=1")
-                val conn = (u.openConnection() as HttpURLConnection).apply { connectTimeout = 10000; readTimeout = 15000 }
-                Navegacao.lerLugares(ler(conn)).isNotEmpty()
+                buscarLugares(k, "Aracaju", null, 1).isNotEmpty()
             }
             main.post { pronto(r.fold({ if (it) "✓ Chave funcionando. O GPS está pronto." else "✕ A chave respondeu, mas sem resultado." }, { "✕ " + (it.message ?: "Falha ao testar.") })) }
         }
     }
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+    /** Busca de lugares: Photon (serviço novo da HeiGIT); se falhar, o Pelias (sai do ar em 31/03/2027). */
+    private fun buscarLugares(k: String, texto: String, aqui: Ponto?, limite: Int): List<Lugar> {
+        fun get(url: String): String {
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10000; readTimeout = 15000; setRequestProperty("Authorization", k)
+            }
+            return ler(conn)
+        }
+        val foco = aqui?.let { "&lat=${it.lat}&lon=${it.lon}" } ?: ""
+        val photon = runCatching {
+            Navegacao.lerLugares(get("$BASE/photon/v1/api?api_key=${enc(k)}&q=${enc(texto)}&countrycode=BR&lang=default&limit=${limite + 2}$foco"), aqui)
+        }
+        photon.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+        val focoP = aqui?.let { "&focus.point.lat=${it.lat}&focus.point.lon=${it.lon}" } ?: ""
+        val pelias = runCatching {
+            Navegacao.lerLugares(get("$BASE/pelias/v1/search?api_key=${enc(k)}&text=${enc(texto)}&boundary.country=BR&size=$limite$focoP"), aqui)
+        }
+        return pelias.getOrElse { e -> photon.exceptionOrNull()?.let { throw it } ?: throw e }
+    }
 
     /** "Jarvis, me leva para…": procura o lugar e abre a tela do GPS. Sem chave, devolve null (usa o app de mapas). */
     fun iniciar(c: Context, texto: String): String? {
@@ -98,10 +119,7 @@ object NavegacaoGps {
             if (aqui != null) posicao.value = aqui
             worker.execute {
                 val r = runCatching {
-                    val foco = aqui?.let { "&focus.point.lat=${it.lat}&focus.point.lon=${it.lon}" } ?: ""
-                    val u = URL("$BASE/geocode/search?api_key=${enc(k)}&text=${enc(texto)}&boundary.country=BR&size=6&lang=pt$foco")
-                    val conn = (u.openConnection() as HttpURLConnection).apply { connectTimeout = 10000; readTimeout = 15000 }
-                    val lista = Navegacao.lerLugares(ler(conn), aqui)
+                    val lista = buscarLugares(k, texto, aqui, 6)
                     if (aqui != null) lista.sortedBy { it.distanciaM ?: Double.MAX_VALUE } else lista
                 }
                 main.post {
@@ -138,7 +156,7 @@ object NavegacaoGps {
             if (de == null) return@request erro(app, "Sem sinal de GPS. Ligue a localização e tente de novo.")
             worker.execute {
                 val r = runCatching {
-                    val conn = (URL("$BASE/v2/directions/driving-car/geojson").openConnection() as HttpURLConnection).apply {
+                    val conn = (URL(ROTAS).openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"; doOutput = true; connectTimeout = 10000; readTimeout = 20000
                         setRequestProperty("Authorization", k); setRequestProperty("Content-Type", "application/json; charset=utf-8")
                         setRequestProperty("Accept", "application/geo+json")

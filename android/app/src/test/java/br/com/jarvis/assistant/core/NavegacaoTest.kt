@@ -63,4 +63,16 @@ class NavegacaoTest {
         assertTrue(Navegacao.curva(Seta.DIREITA) > 0)
         assertTrue(Navegacao.curva(Seta.ESQUERDA) < 0)
     }
+
+    @Test fun lerLugaresDoPhoton() {
+        val j = """{"type":"FeatureCollection","features":[
+          {"geometry":{"type":"Point","coordinates":[-37.0920,-11.0140]},"properties":{"name":"Mosqueiro","district":"Mosqueiro","city":"Aracaju","state":"Sergipe"}},
+          {"geometry":{"type":"Point","coordinates":[-37.05,-10.95]},"properties":{"street":"Rua do Mosqueiro","housenumber":"10","city":"Aracaju","state":"Sergipe"}}]}"""
+        val l = Navegacao.lerLugares(j, Ponto(-10.95, -37.05))
+        assertEquals(2, l.size)
+        assertEquals("Mosqueiro", l[0].nome)
+        assertTrue(l[0].detalhe.contains("Aracaju"))
+        assertEquals("Rua do Mosqueiro, 10", l[1].nome)
+        assertNotNull(l[1].distanciaM)
+    }
 }

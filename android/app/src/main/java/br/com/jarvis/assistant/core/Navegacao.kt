@@ -96,7 +96,7 @@ object Navegacao {
         return Rota(pontos, manobras, resumo?.optDouble("distance", 0.0) ?: 0.0, resumo?.optDouble("duration", 0.0) ?: 0.0)
     }
 
-    /** Resposta de /geocode/search: lista de lugares, mais perto primeiro quando há posição. */
+    /** Resposta da busca de lugares (Photon ou Pelias): lista de lugares, mais perto primeiro quando há posição. */
     fun lerLugares(json: String, perto: Ponto? = null): List<Lugar> {
         val feats = JSONObject(json).optJSONArray("features") ?: return emptyList()
         val lista = (0 until feats.length()).mapNotNull { i ->
@@ -104,8 +104,12 @@ object Navegacao {
             val c = f.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@mapNotNull null
             val p = f.optJSONObject("properties") ?: JSONObject()
             val ponto = Ponto(c.getDouble(1), c.getDouble(0))
-            val nome = p.optString("name").ifBlank { p.optString("label") }
-            val partes = listOf(p.optString("street"), p.optString("neighbourhood"), p.optString("locality"), p.optString("region_a").ifBlank { p.optString("region") })
+            // Pelias (label, locality, region) ou Photon (city, district, state)
+            val rua = listOf(p.optString("street"), p.optString("housenumber")).filter { it.isNotBlank() }.joinToString(", ")
+            val nome = p.optString("name").ifBlank { p.optString("label") }.ifBlank { rua }.ifBlank { p.optString("city") }
+            if (nome.isBlank()) return@mapNotNull null
+            val partes = listOf(rua, p.optString("neighbourhood").ifBlank { p.optString("district") },
+                p.optString("locality").ifBlank { p.optString("city") }, p.optString("region_a").ifBlank { p.optString("region").ifBlank { p.optString("state") } })
                 .filter { it.isNotBlank() && !nome.contains(it, ignoreCase = true) }.distinct()
             Lugar(nome, partes.joinToString(" · "), ponto, perto?.let { distancia(it, ponto) })
         }
