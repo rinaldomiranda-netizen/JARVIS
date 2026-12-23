@@ -62,7 +62,7 @@
             android:name=".NavegacaoActivity"
             android:exported="false"
             android:launchMode="singleTop"
-            android:screenOrientation="portrait"
+            android:screenOrientation="sensor"
             android:theme="@android:style/Theme.Material.NoActionBar" />
         <activity
             android:name=".MainActivity"

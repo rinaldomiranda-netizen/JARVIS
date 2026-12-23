@@ -18,6 +18,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -110,7 +111,8 @@ class NavegacaoActivity : ComponentActivity() {
         atual = WeakReference(this)
         org.maplibre.android.MapLibre.getInstance(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        // Gira com o celular (em pé ou deitado no suporte do carro).
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
         val faltam = listOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION)
             .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (faltam.isNotEmpty()) permissoes.launch(faltam.toTypedArray())
@@ -164,14 +166,16 @@ private fun TelaNavegacao(onEncerrar: () -> Unit) {
 private fun Escolhendo(onEncerrar: () -> Unit) {
     val context = LocalContext.current
     val fase = NavegacaoGps.fase.value
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val deitado = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp)
+        .verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("J.A.R.V.I.S", color = CIANO_CLARO, fontWeight = FontWeight.Bold, fontSize = 16.sp, letterSpacing = 4.sp)
             Spacer(Modifier.weight(1f))
             Text("NAVEGAÇÃO", Modifier.border(1.dp, CIANO.copy(alpha = .45f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
                 color = Color(0xFFBDF6FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Holograma(Modifier.fillMaxWidth().height(240.dp))
+        Holograma(Modifier.fillMaxWidth().height(if (deitado) 110.dp else 240.dp))
         Text("VOCÊ PEDIU", Modifier.fillMaxWidth(), color = CIANO_CLARO, fontSize = 14.sp, textAlign = TextAlign.Center, letterSpacing = 1.sp)
         Text("\"${NavegacaoGps.pedido.value}\"", Modifier.fillMaxWidth().testTag("nav_pedido"), color = Color.White, fontSize = 22.sp,
             fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -196,7 +200,7 @@ private fun Escolhendo(onEncerrar: () -> Unit) {
                 l.distanciaM?.let { Text(Navegacao.textoDistancia(it), color = CIANO_CLARO, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
             }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (fase == NavegacaoGps.Fase.ESCOLHENDO) "Diga \"primeiro\", \"segundo\"… ou toque na opção." else "Aguarde…",
                 Modifier.weight(1f), color = Color(0xFFCFEFF5), fontSize = 15.sp)

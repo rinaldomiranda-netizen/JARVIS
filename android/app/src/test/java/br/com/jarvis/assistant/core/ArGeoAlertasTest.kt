@@ -106,4 +106,16 @@ class ArGeoAlertasTest {
         assertTrue("balanço depois do filtro: $maior graus", maior < 0.5)
         assertEquals(10.0, ArGeo.suavizarAngulo(350.0, 30.0, 0.5), 1e-9)   // passa pelo norte, não dá a volta
     }
+
+    @Test fun telaDeitadaTrocaOsEixos() {
+        // Ponto à direita do aparelho (eixo X): em pé vai para a direita da tela; deitado (rotação 90) vai para baixo.
+        val r = floatArrayOf(1f, 0f, 0f, 0f, 0f, -1f, 0f, 1f, 0f)   // em pé olhando para o norte
+        val p = ArGeo.Enu(3.0, 20.0, 0.0)                            // 20 m à frente, 3 m a leste (direita do aparelho)
+        val emPe = ArGeo.projetar(p, r, 0.0, 1000.0, 500.0, 500.0)!!
+        assertTrue(emPe.x > 500f)
+        val deitado = ArGeo.projetar(p, r, 0.0, 1000.0, 500.0, 500.0, rotacaoTela = 1)!!
+        assertEquals(500.0, deitado.x.toDouble(), 0.01); assertTrue(deitado.y > 500f)
+        val deitado2 = ArGeo.projetar(p, r, 0.0, 1000.0, 500.0, 500.0, rotacaoTela = 3)!!
+        assertTrue(deitado2.y < 500f)
+    }
 }

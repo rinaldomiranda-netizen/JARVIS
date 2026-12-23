@@ -40,7 +40,7 @@ object ArGeo {
      * Projeta um ponto do mundo na tela. [correcao] = quanto o rumo real difere do rumo do sensor
      * (bússola atrapalhada pelo carro), estimado pelo GPS/rota. [f] = distância focal em pixels.
      */
-    fun projetar(p: Enu, r: FloatArray, correcao: Double, f: Double, cx: Double, cy: Double, minFrente: Double = 1.5): Tela? {
+    fun projetar(p: Enu, r: FloatArray, correcao: Double, f: Double, cx: Double, cy: Double, minFrente: Double = 1.5, rotacaoTela: Int = 0): Tela? {
         val d = Math.toRadians(correcao)
         val e = p.e * cos(d) - p.n * sin(d)
         val n = p.e * sin(d) + p.n * cos(d)
@@ -50,7 +50,10 @@ object ArGeo {
         val z = r[2] * e + r[5] * n + r[8] * p.u
         val frente = -z
         if (frente < minFrente) return null
-        return Tela((cx + f * x / frente).toFloat(), (cy - f * y / frente).toFloat(), frente)
+        // Tela girada (celular deitado): troca os eixos do aparelho pelos da tela (mesma regra do
+        // SensorManager.remapCoordinateSystem para Surface.ROTATION_90/180/270).
+        val (sx, sy) = when (rotacaoTela) { 1 -> y to -x; 2 -> -x to -y; 3 -> -y to x; else -> x to y }
+        return Tela((cx + f * sx / frente).toFloat(), (cy - f * sy / frente).toFloat(), frente)
     }
 
     /** Distância focal em pixels para a altura da tela, a partir do campo de visão vertical da câmera. */

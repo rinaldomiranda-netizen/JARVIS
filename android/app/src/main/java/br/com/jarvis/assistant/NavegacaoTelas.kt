@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -163,35 +164,63 @@ internal fun Dirigindo(onEncerrar: () -> Unit) {
     val context = LocalContext.current
     val temCamera = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF02070C))) {
-        if (camera && temCamera) CameraAr(Modifier.fillMaxSize()) else MapaNavegacao(Modifier.fillMaxSize())
-        Box(Modifier.fillMaxWidth().height(200.dp).background(Brush.verticalGradient(listOf(Color(0xCC020A14), Color(0x00020A14)))))
+    val deitado = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val trocarModo: () -> Unit = { NavegacaoGps.modoCamera.value = !camera; if (camera) VisaoEstrada.fechar() }
 
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
-            CartaoManobra(m, pr?.ateManobra ?: 0.0, chegou)
-            pr?.depois?.let { d ->
-                Text("Depois: ${Navegacao.titulo(d).replaceFirstChar { it.lowercase() }}${d.rua.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""}",
-                    Modifier.padding(top = 8.dp).clip(RoundedCornerShape(50)).background(Color(0x99041624))
-                        .border(1.dp, CIANO.copy(alpha = .35f), RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp),
-                    color = Color(0xFFBDF6FF), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Box(Modifier.fillMaxSize().background(Color(0xFF02070C))) {
+        if (camera && temCamera) CameraAr(Modifier.fillMaxSize()) else MapaNavegacao(Modifier.fillMaxSize(), painelEsquerdo = if (deitado) LARGURA_PAINEL_DEITADO else 0.dp)
+        if (!deitado) {
+            Box(Modifier.fillMaxWidth().height(200.dp).background(Brush.verticalGradient(listOf(Color(0xCC020A14), Color(0x00020A14)))))
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
+                CartaoManobra(m, pr?.ateManobra ?: 0.0, chegou)
+                Depois(pr?.depois)
+                if (camera) AvisoDaCamera()
+                if (NavegacaoGps.mensagem.value.isNotBlank()) Text(NavegacaoGps.mensagem.value, Modifier.padding(top = 8.dp), color = AMBAR, fontSize = 14.sp)
+                Spacer(Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        VisaoEstrada.limite.value?.let { PlacaVelocidade(it) }
+                        Velocimetro(NavegacaoGps.velocidadeKmh.value)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (camera) Minimapa(Modifier.size(96.dp))
+                }
+                Spacer(Modifier.height(8.dp))
+                // Barra de baixo compacta: tempo · falta · chegada, e dois botões redondos (mapa/câmera e encerrar).
+                BarraRota(pr?.tempoRestante ?: 0.0, pr?.restante ?: 0.0, camera, chegou, onModo = trocarModo, onEncerrar = onEncerrar)
             }
-            if (camera) AvisoDaCamera()
-            if (NavegacaoGps.mensagem.value.isNotBlank()) Text(NavegacaoGps.mensagem.value, Modifier.padding(top = 8.dp), color = AMBAR, fontSize = 14.sp)
-            Spacer(Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    VisaoEstrada.limite.value?.let { PlacaVelocidade(it) }
-                    Velocimetro(NavegacaoGps.velocidadeKmh.value)
+        } else {
+            // Deitado: tudo numa coluna estreita à esquerda; o resto da tela fica livre para o mapa ou a pista.
+            Box(Modifier.fillMaxHeight().width(LARGURA_PAINEL_DEITADO + 40.dp)
+                .background(Brush.horizontalGradient(listOf(Color(0xCC020A14), Color(0x00020A14)))))
+            Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(10.dp)) {
+                Column(Modifier.width(LARGURA_PAINEL_DEITADO).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CartaoManobra(m, pr?.ateManobra ?: 0.0, chegou)
+                    if (camera) AvisoDaCamera()
+                    if (NavegacaoGps.mensagem.value.isNotBlank()) Text(NavegacaoGps.mensagem.value, color = AMBAR, fontSize = 13.sp, maxLines = 2)
+                    Spacer(Modifier.weight(1f))
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Velocimetro(NavegacaoGps.velocidadeKmh.value)
+                        VisaoEstrada.limite.value?.let { PlacaVelocidade(it) }
+                    }
+                    BarraRota(pr?.tempoRestante ?: 0.0, pr?.restante ?: 0.0, camera, chegou, onModo = trocarModo, onEncerrar = onEncerrar)
                 }
                 Spacer(Modifier.weight(1f))
-                if (camera) Minimapa(Modifier.size(96.dp))
+                if (camera) Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Bottom) { Minimapa(Modifier.size(96.dp)) }
             }
-            Spacer(Modifier.height(8.dp))
-            // Barra de baixo compacta: tempo · falta · chegada, e dois botões redondos (mapa/câmera e encerrar).
-            BarraRota(pr?.tempoRestante ?: 0.0, pr?.restante ?: 0.0, camera, chegou,
-                onModo = { NavegacaoGps.modoCamera.value = !camera; if (camera) VisaoEstrada.fechar() }, onEncerrar = onEncerrar)
         }
     }
+}
+
+private val LARGURA_PAINEL_DEITADO = 300.dp
+
+@Composable
+private fun Depois(d: br.com.jarvis.assistant.core.Manobra?) {
+    d ?: return
+    Text("Depois: ${Navegacao.titulo(d).replaceFirstChar { it.lowercase() }}${d.rua.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""}",
+        Modifier.padding(top = 8.dp).clip(RoundedCornerShape(50)).background(Color(0x99041624))
+            .border(1.dp, CIANO.copy(alpha = .35f), RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp),
+        color = Color(0xFFBDF6FF), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
@@ -224,7 +253,7 @@ private fun PlacaVelocidade(limite: Int) {
 // ---------------- mapa de navegação ----------------
 
 @Composable
-private fun MapaNavegacao(modifier: Modifier) {
+private fun MapaNavegacao(modifier: Modifier, painelEsquerdo: androidx.compose.ui.unit.Dp = 0.dp) {
     val context = LocalContext.current
     val dono = LocalLifecycleOwner.current
     val mapView = remember { MapLibre.getInstance(context); MapView(context).also { it.onCreate(null) } }
@@ -287,8 +316,10 @@ private fun MapaNavegacao(modifier: Modifier) {
     val densidade = LocalDensity.current
     BoxWithConstraints(modifier) {
         val alturaPx = with(densidade) { maxHeight.toPx() }
-        // o carro fica na parte de baixo da tela, para ver mais da rua à frente
-        val topo = alturaPx * 0.42
+        val esquerdaPx = with(densidade) { painelEsquerdo.toPx() }.toDouble()
+        val deitadoMapa = maxWidth > maxHeight
+        // o carro fica na parte de baixo da tela, para ver mais da rua à frente (deitado: à direita do painel)
+        val topo = alturaPx * (if (deitadoMapa) 0.30 else 0.42)
         LaunchedEffect(mapa) {
             val m = mapa ?: return@LaunchedEffect
             var primeiro = true
@@ -304,7 +335,7 @@ private fun MapaNavegacao(modifier: Modifier) {
                     val kmh = NavegacaoGps.velocidadeKmh.value
                     val zoom = when { kmh > 80 -> 15.6; kmh > 50 -> 16.3; else -> 17.0 }
                     val pos = CameraPosition.Builder().target(LatLng(alvo.lat, alvo.lon)).zoom(zoom).tilt(55.0).bearing(rumo)
-                        .padding(0.0, topo, 0.0, 0.0).build()
+                        .padding(esquerdaPx, topo, 0.0, 0.0).build()
                     if (primeiro) { m.moveCamera(CameraUpdateFactory.newCameraPosition(pos)); primeiro = false }
                     else m.easeCamera(CameraUpdateFactory.newCameraPosition(pos), 1000, false)
                 }
@@ -314,7 +345,7 @@ private fun MapaNavegacao(modifier: Modifier) {
         AndroidView({ mapView }, Modifier.fillMaxSize().testTag("nav_mapa"))
         // o carro (seta) no ponto de foco do mapa
         Canvas(Modifier.fillMaxSize()) {
-            val cx = size.width / 2; val cy = (topo + (size.height - topo) / 2).toFloat()
+            val cx = (esquerdaPx + (size.width - esquerdaPx) / 2).toFloat(); val cy = (topo + (size.height - topo) / 2).toFloat()
             val t = 16.dp.toPx()
             drawCircle(CIANO.copy(alpha = .25f), t * 1.9f, Offset(cx, cy))
             drawPath(Path().apply { moveTo(cx, cy - t); lineTo(cx - t * .8f, cy + t * .8f); lineTo(cx, cy + t * .35f); lineTo(cx + t * .8f, cy + t * .8f); close() }, Color.White)
@@ -420,6 +451,11 @@ private fun interp(l: List<ArGeo.Enu>, i: Double): ArGeo.Enu? {
 
 @Composable
 private fun FaixaNaPista(modifier: Modifier, fov: Double) {
+    val vistaAndroid = androidx.compose.ui.platform.LocalView.current
+    // Rotação da tela (0 em pé; 1/3 deitado). Lida de novo quando a tela gira (a tela é recriada).
+    val rotacao = remember(androidx.compose.ui.platform.LocalConfiguration.current.orientation) {
+        runCatching { vistaAndroid.display?.rotation }.getOrNull() ?: 0
+    }
     var agora by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) { while (true) withFrameMillis { agora = it } }
     Canvas(modifier) {
@@ -432,10 +468,11 @@ private fun FaixaNaPista(modifier: Modifier, fov: Double) {
         val andando = NavegacaoGps.velocidadeKmh.value >= 8
         val mat = SensorRumo.matrizEstavel(agora, rumoRua, andando) ?: return@Canvas
         val corr = 0.0
-        val f = ArGeo.focalPixels(size.height.toInt(), fov)
+        // o campo de visão do sensor vale para o lado maior da tela (em pé = altura, deitado = largura)
+        val f = ArGeo.focalPixels(maxOf(size.height, size.width).toInt(), fov)
         val cx = size.width / 2.0; val cy = size.height / 2.0
         val faixa = ArGeo.faixaAdiante(r, acc, s, alcance = 150.0, passo = 2.5)
-        fun pr(p: ArGeo.Enu) = ArGeo.projetar(p, mat, corr, f, cx, cy)
+        fun pr(p: ArGeo.Enu) = ArGeo.projetar(p, mat, corr, f, cx, cy, rotacaoTela = rotacao)
 
         // tapete da faixa (só a parte contínua visível à frente)
         val esq = faixa.esquerda.map { pr(it) }; val dir = faixa.direita.map { pr(it) }
