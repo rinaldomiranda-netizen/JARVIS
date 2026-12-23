@@ -428,7 +428,7 @@ object PcBridge {
         runCatching {
             val o = JSONObject(String(dados, Charsets.UTF_8))
             val emCasa = if (o.isNull("em_casa")) null else o.optBoolean("em_casa")
-            main.post { presenca.value = o.optString("texto"); emCasaWifi.value = emCasa }
+            main.post { presenca.value = o.optString("texto"); emCasaWifi.value = emCasa; emCasaWifiEm = System.currentTimeMillis(); ModoCasa.verificar(app, forcar = true) }
         }
         return true
     }
@@ -473,6 +473,8 @@ object PcBridge {
     val presenca = mutableStateOf("")
     /** O computador disse que o celular está no Wi-Fi de casa (null = sem notícia). */
     val emCasaWifi = mutableStateOf<Boolean?>(null)
+    /** Quando o computador respondeu por último (a resposta vale só alguns minutos). */
+    @Volatile var emCasaWifiEm = 0L
 
     /** Fluxo do canal ao vivo (Vigia da casa): cada linha que chega vira aviso na hora. */
     fun escutarCanal(context: Context, parar: () -> Boolean) {

@@ -1,6 +1,8 @@
 package br.com.jarvis.assistant
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.compose.runtime.mutableStateOf
 import br.com.jarvis.assistant.core.CasaGeo
 
@@ -20,6 +22,15 @@ object ModoCasa {
     val situacao = mutableStateOf("")
     private var carregado = false
     private var ultimaVerificacao = 0L
+    /** O Modo Casa está ligado só por causa do Wi-Fi (sem o GPS confirmar). */
+    private var motivoWifi = false
+
+    /** true = ligado num Wi-Fi agora; false = só dados móveis ou sem rede; null = não deu para saber. */
+    fun naWifi(c: Context): Boolean? = runCatching {
+        val cm = c.getSystemService(ConnectivityManager::class.java) ?: return null
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    }.getOrNull()
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -75,31 +86,44 @@ object ModoCasa {
         if (!ligado.value) { ativo.value = false; situacao.value = "Modo Casa desligado."; return }
         if (ehTablet(app)) { ativo.value = true; situacao.value = "Tablet: fica em casa, Modo Casa sempre ligado."; return }
         val agora = System.currentTimeMillis()
-        if (!forcar && agora - ultimaVerificacao < 45_000) return
+        if (!forcar && agora - ultimaVerificacao < 15_000) return
         ultimaVerificacao = agora
-        val wifi = PcBridge.emCasaWifi.value
+        // A resposta do computador sobre o Wi-Fi vale só 4 minutos (antes ficava valendo para sempre).
+        val naWifi = naWifi(app)
+        val wifi = if (agora - PcBridge.emCasaWifiEm <= 4 * 60_000) PcBridge.emCasaWifi.value else null
+        // Só com dados móveis: com certeza não está no Wi-Fi de casa. Decide já, sem esperar o GPS.
+        if (naWifi == false && ativo.value && motivoWifi) { ativo.value = false; situacao.value = "Fora de casa (sem o Wi-Fi de casa). Conferindo pelo GPS…" }
         if (!LocationController.hasPermission(app) || !LocationController.isEnabled(app)) {
-            ativo.value = CasaGeo.emCasa(ativo.value, null, null, wifi)
+            ativo.value = CasaGeo.emCasa(ativo.value, null, null, wifi, naWifi = naWifi)
+            motivoWifi = ativo.value
             situacao.value = (if (ativo.value) "Em casa (Wi-Fi de casa)." else "Fora de casa.") + " Ligue a localização para o Modo Casa pelo GPS."
             return
         }
         LocationController.request(app) { s ->
             val casa = casa(app)
             val temPos = s.kind == LocationController.Kind.FIXED && s.latitude != null && s.longitude != null
+            // Posição antiga (última conhecida) também conta, mas só para dizer "longe": o CasaGeo confere a idade.
+            val temAlguma = s.hasPosition
+            val idade = s.timeMillis?.let { (System.currentTimeMillis() - it).coerceAtLeast(0) } ?: Long.MAX_VALUE
             if (casa == null) {
                 // Sem casa gravada: grava sozinho na primeira vez que estiver no Wi-Fi de casa com uma posição boa.
                 if (temPos && wifi == true && (s.accuracy ?: 99f) <= 40f) {
                     guardar(app, s.latitude!!, s.longitude!!)
                     situacao.value = "Em casa: gravei esta localização como a sua casa."
                 } else situacao.value = if (wifi == true) "Em casa (Wi-Fi). Toque em GRAVAR ESTA LOCALIZAÇÃO COMO CASA." else "Casa ainda não gravada."
-                ativo.value = CasaGeo.emCasa(ativo.value, null, null, wifi)
+                ativo.value = CasaGeo.emCasa(ativo.value, null, null, wifi, naWifi = naWifi)
+                motivoWifi = ativo.value
                 return@request
             }
-            val dist = if (temPos) CasaGeo.distancia(s.latitude!!, s.longitude!!, casa.first, casa.second) else null
-            ativo.value = CasaGeo.emCasa(ativo.value, dist, s.accuracy, wifi)
+            val dist = if (temAlguma) CasaGeo.distancia(s.latitude!!, s.longitude!!, casa.first, casa.second) else null
+            val idadeUsada = if (temPos) minOf(idade, 60_000L) else idade
+            ativo.value = CasaGeo.emCasa(ativo.value, dist, s.accuracy, wifi, idadeUsada, naWifi)
+            val gpsBom = dist != null && (s.accuracy ?: 0f) <= CasaGeo.PRECISAO_RUIM_M && idadeUsada <= CasaGeo.POSICAO_VELHA_MS
+            motivoWifi = ativo.value && !(gpsBom && dist!! <= CasaGeo.SAI_M)
             situacao.value = when {
-                ativo.value && dist != null -> "Em casa (a ${dist.toInt()} m do ponto gravado)."
+                ativo.value && gpsBom -> "Em casa (a ${dist!!.toInt()} m do ponto gravado)."
                 ativo.value -> "Em casa (Wi-Fi de casa)."
+                dist != null && !gpsBom && !ativo.value -> "Fora de casa (última posição a ${if (dist >= 1000) "%.1f km".format(dist / 1000) else "${dist.toInt()} m"})."
                 dist != null -> "Fora de casa (a ${if (dist >= 1000) "%.1f km".format(dist / 1000) else "${dist.toInt()} m"})."
                 else -> "Sem posição agora."
             }

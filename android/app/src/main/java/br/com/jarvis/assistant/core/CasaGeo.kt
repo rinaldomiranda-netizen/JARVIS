@@ -18,16 +18,31 @@ object CasaGeo {
         return 2 * r * atan2(sqrt(a), sqrt(1 - a))
     }
 
+    const val POSICAO_VELHA_MS = 120_000L   // posição com mais de 2 min não decide sozinha
+    const val PRECISAO_RUIM_M = 150f        // margem maior que isso: GPS fraco, não decide sozinho
+    const val WIFI_ALCANCE_M = 150.0        // o Wi-Fi de casa pode pegar na calçada, não na outra rua
+
     /**
-     * [dist] = metros até a casa (null = sem posição); [precisao] = margem do GPS; [wifiCasa] = o celular está no
-     * Wi-Fi de casa (mesma internet do computador), null = sem notícia.
+     * Decide se está em casa. O GPS manda: o Wi-Fi de casa só ajuda quando o GPS está perto de casa ou sem sinal.
+     * [dist] = metros até a casa (null = sem posição); [precisao] = margem do GPS; [idadeMs] = idade da posição;
+     * [wifiCasa] = o computador viu o celular na internet de casa há pouco (null = sem notícia recente);
+     * [naWifi] = o celular está ligado em algum Wi-Fi agora (false = só dados móveis, então não está no Wi-Fi de casa).
      */
-    fun emCasa(anterior: Boolean, dist: Double?, precisao: Float?, wifiCasa: Boolean?): Boolean {
-        if (wifiCasa == true) return true
-        if (dist == null) return if (wifiCasa == false) false else anterior
-        val margem = (precisao ?: 0f).toDouble().coerceAtMost(40.0)
-        if (dist <= ENTRA_M || dist - margem <= 20.0) return true
-        if (dist > SAI_M) return false
+    fun emCasa(anterior: Boolean, dist: Double?, precisao: Float?, wifiCasa: Boolean?, idadeMs: Long? = 0L, naWifi: Boolean? = null): Boolean {
+        val wifiSim = wifiCasa == true && naWifi != false
+        val wifiNao = wifiCasa == false || naWifi == false
+        val posicaoBoa = dist != null && (precisao ?: 0f) <= PRECISAO_RUIM_M && (idadeMs ?: 0L) <= POSICAO_VELHA_MS
+        if (posicaoBoa) {
+            val d = dist!!
+            val margem = (precisao ?: 0f).toDouble().coerceAtMost(40.0)
+            if (d <= ENTRA_M || d - margem <= 20.0) return true
+            if (d > SAI_M) return wifiSim && d <= WIFI_ALCANCE_M
+            return if (wifiSim) true else anterior
+        }
+        // Sem posição boa agora: usa o Wi-Fi; uma posição velha ou fraca só serve para dizer "longe".
+        if (wifiSim) return true
+        if (dist != null && dist - (precisao ?: 0f).toDouble().coerceAtMost(PRECISAO_RUIM_M.toDouble()) > SAI_M) return false
+        if (wifiNao && wifiCasa == false) return false
         return anterior
     }
 }
