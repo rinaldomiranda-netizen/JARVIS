@@ -1,5 +1,6 @@
 package br.com.jarvis.assistant.core
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -77,5 +78,32 @@ class ArGeoAlertasTest {
         check(sil.pode("a", 0) && !sil.pode("a", 1000) && sil.pode("a", 9000), "não repete aviso em seguida")
         check(Alertas.corSemaforo(20, 2, 1) == "vermelho" && Alertas.corSemaforo(1, 1, 30) == "verde" && Alertas.corSemaforo(1,1,1) == null, "cor do semáforo")
         
+    }
+
+    @Test fun matrizEstavelIgualAoSensorComCelularEmPe() {
+        // Celular em pé, câmera olhando para o norte: X do aparelho = leste, Y = cima, Z = sul.
+        val m = ArGeo.matrizEstavel(doubleArrayOf(0.0, 1.0, 0.0), 0.0)!!
+        val esperado = floatArrayOf(1f, 0f, 0f, 0f, 0f, -1f, 0f, 1f, 0f)
+        for (i in 0..8) assertEquals(esperado[i].toDouble(), m[i].toDouble(), 1e-6)
+        // 20 m à frente no rumo 90 (leste), com a câmera virada para o leste: cai no meio da tela (na horizontal).
+        val l = ArGeo.matrizEstavel(doubleArrayOf(0.0, 1.0, 0.0), 90.0)!!
+        val t = ArGeo.projetar(ArGeo.Enu(20.0, 0.0, -1.25), l, 0.0, 1000.0, 500.0, 1000.0)!!
+        assertEquals(500.0, t.x.toDouble(), 0.5)
+        assertTrue(t.y > 1000f)   // o chão fica abaixo do meio
+    }
+
+    @Test fun suavizacaoTiraATrepidacao() {
+        // "cima" tremendo ±8° a cada quadro: depois do filtro o desenho mexe bem menos.
+        var cima = doubleArrayOf(0.0, 1.0, 0.0)
+        var maior = 0.0
+        for (k in 0 until 120) {
+            val ang = Math.toRadians(if (k % 2 == 0) 8.0 else -8.0)
+            val medido = doubleArrayOf(kotlin.math.sin(ang), kotlin.math.cos(ang), 0.0)
+            val a = ArGeo.alfa(16.0, 900.0)
+            cima = DoubleArray(3) { cima[it] + a * (medido[it] - cima[it]) }
+            if (k > 60) maior = maxOf(maior, kotlin.math.abs(Math.toDegrees(kotlin.math.atan2(cima[0], cima[1]))))
+        }
+        assertTrue("balanço depois do filtro: $maior graus", maior < 0.5)
+        assertEquals(10.0, ArGeo.suavizarAngulo(350.0, 30.0, 0.5), 1e-9)   // passa pelo norte, não dá a volta
     }
 }

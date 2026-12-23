@@ -16,6 +16,7 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -57,6 +58,8 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -100,6 +103,57 @@ private const val ESTILO_MAPA = "https://tiles.openfreemap.org/styles/dark"
 private val VERMELHO = Color(0xFFFF4D5E)
 private val AMBAR = Color(0xFFFFC447)
 
+/** Barra de baixo: uma linha só, para sobrar tela para o mapa ou a câmera. */
+@Composable
+private fun BarraRota(tempo: Double, falta: Double, camera: Boolean, chegou: Boolean, onModo: () -> Unit, onEncerrar: () -> Unit) {
+    var confirmar by remember { mutableStateOf(false) }
+    LaunchedEffect(confirmar) { if (confirmar) { delay(3500); confirmar = false } }
+    val chegada = SimpleDateFormat("HH:mm", Locale("pt", "BR")).format(Date(System.currentTimeMillis() + (tempo * 1000).toLong()))
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Color(0xE6020A14))
+        .border(1.dp, CIANO.copy(alpha = .35f), RoundedCornerShape(30.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f)) {
+            if (confirmar) Text("Toque de novo no X para encerrar", color = Color(0xFFFFB3BC), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            else {
+                Text(Navegacao.textoTempo(tempo), color = Color.White, fontWeight = FontWeight.Black, fontSize = 20.sp, maxLines = 1)
+                Text("${Navegacao.textoDistancia(falta).replace("agora", "0 m")} · chega ${chegada}", color = SUAVE, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        BotaoRedondo(CIANO, "nav_modo", if (camera) "Ver mapa" else "Modo câmera", onModo) { cor -> if (camera) iconeMapa(cor) else iconeCamera(cor) }
+        BotaoRedondo(VERMELHO, "nav_encerrar", if (chegou) "Fechar" else "Encerrar rota", { if (confirmar || chegou) onEncerrar() else confirmar = true }) { cor -> iconeX(cor) }
+    }
+}
+
+@Composable
+private fun BotaoRedondo(cor: Color, tag: String, descricao: String, onClick: () -> Unit, icone: DrawScope.(Color) -> Unit) {
+    Box(Modifier.size(52.dp).clip(CircleShape).background(cor.copy(alpha = .18f)).border(1.5.dp, cor, CircleShape)
+        .clickable(onClick = onClick).testTag(tag).semantics { contentDescription = descricao }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(26.dp)) { icone(cor) }
+    }
+}
+
+private fun DrawScope.iconeX(c: Color) {
+    val s = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(c, Offset(size.width * .18f, size.height * .18f), Offset(size.width * .82f, size.height * .82f), s.width, StrokeCap.Round)
+    drawLine(c, Offset(size.width * .82f, size.height * .18f), Offset(size.width * .18f, size.height * .82f), s.width, StrokeCap.Round)
+}
+
+private fun DrawScope.iconeCamera(c: Color) {
+    val w = size.width; val h = size.height; val s = Stroke(2.4.dp.toPx(), join = StrokeJoin.Round)
+    drawRoundRect(c, Offset(0f, h * .25f), androidx.compose.ui.geometry.Size(w, h * .65f), androidx.compose.ui.geometry.CornerRadius(w * .12f), style = s)
+    drawRect(c, Offset(w * .32f, h * .1f), androidx.compose.ui.geometry.Size(w * .36f, h * .15f))
+    drawCircle(c, w * .18f, Offset(w / 2, h * .57f), style = s)
+}
+
+private fun DrawScope.iconeMapa(c: Color) {
+    val w = size.width; val h = size.height; val s = Stroke(2.4.dp.toPx(), join = StrokeJoin.Round)
+    val p = Path().apply { moveTo(0f, h * .2f); lineTo(w * .33f, h * .05f); lineTo(w * .67f, h * .2f); lineTo(w, h * .05f); lineTo(w, h * .8f)
+        lineTo(w * .67f, h * .95f); lineTo(w * .33f, h * .8f); lineTo(0f, h * .95f); close() }
+    drawPath(p, c, style = s)
+    drawLine(c, Offset(w * .33f, h * .05f), Offset(w * .33f, h * .8f), s.width)
+    drawLine(c, Offset(w * .67f, h * .2f), Offset(w * .67f, h * .95f), s.width)
+}
+
 @Composable
 internal fun Dirigindo(onEncerrar: () -> Unit) {
     val pr = NavegacaoGps.progresso.value
@@ -130,25 +184,12 @@ internal fun Dirigindo(onEncerrar: () -> Unit) {
                     Velocimetro(NavegacaoGps.velocidadeKmh.value)
                 }
                 Spacer(Modifier.weight(1f))
-                if (camera) Minimapa(Modifier.size(110.dp))
+                if (camera) Minimapa(Modifier.size(96.dp))
             }
-            Spacer(Modifier.height(12.dp))
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xEE020A14)).padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val chegada = SimpleDateFormat("HH:mm", Locale("pt", "BR")).format(Date(System.currentTimeMillis() + ((pr?.tempoRestante ?: 0.0) * 1000).toLong()))
-                    Info(Modifier.weight(1f), Navegacao.textoTempo(pr?.tempoRestante ?: 0.0), "tempo")
-                    Info(Modifier.weight(1f), Navegacao.textoDistancia(pr?.restante ?: 0.0).replace("agora", "0 m"), "falta")
-                    Info(Modifier.weight(1f), chegada, "chegada")
-                }
-                Text(NavegacaoGps.destino.value?.nome ?: "", color = Color(0xFFCFEFF5), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                // botões um embaixo do outro (sem nada escondido para o lado)
-                Botao(if (camera) "Ver mapa" else "Modo câmera (seta na pista)", CIANO, "nav_modo") {
-                    NavegacaoGps.modoCamera.value = !camera
-                    if (camera) VisaoEstrada.fechar()
-                }
-                Botao(if (chegou) "Fechar" else "Encerrar rota", VERMELHO, "nav_encerrar", onEncerrar)
-            }
+            Spacer(Modifier.height(8.dp))
+            // Barra de baixo compacta: tempo · falta · chegada, e dois botões redondos (mapa/câmera e encerrar).
+            BarraRota(pr?.tempoRestante ?: 0.0, pr?.restante ?: 0.0, camera, chegou,
+                onModo = { NavegacaoGps.modoCamera.value = !camera; if (camera) VisaoEstrada.fechar() }, onEncerrar = onEncerrar)
         }
     }
 }
@@ -165,8 +206,8 @@ private fun AvisoDaCamera() {
         }
         if (sem != null) Text("Semáforo: $sem", Modifier.clip(RoundedCornerShape(50)).background(Color(0xCC041624)).padding(horizontal = 12.dp, vertical = 6.dp),
             color = when (sem) { "vermelho" -> VERMELHO; "amarelo" -> AMBAR; else -> Color(0xFF5CFF9D) }, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        if (!SensorRumo.calibrado) Text("Ajustando a direção da câmera: siga em frente alguns segundos.", Modifier.clip(RoundedCornerShape(12.dp))
-            .background(Color(0xCC041624)).padding(horizontal = 12.dp, vertical = 6.dp), color = SUAVE, fontSize = 13.sp)
+        if (!SensorRumo.calibrado) Text("Ajustando a câmera…", Modifier.clip(RoundedCornerShape(50))
+            .background(Color(0xCC041624)).padding(horizontal = 10.dp, vertical = 4.dp), color = SUAVE, fontSize = 12.sp)
         VisaoEstrada.estado.value.takeIf { it.isNotBlank() }?.let { Text(it, color = AMBAR, fontSize = 12.sp) }
     }
 }
@@ -174,9 +215,9 @@ private fun AvisoDaCamera() {
 @Composable
 private fun PlacaVelocidade(limite: Int) {
     val acima = NavegacaoGps.velocidadeKmh.value > limite + 7
-    Box(Modifier.size(84.dp).clip(CircleShape).background(Color.White).border(9.dp, Color(0xFFE0182D), CircleShape).testTag("nav_limite"),
+    Box(Modifier.size(64.dp).clip(CircleShape).background(Color.White).border(7.dp, Color(0xFFE0182D), CircleShape).testTag("nav_limite"),
         contentAlignment = Alignment.Center) {
-        Text("$limite", color = if (acima) Color(0xFFE0182D) else Color(0xFF111111), fontWeight = FontWeight.Black, fontSize = 28.sp)
+        Text("$limite", color = if (acima) Color(0xFFE0182D) else Color(0xFF111111), fontWeight = FontWeight.Black, fontSize = 22.sp)
     }
 }
 
@@ -223,6 +264,7 @@ private fun MapaNavegacao(modifier: Modifier) {
                 st.addLayer(CircleLayer("jarvis-manobra-ponto", "jarvis-manobra").withProperties(
                     PropertyFactory.circleRadius(9f), PropertyFactory.circleColor(android.graphics.Color.WHITE),
                     PropertyFactory.circleStrokeColor(android.graphics.Color.parseColor("#00E5FF")), PropertyFactory.circleStrokeWidth(4f)))
+                realcarMapa(st)
                 estilo = st
             }
             mapa = m
@@ -279,6 +321,45 @@ private fun MapaNavegacao(modifier: Modifier) {
             drawPath(Path().apply { moveTo(cx, cy - t); lineTo(cx - t * .8f, cy + t * .8f); lineTo(cx, cy + t * .35f); lineTo(cx + t * .8f, cy + t * .8f); close() }, CIANO, style = Stroke(2.dp.toPx()))
         }
         Text("© OpenStreetMap · OpenFreeMap", Modifier.align(Alignment.BottomEnd).padding(4.dp), color = Color(0x99FFFFFF), fontSize = 9.sp)
+    }
+}
+
+/**
+ * O estilo escuro do OpenFreeMap pinta as ruas quase da cor do fundo (#181818 sobre #0C0C0C): no sol,
+ * dentro do carro, só a linha da rota aparecia. Aqui as ruas, nomes, água e quadras ganham cor visível,
+ * mantendo o visual escuro e tecnológico.
+ */
+private fun realcarMapa(st: Style) {
+    fun cor(s: String) = android.graphics.Color.parseColor(s)
+    val z = org.maplibre.android.style.expressions.Expression.zoom()
+    fun larg(vararg p: Pair<Double, Double>) = org.maplibre.android.style.expressions.Expression.interpolate(
+        org.maplibre.android.style.expressions.Expression.exponential(1.4), z,
+        *p.map { org.maplibre.android.style.expressions.Expression.stop(it.first, it.second) }.toTypedArray())
+    runCatching {
+        (st.getLayer("background") as? org.maplibre.android.style.layers.BackgroundLayer)?.setProperties(PropertyFactory.backgroundColor(cor("#06121C")))
+        for (l in st.layers) {
+            val id = l.id
+            when {
+                l is org.maplibre.android.style.layers.FillLayer && (id == "water") -> l.setProperties(PropertyFactory.fillColor(cor("#0B3550")))
+                l is org.maplibre.android.style.layers.FillLayer && (id.startsWith("landuse") || id.startsWith("landcover")) -> l.setProperties(PropertyFactory.fillColor(cor("#0A1C28")))
+                l is org.maplibre.android.style.layers.FillLayer && id == "building" -> l.setProperties(PropertyFactory.fillColor(cor("#10283A")), PropertyFactory.fillOutlineColor(cor("#1D4A66")))
+                l is LineLayer && id == "waterway" -> l.setProperties(PropertyFactory.lineColor(cor("#0E4A6E")))
+                l is LineLayer && id == "highway_path" -> l.setProperties(PropertyFactory.lineColor(cor("#2C5266")))
+                l is LineLayer && (id == "highway_minor" || id.endsWith("_subtle")) ->
+                    l.setProperties(PropertyFactory.lineColor(cor("#3F6E86")), PropertyFactory.lineWidth(larg(12.0 to 1.0, 15.0 to 4.0, 17.0 to 11.0, 19.0 to 26.0)))
+                l is LineLayer && id.endsWith("_casing") && id.startsWith("highway") ->
+                    l.setProperties(PropertyFactory.lineColor(cor("#1B3B4E")))
+                l is LineLayer && (id == "highway_major_inner") ->
+                    l.setProperties(PropertyFactory.lineColor(cor("#5A8FAB")))
+                l is LineLayer && (id == "highway_motorway_inner") ->
+                    l.setProperties(PropertyFactory.lineColor(cor("#7DB6D1")))
+                l is LineLayer && id.startsWith("railway") && !id.endsWith("dashline") -> l.setProperties(PropertyFactory.lineColor(cor("#24465A")))
+                l is org.maplibre.android.style.layers.SymbolLayer && id.startsWith("highway_name") ->
+                    l.setProperties(PropertyFactory.textColor(cor("#D6F1FF")), PropertyFactory.textHaloColor(cor("#03101A")), PropertyFactory.textHaloWidth(1.6f))
+                l is org.maplibre.android.style.layers.SymbolLayer && (id.startsWith("place") || id == "water_name") ->
+                    l.setProperties(PropertyFactory.textColor(cor("#9CC9DE")), PropertyFactory.textHaloColor(cor("#03101A")), PropertyFactory.textHaloWidth(1.4f))
+            }
+        }
     }
 }
 
@@ -346,8 +427,11 @@ private fun FaixaNaPista(modifier: Modifier, fov: Double) {
         val r = NavegacaoGps.rota.value ?: return@Canvas
         val acc = NavegacaoGps.acumuladoAtual() ?: return@Canvas
         val s = NavegacaoGps.percorridoAgora() ?: return@Canvas
-        val mat = SensorRumo.matriz ?: return@Canvas
-        val corr = SensorRumo.correcao
+        // Traçado estável: "cima" filtrado e rumo da rua (não balança com a trepidação do carro).
+        val rumoRua = ArGeo.rumoSuave(r, acc, (s - 4.0).coerceAtLeast(0.0), 10.0)
+        val andando = NavegacaoGps.velocidadeKmh.value >= 8
+        val mat = SensorRumo.matrizEstavel(agora, rumoRua, andando) ?: return@Canvas
+        val corr = 0.0
         val f = ArGeo.focalPixels(size.height.toInt(), fov)
         val cx = size.width / 2.0; val cy = size.height / 2.0
         val faixa = ArGeo.faixaAdiante(r, acc, s, alcance = 150.0, passo = 2.5)

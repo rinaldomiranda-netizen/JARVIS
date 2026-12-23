@@ -229,17 +229,17 @@ private fun Holograma(modifier: Modifier) {
 @Composable
 internal fun CartaoManobra(m: Manobra?, ate: Double, chegou: Boolean) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xB8041624))
-        .border(1.dp, CIANO.copy(alpha = .55f), RoundedCornerShape(20.dp)).padding(14.dp).testTag("nav_manobra"),
+        .border(1.dp, CIANO.copy(alpha = .55f), RoundedCornerShape(20.dp)).padding(horizontal = 12.dp, vertical = 9.dp).testTag("nav_manobra"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(CIANO, Color(0xFF0077B6)))),
+        Box(Modifier.size(54.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(CIANO, Color(0xFF0077B6)))),
             contentAlignment = Alignment.Center) {
-            IconeSeta(if (chegou || m == null) Seta.CHEGADA else Navegacao.seta(m.tipo), Modifier.size(40.dp))
+            IconeSeta(if (chegou || m == null) Seta.CHEGADA else Navegacao.seta(m.tipo), Modifier.size(34.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(if (chegou) "Chegou" else Navegacao.textoDistancia(ate), color = Color.White, fontWeight = FontWeight.Black, fontSize = 30.sp)
-            Text(if (chegou) "Você chegou ao destino" else m?.let { Navegacao.titulo(it) } ?: "Siga pela rota", color = Color(0xFFBDF6FF), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text(if (chegou) "Chegou" else Navegacao.textoDistancia(ate), color = Color.White, fontWeight = FontWeight.Black, fontSize = 26.sp)
+            Text(if (chegou) "Você chegou ao destino" else m?.let { Navegacao.titulo(it) } ?: "Siga pela rota", color = Color(0xFFBDF6FF), fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val rua = if (chegou) NavegacaoGps.destino.value?.nome.orEmpty() else m?.rua.orEmpty()
-            if (rua.isNotBlank()) Text(rua, color = TEXTO, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (rua.isNotBlank()) Text(rua, color = TEXTO, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -271,11 +271,11 @@ internal fun IconeSeta(seta: Seta, modifier: Modifier) {
 
 @Composable
 internal fun Velocimetro(kmh: Int) {
-    Box(Modifier.size(96.dp).clip(CircleShape).background(Color(0xEB041624)).border(2.dp, CIANO, CircleShape).testTag("nav_velocidade"),
+    Box(Modifier.size(72.dp).clip(CircleShape).background(Color(0xEB041624)).border(2.dp, CIANO, CircleShape).testTag("nav_velocidade"),
         contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("$kmh", color = Color.White, fontWeight = FontWeight.Black, fontSize = 34.sp)
-            Text("km/h", color = CIANO_CLARO, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text("$kmh", color = Color.White, fontWeight = FontWeight.Black, fontSize = 26.sp)
+            Text("km/h", color = CIANO_CLARO, fontWeight = FontWeight.Bold, fontSize = 11.sp)
         }
     }
 }

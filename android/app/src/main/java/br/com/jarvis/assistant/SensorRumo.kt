@@ -71,7 +71,32 @@ object SensorRumo : SensorEventListener {
         correcaoInterna = c; correcao = c
     }
 
-    fun reiniciar() { calibrado = false; correcaoInterna = null; correcao = 0.0 }
+    // ---------- versão estável para desenhar (não treme com o carro) ----------
+    private val cimaSuave = DoubleArray(3)
+    private var temCima = false
+    private var rumoSuave = Double.NaN
+    private var ultimoMs = 0L
+
+    /**
+     * Orientação suavizada para desenhar o traçado: "cima" filtrado em ~0,9 s (a trepidação some)
+     * e o rumo puxado para a direção da rota (estável). [rumoRota] = rumo da rua no ponto do carro,
+     * ou null se não houver (aí usa o sensor corrigido, também suavizado).
+     */
+    fun matrizEstavel(agoraMs: Long, rumoRota: Double?, andando: Boolean): FloatArray? {
+        val m = matriz ?: return null
+        val dt = if (ultimoMs == 0L) 1000.0 else (agoraMs - ultimoMs).toDouble()
+        ultimoMs = agoraMs
+        val aCima = if (temCima) ArGeo.alfa(dt, 900.0) else 1.0
+        for (i in 0..2) cimaSuave[i] += aCima * (m[6 + i] - cimaSuave[i])
+        temCima = true
+        val rumoSensor = (ArGeo.rumoDaCamera(m) + correcao + 360) % 360
+        // Andando com rota: a câmera aponta para onde a rua vai (o celular está preso olhando para a frente).
+        val alvo = if (andando && rumoRota != null && calibrado) rumoRota else rumoSensor
+        rumoSuave = if (rumoSuave.isNaN()) alvo else ArGeo.suavizarAngulo(rumoSuave, alvo, ArGeo.alfa(dt, 450.0))
+        return ArGeo.matrizEstavel(cimaSuave, rumoSuave)
+    }
+
+    fun reiniciar() { calibrado = false; correcaoInterna = null; correcao = 0.0; temCima = false; rumoSuave = Double.NaN; ultimoMs = 0L }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 }

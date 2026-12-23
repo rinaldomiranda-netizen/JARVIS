@@ -121,6 +121,41 @@ object ArGeo {
         return atual + peso * dif(alvo, atual)
     }
 
+    // ---------------- traçado estável (sem tremer com o carro) ----------------
+
+    /**
+     * Monta a orientação da câmera a partir de só duas coisas lentas e estáveis:
+     * [cima] = para onde é "cima" no aparelho (média de ~1 s do sensor; tira a trepidação)
+     * e [rumo] = para onde a câmera aponta no mundo (graus, vindo da rota e suavizado).
+     * Devolve a matriz no mesmo formato do sensor do Android (aparelho → mundo, linha a linha).
+     * null se o celular estiver deitado demais (câmera olhando para o chão ou para o céu).
+     */
+    fun matrizEstavel(cima: DoubleArray, rumo: Double): FloatArray? {
+        val nu = kotlin.math.sqrt(cima[0] * cima[0] + cima[1] * cima[1] + cima[2] * cima[2])
+        if (nu < 1e-6) return null
+        val u = doubleArrayOf(cima[0] / nu, cima[1] / nu, cima[2] / nu)
+        // frente da câmera (-Z do aparelho) sem a parte vertical
+        val fu = -u[2]
+        var f = doubleArrayOf(0.0 - fu * u[0], 0.0 - fu * u[1], -1.0 - fu * u[2])
+        val nf = kotlin.math.sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2])
+        if (nf < 0.15) return null
+        f = doubleArrayOf(f[0] / nf, f[1] / nf, f[2] / nf)
+        // direita = frente × cima
+        val d = doubleArrayOf(f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0])
+        val h = Math.toRadians(rumo); val sh = sin(h); val ch = cos(h)
+        val leste = DoubleArray(3) { sh * f[it] + ch * d[it] }
+        val norte = DoubleArray(3) { ch * f[it] - sh * d[it] }
+        return floatArrayOf(leste[0].toFloat(), leste[1].toFloat(), leste[2].toFloat(),
+            norte[0].toFloat(), norte[1].toFloat(), norte[2].toFloat(),
+            u[0].toFloat(), u[1].toFloat(), u[2].toFloat())
+    }
+
+    /** Fator de suavização para um passo de [dtMs] com constante de tempo [tauMs] (0..1). */
+    fun alfa(dtMs: Double, tauMs: Double): Double = (1 - kotlin.math.exp(-dtMs.coerceIn(0.0, 500.0) / tauMs)).coerceIn(0.0, 1.0)
+
+    /** Aproxima o ângulo [atual] de [alvo] (graus) pelo fator [a], pelo caminho mais curto. */
+    fun suavizarAngulo(atual: Double, alvo: Double, a: Double): Double = (atual + a * dif(alvo, atual) + 360) % 360
+
     fun graus(rad: Double) = rad * 180 / PI
     fun perto(a: Double, b: Double, tol: Double) = abs(a - b) <= tol
 }
