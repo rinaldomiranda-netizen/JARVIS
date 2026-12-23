@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.jarvis.assistant"
         minSdk = 26
         targetSdk = 36
-        versionCode = 41
-        versionName = "0.9.0"
+        versionCode = 42
+        versionName = "0.9.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Endereço público do arquivo de versão (versao.json). Vem do pipeline de release;
         // vazio = atualização automática desligada nesta compilação.
@@ -73,19 +73,20 @@ val copiarVisualDoComputador = tasks.register<Sync>("copiarVisualDoComputador") 
     }
     into(layout.buildDirectory.dir("generated/hud-assets/hud/ui"))
 }
-// Modelo EfficientDet-Lite0 (COCO: pessoas, animais, ciclistas, veículos, semáforos, placa de PARE),
-// publicado pelo Google para o MediaPipe. Licença Apache 2.0.
+// Modelo EfficientDet-Lite2 (COCO: pessoas, animais, ciclistas, motos, veículos, semáforos, placa de PARE),
+// publicado pelo Google para o MediaPipe. Licença Apache 2.0. O Lite2 enxerga em 448 px (o Lite0 em 320 px):
+// reconhece de mais longe e erra menos, à custa de um pouco mais de processamento.
 val baixarModeloVisao = tasks.register("baixarModeloVisao") {
-    val destino = layout.buildDirectory.file("generated/modelos/visao/efficientdet_lite0.tflite")
+    val destino = layout.buildDirectory.file("generated/modelos/visao/efficientdet_lite2.tflite")
     outputs.file(destino)
     doLast {
         val arquivo = destino.get().asFile
         if (arquivo.exists() && arquivo.length() > 1_000_000) return@doLast
         arquivo.parentFile.mkdirs()
         val enderecos = listOf(
-            "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/latest/efficientdet_lite0.tflite",
-            "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite",
-            "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float32/1/efficientdet_lite0.tflite"
+            "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/int8/latest/efficientdet_lite2.tflite",
+            "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/int8/1/efficientdet_lite2.tflite",
+            "https://huggingface.co/litert-community/MediaPipe-ObjectDetector-EfficientDet-Lite2/resolve/main/efficientdet_lite2_int8.tflite"
         )
         var ultimoErro: Exception? = null
         for (url in enderecos) {

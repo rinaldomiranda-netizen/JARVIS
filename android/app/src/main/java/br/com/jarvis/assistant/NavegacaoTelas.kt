@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -106,10 +107,30 @@ private val AMBAR = Color(0xFFFFC447)
 
 /** Barra de baixo: uma linha só, para sobrar tela para o mapa ou a câmera. */
 @Composable
-private fun BarraRota(tempo: Double, falta: Double, camera: Boolean, chegou: Boolean, onModo: () -> Unit, onEncerrar: () -> Unit) {
+private fun BarraRota(tempo: Double, falta: Double, camera: Boolean, chegou: Boolean, onModo: () -> Unit, onEncerrar: () -> Unit, empilhada: Boolean = false) {
     var confirmar by remember { mutableStateOf(false) }
     LaunchedEffect(confirmar) { if (confirmar) { delay(3500); confirmar = false } }
     val chegada = SimpleDateFormat("HH:mm", Locale("pt", "BR")).format(Date(System.currentTimeMillis() + (tempo * 1000).toLong()))
+    if (empilhada) {
+        // Deitado: o tempo numa linha inteira (nada espremido), e os botões embaixo dele.
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xE6020A14))
+            .border(1.dp, CIANO.copy(alpha = .35f), RoundedCornerShape(22.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (confirmar) Text("Toque de novo no X para encerrar", color = Color(0xFFFFB3BC), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            else Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(Navegacao.textoTempo(tempo), color = Color.White, fontWeight = FontWeight.Black, fontSize = 20.sp, maxLines = 1)
+                Text("${Navegacao.textoDistancia(falta).replace("agora", "0 m")} · chega $chegada", color = SUAVE, fontSize = 13.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 2.dp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                BotaoRedondo(CIANO, "nav_modo", if (camera) "Ver mapa" else "Modo câmera", onModo) { cor -> if (camera) iconeMapa(cor) else iconeCamera(cor) }
+                Text(if (camera) "mapa" else "câmera", color = SUAVE, fontSize = 12.sp)
+                Spacer(Modifier.weight(1f))
+                BotaoRedondo(VERMELHO, "nav_encerrar", if (chegou) "Fechar" else "Encerrar rota", { if (confirmar || chegou) onEncerrar() else confirmar = true }) { cor -> iconeX(cor) }
+            }
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Color(0xE6020A14))
         .border(1.dp, CIANO.copy(alpha = .35f), RoundedCornerShape(30.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -193,7 +214,8 @@ internal fun Dirigindo(onEncerrar: () -> Unit) {
             // Deitado: tudo numa coluna estreita à esquerda; o resto da tela fica livre para o mapa ou a pista.
             Box(Modifier.fillMaxHeight().width(LARGURA_PAINEL_DEITADO + 40.dp)
                 .background(Brush.horizontalGradient(listOf(Color(0xCC020A14), Color(0x00020A14)))))
-            Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(10.dp)) {
+            // safeDrawing: também foge do recorte da câmera frontal, que deitado fica na lateral da tela
+            Row(Modifier.fillMaxSize().safeDrawingPadding().padding(10.dp)) {
                 Column(Modifier.width(LARGURA_PAINEL_DEITADO).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CartaoManobra(m, pr?.ateManobra ?: 0.0, chegou)
                     if (camera) AvisoDaCamera()
@@ -203,7 +225,7 @@ internal fun Dirigindo(onEncerrar: () -> Unit) {
                         Velocimetro(NavegacaoGps.velocidadeKmh.value)
                         VisaoEstrada.limite.value?.let { PlacaVelocidade(it) }
                     }
-                    BarraRota(pr?.tempoRestante ?: 0.0, pr?.restante ?: 0.0, camera, chegou, onModo = trocarModo, onEncerrar = onEncerrar)
+                    BarraRota(pr?.tempoRestante ?: 0.0, pr?.restante ?: 0.0, camera, chegou, onModo = trocarModo, onEncerrar = onEncerrar, empilhada = true)
                 }
                 Spacer(Modifier.weight(1f))
                 if (camera) Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Bottom) { Minimapa(Modifier.size(96.dp)) }
@@ -424,7 +446,7 @@ private fun CameraAr(modifier: Modifier) {
                 val prev = Preview.Builder().build().also { it.surfaceProvider = vista.surfaceProvider }
                 val ia = ImageAnalysis.Builder()
                     .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(
-                        ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
+                        ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                     .build()
