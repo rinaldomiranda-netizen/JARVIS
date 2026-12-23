@@ -58,7 +58,7 @@ class VigiaCasaService : Service() {
     @Volatile private var parar = false
     private val main = Handler(Looper.getMainLooper())
     private var rede: ConnectivityManager.NetworkCallback? = null
-    private val informar = Runnable { PcBridge.informarPresencaAgora(this) }
+    private val informar = Runnable { PcBridge.informarPresencaAgora(this); ModoCasa.verificar(this, forcar = true) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -83,6 +83,7 @@ class VigiaCasaService : Service() {
 
     private fun mudou() {
         main.removeCallbacks(informar)
+        main.post { ModoCasa.verificar(this, forcar = true) }   // trocou de rede: confere já pelo GPS
         main.postDelayed(informar, 8_000)
     }
 

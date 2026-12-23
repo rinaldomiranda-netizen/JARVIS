@@ -339,11 +339,11 @@ fun TabletHudScreen(env: JarvisEnv, pagina: String = "tablet.html") {
             TabletHud.failed.value = true
         }
     }
-    // Modo Casa: confere se está em casa a cada minuto e, em casa, atualiza as luzes a cada 8 segundos.
+    // Modo Casa: confere se está em casa a cada ~16 segundos e, em casa, atualiza as luzes a cada 8 segundos.
     androidx.compose.runtime.LaunchedEffect(pagina) {
         var n = 0
         while (true) {
-            if (n % 8 == 0) ModoCasa.verificar(context)
+            if (n % 2 == 0) ModoCasa.verificar(context)   // a cada ~16 s com o painel na tela
             if (n % 5 == 0) PcBridge.enviarDiagnostico(context)
             if (ModoCasa.ativo.value && PcBridge.conectado(context)) PcBridge.atualizarCasa(context)
             n++

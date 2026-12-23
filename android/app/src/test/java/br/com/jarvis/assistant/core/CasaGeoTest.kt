@@ -22,10 +22,28 @@ class CasaGeoTest {
         assertFalse(CasaGeo.emCasa(true, 150.0, 10f, null))
     }
 
-    @Test fun wifiDeCasaVale() {
+    @Test fun wifiDeCasaAjudaSemGps() {
         assertTrue(CasaGeo.emCasa(false, null, null, true))
-        assertTrue(CasaGeo.emCasa(false, 500.0, 10f, true))
         assertFalse(CasaGeo.emCasa(true, null, null, false))
         assertTrue(CasaGeo.emCasa(true, null, null, null))
+    }
+
+    @Test fun gpsLongeVenceOWifiVelho() {
+        // Defeito relatado: fora de casa e o painel ainda em Modo Casa porque o Wi-Fi tinha dito "em casa".
+        assertFalse(CasaGeo.emCasa(true, 500.0, 10f, true))
+        assertFalse(CasaGeo.emCasa(true, 2_000.0, 30f, true, idadeMs = 5_000))
+        assertFalse(CasaGeo.emCasa(true, 500.0, 10f, true, naWifi = false))
+        assertTrue(CasaGeo.emCasa(false, 120.0, 30f, true, naWifi = true))   // Wi-Fi de casa pegando na calçada
+    }
+
+    @Test fun posicaoVelhaOuFracaNaoPrendeEmCasa() {
+        assertFalse(CasaGeo.emCasa(true, 3_000.0, 20f, null, idadeMs = 10 * 60_000))   // velha, mas bem longe
+        assertTrue(CasaGeo.emCasa(true, 60.0, 20f, null, idadeMs = 10 * 60_000))       // velha e perto: mantém
+        assertFalse(CasaGeo.emCasa(true, 1_500.0, 400f, null))                         // fraca, mas bem longe
+    }
+
+    @Test fun chegaLogoComGps() {
+        assertTrue(CasaGeo.emCasa(false, 40.0, 25f, false, naWifi = false))   // sem Wi-Fi, GPS em casa: em casa
+        assertTrue(CasaGeo.emCasa(false, 18.0, 60f, null))
     }
 }
