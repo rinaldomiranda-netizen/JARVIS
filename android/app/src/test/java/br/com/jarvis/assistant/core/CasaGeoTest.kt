@@ -16,9 +16,10 @@ class CasaGeoTest {
 
     @Test fun entraPertoESaiLongeSemPiscar() {
         assertTrue(CasaGeo.emCasa(false, 15.0, 8f, null))
-        assertTrue(CasaGeo.emCasa(false, 35.0, 20f, null))      // GPS com margem de 20 m
-        assertFalse(CasaGeo.emCasa(false, 50.0, 10f, null))
-        assertTrue(CasaGeo.emCasa(true, 50.0, 10f, null))       // estava em casa: ainda não saiu
+        assertTrue(CasaGeo.emCasa(false, 35.0, 20f, null))
+        assertTrue(CasaGeo.emCasa(false, 70.0, 40f, null))      // dentro de casa, GPS com margem de 40 m
+        assertFalse(CasaGeo.emCasa(false, 60.0, 10f, null))
+        assertTrue(CasaGeo.emCasa(true, 100.0, 10f, null))      // estava em casa: ainda não saiu
         assertFalse(CasaGeo.emCasa(true, 150.0, 10f, null))
     }
 

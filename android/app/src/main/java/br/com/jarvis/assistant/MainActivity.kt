@@ -117,6 +117,7 @@ class MainActivity : ComponentActivity() {
         PcBridge.informarPresencaAgora(this)
         PcBridge.autoParearSeNecessario(this)
         ModoCasa.verificar(this, forcar = true)
+        PcBridge.enviarDiagnostico(this)
     }
 
     override fun onPause() {
