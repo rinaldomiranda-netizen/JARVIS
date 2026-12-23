@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.jarvis.assistant"
         minSdk = 26
         targetSdk = 36
-        versionCode = 38
-        versionName = "0.8.7"
+        versionCode = 39
+        versionName = "0.8.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Endereço público do arquivo de versão (versao.json). Vem do pipeline de release;
         // vazio = atualização automática desligada nesta compilação.
@@ -40,6 +40,10 @@ android {
         release {
             isMinifyEnabled = false
             if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
+            // Celulares e tablets usam processador ARM: o APK publicado leva só ARM (64 e 32 bits).
+            // Sem isso o APK passa de 150 MB (o GitHub não aceita arquivo acima de 100 MB).
+            // Os testes no emulador usam a versão de testes (debug), que continua com x86.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
     }
 
