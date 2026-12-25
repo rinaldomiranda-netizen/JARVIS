@@ -20,6 +20,7 @@ concurrency:
 jobs:
   test-windows:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -41,6 +42,8 @@ jobs:
 
   preview-developer:
     # Fotos reais do caminho até a chave do Gemini, para mostrar ao cliente.
+    # Economia de minutos: só quando pedido à mão.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -82,3 +85,4 @@ jobs:
           name: preview-desenvolvedor
           path: desktop/agent/preview-dev
           if-no-files-found: warn
+          retention-days: 3

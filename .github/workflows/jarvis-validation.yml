@@ -45,7 +45,7 @@ jobs:
           name: jarvis-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
 
   desktop:
     name: Windows desktop agent tests
@@ -134,7 +134,7 @@ jobs:
           name: jarvis-desktop-windows
           path: ${{ runner.temp }}/JARVIS-Desktop-Windows/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
       - name: Capture interface preview (1920x1080)
         working-directory: desktop/agent
         timeout-minutes: 20
@@ -152,4 +152,4 @@ jobs:
             preview/*.webm
             preview/preview-report.txt
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 3

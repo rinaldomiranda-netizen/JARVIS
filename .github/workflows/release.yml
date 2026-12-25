@@ -165,7 +165,7 @@ jobs:
           name: jarvis-android-release
           path: saida/
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 7
 
   windows:
     name: Pacote do computador (Windows)
@@ -212,7 +212,7 @@ jobs:
           name: jarvis-windows-release
           path: saida/
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 7
 
   publicar:
     name: Publicar versao.json e instaladores

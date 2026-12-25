@@ -16,6 +16,12 @@ on:
       - "!**/*.md"
       - ".github/workflows/android.yml"
   workflow_dispatch:
+    inputs:
+      aparelhos:
+        description: "Celulares virtuais para testar as telas (cada um gasta uns 16 minutos)"
+        type: choice
+        options: [nenhum, telefone, todos]
+        default: nenhum
 
 permissions:
   contents: read
@@ -28,6 +34,7 @@ jobs:
   build:
     name: Compilar APK e testes unitários
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: android
@@ -59,7 +66,9 @@ jobs:
           # Só para o teste real com o Gemini (GeminiRealTest). Sem este segredo o teste é pulado.
           # É diferente de JARVIS_RELEASE_SENHA, que é só a senha da assinatura do APK.
           GEMINI_TESTE_CHAVE: ${{ secrets.GEMINI_TESTE_CHAVE }}
-        run: ./gradlew --no-daemon --stacktrace assembleDebug testDebugUnitTest assembleDebugAndroidTest
+          # O APK de testes só serve para os celulares virtuais: não é montado sem eles.
+          EXTRA: ${{ (inputs.aparelhos || 'nenhum') != 'nenhum' && 'assembleDebugAndroidTest' || '' }}
+        run: ./gradlew --no-daemon --stacktrace assembleDebug testDebugUnitTest $EXTRA
 
       - name: Resultado do teste real com o Gemini
         if: always()
@@ -84,7 +93,7 @@ jobs:
           name: jarvis-voz-charon-teste
           path: android/app/build/voz-teste/
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 3
 
       - name: SHA-256 do APK
         run: |
@@ -106,15 +115,16 @@ jobs:
             android/app/build/outputs/apk/debug/app-debug.apk
             android/app/build/outputs/apk/debug/app-debug.apk.sha256
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload APK de testes
+        if: (inputs.aparelhos || 'nenhum') != 'nenhum'
         uses: actions/upload-artifact@v4
         with:
           name: jarvis-android-test-apk
           path: android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 3
 
       - name: Upload relatório dos testes unitários
         if: always()
@@ -123,26 +133,23 @@ jobs:
           name: jarvis-android-unit-tests
           path: android/app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 3
 
   emulator:
     name: Emulador (${{ matrix.name }})
     needs: build
+    # Economia de minutos: os celulares virtuais gastavam mais da metade da cota.
+    # Só rodam quando pedidos à mão (Actions > Android build and tests > Run workflow), antes de uma versão importante.
+    if: github.event_name == 'workflow_dispatch' && inputs.aparelhos != 'nenhum'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: telefone
-            profile: pixel_6
-            suite: full
-          - name: tela-pequena
-            profile: small_phone
-            suite: ui
-          - name: tablet
-            profile: pixel_tablet
-            suite: ui
+        include: >-
+          ${{ fromJSON(inputs.aparelhos == 'todos'
+          && '[{"name":"telefone","profile":"pixel_6","suite":"full"},{"name":"tela-pequena","profile":"small_phone","suite":"ui"},{"name":"tablet","profile":"pixel_tablet","suite":"ui"}]'
+          || '[{"name":"telefone","profile":"pixel_6","suite":"full"}]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -190,4 +197,4 @@ jobs:
           name: jarvis-android-emulator-${{ matrix.name }}
           path: android/build/emulator-results/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 3
