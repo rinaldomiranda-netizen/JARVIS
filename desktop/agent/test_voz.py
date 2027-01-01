@@ -82,3 +82,10 @@ def test_ajustes_do_azure(ambiente):
     with pytest.raises(ValueError):
         c.salvar_ajustes({"azure_regiao": "x.evil.com/"})
     assert b"&amp;" in voz.ssml("Tom & Jerry", voz.VOZES_AZURE[0])
+
+
+def test_pacote_de_frases_vem_no_programa(tmp_path):
+    import pathlib
+    guardadas = voz.Guardadas(tmp_path, pathlib.Path(voz.__file__).parent / "ui" / "falas")
+    for frase in ("Pois não, senhor?", "Apaguei todas as luzes, senhor.", "Estou ouvindo, senhor.", "Vire à direita agora."):
+        assert guardadas.ler(frase, "Charon")[:4] == b"RIFF"
