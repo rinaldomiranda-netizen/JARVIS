@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import cerebro
+import voz as voz_mod
 import cofre as cofre_mod
 import ponte
 import agenda
@@ -37,7 +38,7 @@ import pareamento
 import presenca
 
 APP_NAME = "JARVIS Desktop Control"
-APP_VERSION = "0.8.5"
+APP_VERSION = "0.8.6"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("JARVIS_DESKTOP_PORT", "8765"))
 TOKEN = os.getenv("JARVIS_CONTROL_TOKEN", "")
@@ -549,6 +550,7 @@ class PedidoCerebro(BaseModel):
 class PedidoFala(BaseModel):
     texto: str = Field(min_length=1, max_length=1200)
     voz: str | None = Field(default=None, max_length=30)
+    fixa: bool = False      # frase do próprio JARVIS (não é conversa): pode ser guardada
 
 
 def _erro_cerebro(erro: cerebro.ErroCerebro, status_code: int = 200):
@@ -601,6 +603,7 @@ def dev_trocar_senha(body: DevSenha, x_jarvis_token: str | None = Header(default
 def _estado_dev() -> dict:
     c = get_cofre()
     return {"ajustes": c.ajustes(), "gemini_configurada": c.tem_segredo(cerebro.NOME_CHAVE),
+            "azure_configurada": c.tem_segredo(voz_mod.NOME_CHAVE_AZURE), "vozes_azure": list(cofre_mod.VOZES_AZURE),
             "senha_inicial": c.senha_e_inicial(), "vozes_gemini": list(cofre_mod.VOZES_GEMINI),
             "acoes_disponiveis": list(cofre_mod.ACOES), "modulos_disponiveis": list(cofre_mod.MODULOS)}
 
@@ -638,6 +641,37 @@ def dev_apagar_chave(x_jarvis_token: str | None = Header(default=None), x_jarvis
     authorize_dev(x_jarvis_token, x_jarvis_dev)
     get_cofre().apagar_segredo(cerebro.NOME_CHAVE)
     return {"ok": True, "gemini_configurada": False}
+
+
+@app.post("/dev/azure-chave")
+def dev_guardar_azure(body: DevChave, x_jarvis_token: str | None = Header(default=None), x_jarvis_dev: str | None = Header(default=None)):
+    authorize_dev(x_jarvis_token, x_jarvis_dev)
+    try:
+        get_cofre().guardar_segredo(voz_mod.NOME_CHAVE_AZURE, body.chave)
+    except cofre_mod.CofreIndisponivel as erro:
+        raise HTTPException(status_code=501, detail=str(erro)) from None
+    except OSError:
+        raise HTTPException(status_code=500, detail="O Windows não conseguiu proteger a chave.") from None
+    return {"ok": True, "azure_configurada": True}
+
+
+@app.delete("/dev/azure-chave")
+def dev_apagar_azure(x_jarvis_token: str | None = Header(default=None), x_jarvis_dev: str | None = Header(default=None)):
+    authorize_dev(x_jarvis_token, x_jarvis_dev)
+    get_cofre().apagar_segredo(voz_mod.NOME_CHAVE_AZURE)
+    return {"ok": True, "azure_configurada": False}
+
+
+@app.post("/dev/azure-teste")
+def dev_testar_azure(x_jarvis_token: str | None = Header(default=None), x_jarvis_dev: str | None = Header(default=None)):
+    authorize_dev(x_jarvis_token, x_jarvis_dev)
+    c = get_cofre()
+    ajustes = c.ajustes()
+    try:
+        audio = voz_mod.azure("Esta é a minha voz reserva, senhor.", ajustes["azure_voz"], ajustes["azure_regiao"], c.ler_segredo(voz_mod.NOME_CHAVE_AZURE))
+    except cerebro.ErroCerebro as erro:
+        return _erro_cerebro(erro, status_code=424)
+    return Response(content=audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
 
 @app.post("/dev/gemini-teste")
@@ -775,10 +809,11 @@ def brain_falar(body: PedidoFala, x_jarvis_token: str | None = Header(default=No
     if voz not in cofre_mod.VOZES_GEMINI:
         raise HTTPException(status_code=422, detail="Voz não permitida.")
     try:
-        audio = cerebro.falar(body.texto, voz, ajustes["modelo_voz"], c.ler_segredo(cerebro.NOME_CHAVE))
+        audio, origem = voz_mod.falar(body.texto, voz, ajustes, c.ler_segredo(cerebro.NOME_CHAVE),
+                                      c.ler_segredo(voz_mod.NOME_CHAVE_AZURE), voz_mod.Guardadas(c.pasta / "vozes"), body.fixa)
     except cerebro.ErroCerebro as erro:
         return _erro_cerebro(erro, status_code=424)
-    return Response(content=audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+    return Response(content=audio, media_type="audio/wav", headers={"Cache-Control": "no-store", "X-Jarvis-Voz": origem})
 
 
 def _request_exit(server) -> None:

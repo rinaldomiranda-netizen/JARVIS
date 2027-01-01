@@ -81,6 +81,7 @@ function speakingChanged(on) {
   }
 }
 const systemSpeaker = createSpeaker(speakingChanged);
+let vozReserva = false;
 const speaker = createVoiceOut({
   system: systemSpeaker,
   onSpeaking: speakingChanged,
@@ -89,10 +90,11 @@ const speaker = createVoiceOut({
     setAlert('gvoice', 'bad', 'A voz do Gemini não saiu: ' + message + '. Falei com a voz do Windows até ela voltar.');
     log('Voz do Gemini: ' + message, 'bad');
   },
-  onOk: () => setAlert('gvoice', null),
-  async fetchAudio(text, voz) {
+  onOk: () => (vozReserva ? setAlert('gvoice', 'info', 'O limite da voz do Gemini acabou por agora: falando com a voz reserva do Azure.') : setAlert('gvoice', null)),
+  async fetchAudio(text, voz, fixa) {
     if (!hasToken() || !brainState.configurada) return null;
-    const response = await api('/brain/falar', { method: 'POST', body: { texto: text.slice(0, 1200), voz }, label: 'Voz do Gemini', kind: 'background' });
+    const response = await api('/brain/falar', { method: 'POST', body: { texto: text.slice(0, 1200), voz, fixa: !!fixa }, label: 'Voz do JARVIS', kind: 'background' });
+    vozReserva = response.headers.get('X-Jarvis-Voz') === 'azure';
     return response.blob();
   },
 });
@@ -288,9 +290,10 @@ function line(who, text, cls) {
   box.append(p);
   while (box.children.length > 3) box.firstChild.remove();
 }
-function respond(text, kind = 'ok') {
+// fixa: frase do próprio JARVIS, que se repete e pode ficar gravada (a resposta da conversa não é).
+function respond(text, kind = 'ok', fixa = true) {
   line('jarvis', text, kind === 'bad' ? 'bad' : '');
-  if (speaker.enabled()) { followArmed = true; speaker.say(text); } else wake.follow();
+  if (speaker.enabled()) { followArmed = true; speaker.say(text, false, fixa); } else wake.follow();
 }
 
 // ---------------- chamadas ao agente com estado visual ----------------
@@ -394,7 +397,7 @@ const modules = createModules({
   brain: () => brainState,
   reloadBrain: loadBrain,
   systemVoices: () => systemSpeaker.voices(),
-  sampleVoice: () => speaker.say('Às suas ordens, senhor. Esta é a voz que vou usar.', true),
+  sampleVoice: () => speaker.say('Às suas ordens, senhor. Esta é a voz que vou usar.', true, true),
   confirm: confirmDialog,
 });
 
@@ -526,7 +529,7 @@ async function pollAgenda() {
     agendaFalados.add(chave);
     const fala = (d.tipo === 'despertador' ? 'Senhor, está na hora. ' : 'Senhor, lembrete: ') + d.texto;
     log((d.tipo === 'despertador' ? '⏰ ' : '🔔 ') + d.texto, 'ok');
-    respond(fala);
+    respond(fala, 'ok', false);
   }
   const tocando = data.tocando;
   if (tocando && !agendaBox) {
@@ -722,15 +725,15 @@ async function think(text) {
   }
   conversation.add('usuario', text);
   conversation.add('jarvis', data.resposta);
-  if (!data.acao) { respond(data.resposta); return; }
+  if (!data.acao) { respond(data.resposta, 'ok', data.origem === 'casa'); return; }
   if (data.confirmar) {
-    respond(data.resposta + ' Posso fazer? Diga sim ou não.');
+    respond(data.resposta + ' Posso fazer? Diga sim ou não.', 'ok', false);
     const yes = await confirmDialog('CONFIRMAR AÇÃO', describeAction(data.acao), 'CONFIRMAR');
     if (!yes) { respond('Cancelado, senhor.'); conversation.add('jarvis', 'Cancelado.'); return; }
     await execute(data.acao);
     return;
   }
-  respond(data.resposta);
+  respond(data.resposta, 'ok', false);
   await execute(data.acao, { quiet: true });
 }
 

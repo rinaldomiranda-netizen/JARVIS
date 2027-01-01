@@ -706,6 +706,44 @@ export function createModules(ctx) {
       result,
       h('p', { class: 'hint', text: 'A chave fica guardada só neste computador, protegida pelo Windows. Ela nunca é mostrada de novo, nem vai para o código.' }));
 
+    // voz reserva (Azure)
+    const azKey = secretInput({ maxlength: '200', 'aria-label': 'Chave do Azure', style: 'max-width:360px' });
+    const azResult = h('p', { class: 'hint' });
+    const azVoice = h('select', { class: 'field', 'aria-label': 'Voz reserva', style: 'max-width:300px' },
+      data.vozes_azure.map(v => h('option', { value: v, text: v.slice(6).replace('Neural', '') })));
+    azVoice.value = cfg.azure_voz;
+    azVoice.addEventListener('change', () => save({ azure_voz: azVoice.value }));
+    const azureGroup = h('div', { class: 'row', style: 'display:grid;gap:8px' },
+      h('div', { class: 'group-title', text: 'VOZ RESERVA (AZURE)' }),
+      h('span', { class: data.azure_configurada ? '' : 'muted', text: data.azure_configurada ? '✓ Guardada com proteção do Windows' : 'Ainda não configurada' }),
+      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, azKey,
+        h('button', { class: 'hbtn hbtn-sm', type: 'button', text: data.azure_configurada ? 'TROCAR CHAVE' : 'GUARDAR CHAVE', onclick: async () => {
+          const value = azKey.value.trim();
+          azKey.value = '';
+          if (!value) { ctx.respond('Cole a chave do Azure no campo antes de guardar.', 'bad'); return; }
+          if (await devCall('/dev/azure-chave', 'POST', { chave: value }, 'Guardar a chave do Azure')) {
+            ctx.respond('Voz reserva guardada, senhor.');
+            renderDeveloper(box);
+          }
+        } }),
+        data.azure_configurada ? h('button', { class: 'hbtn hbtn-sm', type: 'button', text: 'OUVIR', onclick: async () => {
+          azResult.textContent = 'Testando…';
+          try {
+            const blob = await (await ctx.api('/dev/azure-teste', { method: 'POST', headers: devHeaders(), label: 'Ouvir a voz reserva' })).blob();
+            const som = new Audio(URL.createObjectURL(blob));
+            som.onended = () => URL.revokeObjectURL(som.src);
+            await som.play();
+            azResult.textContent = '✓ Voz reserva funcionando.';
+          } catch (error) { azResult.textContent = '✗ ' + error.message; }
+        } }) : null,
+        data.azure_configurada ? h('button', { class: 'hbtn hbtn-sm hbtn-danger', type: 'button', text: 'APAGAR', onclick: async () => {
+          if (await devCall('/dev/azure-chave', 'DELETE', undefined, 'Apagar a chave do Azure')) renderDeveloper(box);
+        } }) : null),
+      azResult,
+      textField('azure_regiao', 'Região do Azure', 30),
+      h('label', { class: 'toggle' }, h('span', { text: 'Voz reserva', style: 'min-width:170px' }), azVoice),
+      h('p', { class: 'hint', text: 'Entra sozinha quando acaba o limite dos três modelos de voz do Gemini, no lugar da voz do Windows.' }));
+
     const actions = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px' },
       data.acoes_disponiveis.map(name => {
         const box2 = h('input', { type: 'checkbox' });
@@ -749,9 +787,11 @@ export function createModules(ctx) {
     box.append(
       data.senha_inicial ? h('p', { class: 'hint', text: 'A senha ainda é a inicial. Troque por uma senha sua no fim desta área.' }) : null,
       keyGroup,
+      azureGroup,
       h('div', { class: 'row', style: 'display:grid;gap:8px' }, h('div', { class: 'group-title', text: 'INTELIGÊNCIA' }),
         modelSel('modelo_ia', 'Modelo de conversa', [['gemini-3.8-flash', 'Gemini 3.8 Flash (padrão)'], ['gemini-3.6-flash', 'Gemini 3.6 Flash'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite (mais barato)']]),
-        modelSel('modelo_voz', 'Modelo de voz', [['gemini-3.8-flash-tts', 'Gemini 3.8 Flash TTS'], ['gemini-3.8-flash-lite-tts', 'Gemini 3.8 Flash-Lite TTS']]),
+        modelSel('modelo_voz', 'Modelo de voz', [['gemini-3.8-flash-tts', 'Gemini 3.8 Flash TTS'], ['gemini-3.8-flash-lite-tts', 'Gemini 3.8 Flash-Lite TTS'], ['gemini-3.1-flash-tts-preview', 'Gemini 3.1 Flash TTS']]),
+        h('p', { class: 'hint', text: 'Quando o limite de um modelo de voz acaba, o JARVIS passa sozinho para o próximo, com a mesma voz.' }),
         textField('tratamento', 'Como chamar o usuário'),
         textField('nome_usuario', 'Nome do usuário')),
       h('div', { class: 'row', style: 'display:grid;gap:8px' }, h('div', { class: 'group-title', text: 'CLIENTE' }),

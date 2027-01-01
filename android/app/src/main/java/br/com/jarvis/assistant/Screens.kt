@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import br.com.jarvis.assistant.core.VozAzure
 import br.com.jarvis.assistant.core.BrainConfig
 import br.com.jarvis.assistant.core.GeminiVoices
 import br.com.jarvis.assistant.core.ModuleState
@@ -443,7 +444,7 @@ fun SettingsScreen(env: JarvisEnv) {
         BigButton("▶ Ouvir exemplo", "btn_voice_sample", outlined = true) {
             JarvisSpeaker.speak(context, "Às suas ordens, ${JarvisSettings.brain.value.title}. Esta é a minha voz.", force = true)
         }
-        BodyText("Se a voz do Gemini falhar ou o limite de uso acabar, o JARVIS fala com a voz do aparelho (nunca fica mudo) e mostra um aviso.")
+        BodyText("Frases repetidas tocam gravadas, sem gastar o limite. Quando o limite de um modelo acaba, entra o próximo com a mesma voz; depois a voz reserva do Azure e, por último, a do aparelho.")
     }
 
     SectionLabel("ESCUTA")
@@ -605,6 +606,42 @@ fun DeveloperScreen(env: JarvisEnv) {
         BodyText("2. Clique em “Get API key” (Obter chave de API) e depois em “Create API key” (Criar chave).")
         BodyText("3. Copie a chave, cole no campo acima e toque em Guardar chave.")
         BodyText("A chave fica cifrada no aparelho e nunca volta para a tela.")
+    }
+
+    SectionLabel("VOZ RESERVA (AZURE)")
+    JCard {
+        var azKey by remember { mutableStateOf("") }
+        var azMsg by remember { mutableStateOf("") }
+        var regiao by remember { mutableStateOf(JarvisSettings.azureRegion.value) }
+        val azOk = JarvisSettings.azureConfigured.value
+        BodyText("Entra sozinha quando acaba o limite dos três modelos de voz do Gemini, no lugar da voz do aparelho.")
+        Text(if (azOk) "✓ Chave guardada com proteção do Android" else "Nenhuma chave guardada", Modifier.testTag("txt_azure_state"),
+            color = if (azOk) p.ok else p.warn, fontWeight = FontWeight.Bold)
+        OutlinedTextField(azKey, { azKey = it.trim().take(200) }, Modifier.fillMaxWidth().testTag("input_azure_key"),
+            label = { Text(if (azOk) "Nova chave do Azure" else "Chave do Azure") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+        OutlinedTextField(regiao, { regiao = it.take(30) }, Modifier.fillMaxWidth().testTag("input_azure_region"), label = { Text("Região do Azure") }, singleLine = true)
+        BigButton("Guardar voz reserva", "btn_azure_save", enabled = azKey.isNotEmpty() || VozAzure.limparRegiao(regiao) != JarvisSettings.azureRegion.value) {
+            val r = VozAzure.limparRegiao(regiao)
+            azMsg = if (!VozAzure.regiaoValida(r)) "✕ Confira a região (ex.: brazilsouth)."
+                else (if (azKey.isNotEmpty()) JarvisSettings.saveAzureKey(context, azKey)?.let { "✕ $it" } else null) ?: "✓ Guardado."
+            if (azMsg.startsWith("✓")) { JarvisSettings.azureRegion.value = r; regiao = r; save() }
+            azKey = ""
+        }
+        if (azOk) {
+            BigButton("▶ Ouvir voz reserva", "btn_azure_test", outlined = true) {
+                azMsg = "Testando…"
+                JarvisBrain.testAzure(context) { r ->
+                    r.onSuccess { azMsg = "✓ Voz reserva funcionando."; JarvisSpeaker.tocarTeste(it) }
+                        .onFailure { azMsg = "✕ " + ((it as? br.com.jarvis.assistant.core.BrainError)?.speech ?: "Falhou.") }
+                }
+            }
+            BigButton("Apagar chave do Azure", "btn_azure_delete", outlined = true) { JarvisSettings.deleteAzureKey(context); azMsg = "Chave apagada." }
+        }
+        if (azMsg.isNotEmpty()) Text(azMsg, Modifier.testTag("txt_azure_message"), color = if (azMsg.startsWith("✕")) p.bad else p.soft, style = MaterialTheme.typography.bodySmall)
+        VozAzure.VOZES.forEach { v ->
+            ChoiceRow(VozAzure.nome(v), null, JarvisSettings.azureVoice.value == v, "opt_azure_$v") { JarvisSettings.azureVoice.value = v; save() }
+        }
     }
 
     SectionLabel("GPS REALÍSTICO (OPENROUTESERVICE)")

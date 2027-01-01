@@ -65,7 +65,8 @@ data class BrainConfig(
         const val DEFAULT_MODEL = "gemini-3.8-flash"
         const val DEFAULT_TTS_MODEL = "gemini-3.8-flash-tts"
         val MODELS = listOf("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
-        val TTS_MODELS = listOf("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")
+        /** Quando o limite de um acaba, o JARVIS passa para o próximo, com a mesma voz. */
+        val TTS_MODELS = listOf("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-3.1-flash-tts-preview")
         private val MODEL_NAME = Regex("^[a-z0-9][a-z0-9.\\-]{2,60}$")
         fun isValidModel(name: String) = MODEL_NAME.matches(name)
         /** Modelo de conversa guardado no aparelho: se não está na lista conferida, volta ao padrão. */
@@ -383,6 +384,16 @@ object BrainProtocol {
             .put("responseModalities", JSONArray().put("AUDIO"))
             .put("speechConfig", JSONObject().put("voiceConfig", JSONObject()
                 .put("voice", if (GeminiVoices.isValid(voice)) voice else GeminiVoices.DEFAULT))))
+        .toString()
+
+    /** Formato antigo, usado pelo modelo 3.1: a instrução vai junto do texto. */
+    fun ttsRequestClassico(text: String, voice: String): String = JSONObject()
+        .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject()
+            .put("text", "Fale em português do Brasil, com voz masculina grave, firme e calma: " + text.take(1200))))))
+        .put("generationConfig", JSONObject()
+            .put("responseModalities", JSONArray().put("AUDIO"))
+            .put("speechConfig", JSONObject().put("voiceConfig", JSONObject().put("prebuiltVoiceConfig", JSONObject()
+                .put("voiceName", if (GeminiVoices.isValid(voice)) voice else GeminiVoices.DEFAULT)))))
         .toString()
 
     data class Audio(val pcm: ByteArray, val sampleRate: Int)

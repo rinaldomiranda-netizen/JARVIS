@@ -126,7 +126,7 @@ object AgendaAndroid {
         runCatching {
             JarvisSettings.load(c)
             val t = JarvisSettings.brain.value.title.ifBlank { "senhor" }
-            JarvisSpeaker.speak(c.applicationContext, (if (item.despertador) "$t, está na hora. " else "$t, lembrete: ") + item.texto, force = true)
+            JarvisSpeaker.speak(c.applicationContext, (if (item.despertador) "$t, está na hora. " else "$t, lembrete: ") + item.texto, force = true, fixa = false)
         }
         val novo = if (item.repetir != "nunca") item.copy(quando = Agenda.proxima(item.quando, item.repetir, LocalDateTime.now())).also { programar(c, it) }
                    else item.copy(estado = "tocou")

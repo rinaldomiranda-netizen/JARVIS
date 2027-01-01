@@ -13,6 +13,8 @@ import br.com.jarvis.assistant.core.BrainProtocol
 import br.com.jarvis.assistant.core.BrainReply
 import br.com.jarvis.assistant.core.ConversationHistory
 import br.com.jarvis.assistant.core.MemoryBook
+import br.com.jarvis.assistant.core.VozAzure
+import br.com.jarvis.assistant.core.VozGuardada
 import androidx.compose.runtime.mutableIntStateOf
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -160,20 +162,56 @@ object JarvisBrain {
         }
     }
 
-    /** Voz do Gemini: devolve PCM 16 bits mono, ou erro. Roda em segundo plano, separada da conversa. */
-    fun speech(context: Context, text: String, voice: String, onDone: (Result<BrainProtocol.Audio>) -> Unit) {
+    /** Uma fala pronta e de onde ela veio (para a tela e o Diagnóstico). */
+    data class Fala(val audio: BrainProtocol.Audio, val motor: String)
+
+    @Volatile private var guardadas: VozGuardada? = null
+    private fun guardadas(app: Context) = guardadas ?: VozGuardada(java.io.File(app.filesDir, "vozes")) { nome ->
+        app.assets.open("hud/ui/falas/$nome").use { it.readBytes() }
+    }.also { guardadas = it }
+
+    /**
+     * Fala do JARVIS, em segundo plano: 1) gravada, sem gastar cota; 2) Gemini, passando pelos três modelos;
+     * 3) voz reserva do Azure, se a chave estiver guardada. Se nada der certo, devolve o erro do Gemini.
+     */
+    fun speech(context: Context, text: String, voice: String, fixa: Boolean, onDone: (Result<Fala>) -> Unit) {
         val app = context.applicationContext
         val config = JarvisSettings.brain.value
-        val estilo = BrainProtocol.estiloDaEmocao(JarvisAssistant.emocaoRecente())
+        val regiao = JarvisSettings.azureRegion.value
+        val vozAzure = JarvisSettings.azureVoice.value
+        val estilo = if (fixa) BrainProtocol.TTS_STYLE else BrainProtocol.estiloDaEmocao(JarvisAssistant.emocaoRecente())
         voiceWorker.execute {
             val started = System.nanoTime()
-            val result = runCatching { client.speech(text, voice, config, key(app), estilo) }
+            val result = runCatching {
+                guardadas(app).ler(text, voice)?.let { return@runCatching Fala(it, "Gemini · $voice (gravada)") }
+                try {
+                    val a = client.speech(text, voice, config, key(app), estilo)
+                    guardadas(app).guardar(text, voice, a, fixa)
+                    Fala(a, "Gemini · $voice")
+                } catch (e: BrainError) {
+                    if (!SecretStore.has(app, JarvisSettings.AZURE_SECRET)) throw e
+                    val a = runCatching { VozAzure.falar(text, vozAzure, regiao, SecretStore.read(app, JarvisSettings.AZURE_SECRET)) }
+                        .getOrElse { r -> throw BrainError(e.reason, e.speech, "${e.detail} / reserva: ${(r as? BrainError)?.detail ?: r.javaClass.simpleName}") }
+                    Fala(a, "Azure · ${VozAzure.nome(vozAzure)} (reserva: ${e.reason})")
+                }
+            }
             val millis = (System.nanoTime() - started) / 1_000_000
             main.post {
-                result.onSuccess { JarvisDiagnostics.voiceOk(voice, config.ttsModel, millis) }
+                result.onSuccess { JarvisDiagnostics.voiceOk(it.motor, config.ttsModel, millis) }
                     .onFailure { e -> JarvisDiagnostics.voiceFail((e as? BrainError)?.reason ?: "erro", (e as? BrainError)?.detail ?: e.javaClass.simpleName) }
                 onDone(result)
             }
+        }
+    }
+
+    /** Teste da voz reserva, só com o Azure. */
+    fun testAzure(context: Context, onDone: (Result<BrainProtocol.Audio>) -> Unit) {
+        val app = context.applicationContext
+        val regiao = JarvisSettings.azureRegion.value
+        val voz = JarvisSettings.azureVoice.value
+        voiceWorker.execute {
+            val r = runCatching { VozAzure.falar("Esta é a minha voz reserva, senhor.", voz, regiao, SecretStore.read(app, JarvisSettings.AZURE_SECRET)) }
+            main.post { onDone(r) }
         }
     }
 }

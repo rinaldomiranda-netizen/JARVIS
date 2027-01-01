@@ -519,7 +519,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         val reading = readScreen(updateSession = true)
         readButton?.text = if (reading.isEmpty) "SEM TEXTO" else "LIDO ✓"
         main.postDelayed({ readButton?.text = "LER TELA" }, 2500)
-        JarvisSpeaker.speak(this, reading.summary())
+        JarvisSpeaker.speak(this, reading.summary(), fixa = false)
     }
 
     private fun overlayOcr() {

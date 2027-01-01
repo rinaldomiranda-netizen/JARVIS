@@ -3,6 +3,7 @@ package br.com.jarvis.assistant
 import android.content.Context
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import br.com.jarvis.assistant.core.VozAzure
 import br.com.jarvis.assistant.core.BrainConfig
 import br.com.jarvis.assistant.core.GeminiVoices
 import br.com.jarvis.assistant.core.LoginGuard
@@ -40,6 +41,7 @@ enum class JarvisMenu(val id: String, val label: String, val hint: String) {
 /** Preferências do JARVIS no celular. A chave do Gemini não fica aqui: fica no [SecretStore]. */
 object JarvisSettings {
     const val GEMINI_SECRET = "gemini"
+    const val AZURE_SECRET = "azure_voz"
     private const val PREFS = "jarvis_ajustes"
 
     val theme = mutableStateOf(JarvisTheme.ESCURO)
@@ -54,6 +56,10 @@ object JarvisSettings {
     val brain = mutableStateOf(BrainConfig())
     val menus = mutableStateOf(JarvisMenu.entries.toSet())
     val geminiConfigured = mutableStateOf(false)
+    /** Voz reserva do Azure, para quando acaba o limite da voz do Gemini. */
+    val azureConfigured = mutableStateOf(false)
+    val azureRegion = mutableStateOf(VozAzure.REGIAO_PADRAO)
+    val azureVoice = mutableStateOf(VozAzure.PADRAO)
     val devUnlocked = mutableStateOf(false)
     val devGuard = LoginGuard()
     private var loaded = false
@@ -87,6 +93,9 @@ object JarvisSettings {
         val novos = JarvisMenu.entries.filter { it.id !in conhecidos }.toSet()
         menus.value = (menuIds?.mapNotNull { id -> JarvisMenu.entries.firstOrNull { it.id == id } }?.toSet()?.plus(novos) ?: JarvisMenu.entries.toSet()) + JarvisMenu.ALWAYS
         geminiConfigured.value = SecretStore.has(context, GEMINI_SECRET)
+        azureConfigured.value = SecretStore.has(context, AZURE_SECRET)
+        azureRegion.value = p.getString("azure_regiao", null)?.takeIf(VozAzure::regiaoValida) ?: VozAzure.REGIAO_PADRAO
+        azureVoice.value = p.getString("azure_voz", null)?.takeIf { it in VozAzure.VOZES } ?: VozAzure.PADRAO
     }
 
     /** Ações que surgiram numa versão nova (ex.: tirar foto) entram ligadas, mesmo para quem já escolheu as suas. */
@@ -111,6 +120,8 @@ object JarvisSettings {
             .putBoolean("voz_reserva_android", systemVoiceFallback.value)
             .putString("modelo_ia", b.model)
             .putString("modelo_voz", b.ttsModel)
+            .putString("azure_regiao", azureRegion.value)
+            .putString("azure_voz", azureVoice.value)
             .putString("tratamento", b.title.take(30))
             .putString("nome_usuario", b.userName.take(40))
             .putStringSet("acoes", b.allowed.map { it.id }.toSet())
@@ -164,6 +175,19 @@ object JarvisSettings {
         SecretStore.save(context, GEMINI_SECRET, k)
         geminiConfigured.value = true
         return null
+    }
+
+    fun saveAzureKey(context: Context, key: String): String? {
+        val k = key.trim()
+        if (k.length !in 20..200 || !Regex("^[A-Za-z0-9_\\-.]+$").matches(k)) return "Essa chave não parece uma chave do Azure. Copie de novo."
+        SecretStore.save(context, AZURE_SECRET, k)
+        azureConfigured.value = true
+        return null
+    }
+
+    fun deleteAzureKey(context: Context) {
+        SecretStore.delete(context, AZURE_SECRET)
+        azureConfigured.value = false
     }
 
     fun deleteGeminiKey(context: Context) {

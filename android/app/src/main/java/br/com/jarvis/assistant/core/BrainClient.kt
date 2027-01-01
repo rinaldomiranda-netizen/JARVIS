@@ -73,15 +73,38 @@ class BrainClient(private val transport: Transport) {
         return ChatResult(reply, simple, (System.nanoTime() - started) / 1_000_000)
     }
 
-    /** Voz do Gemini: devolve PCM 16 bits mono, ou lança BrainError com o motivo. */
-    fun speech(text: String, voice: String, config: BrainConfig, key: String?, estilo: String = BrainProtocol.TTS_STYLE): BrainProtocol.Audio {
-        val raw = call(model(config.ttsModel) + ":generateContent", BrainProtocol.ttsRequest(text, voice, estilo), key, config, 20_000)
-        return BrainProtocol.parseTts(raw)
-            ?: throw BrainError("sem_audio", "A voz do Gemini não devolveu áudio.", "resposta sem inlineData de áudio PCM/WAV")
+    private val pausa = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /**
+     * Voz do Gemini: devolve PCM 16 bits mono, ou lança BrainError com o motivo do primeiro modelo.
+     * Cada modelo tem o seu limite por dia: acabou um, passa para o próximo, com a mesma voz.
+     */
+    fun speech(text: String, voice: String, config: BrainConfig, key: String?, estilo: String = BrainProtocol.TTS_STYLE,
+               agora: () -> Long = { System.nanoTime() / 1_000_000 }): BrainProtocol.Audio {
+        if (key.isNullOrBlank()) throw BrainProtocol.noKey(config.title)
+        var primeiro: BrainError? = null
+        for (m in listOf(config.ttsModel) + BrainConfig.TTS_MODELS.filter { it != config.ttsModel }) {
+            if ((pausa[m] ?: Long.MIN_VALUE) > agora()) {
+                primeiro = primeiro ?: BrainError("limite", "O limite da voz do Gemini acabou por agora, ${config.title}.", "$m em pausa pelo limite")
+                continue
+            }
+            try {
+                val corpo = if (m.contains("-3.8-")) BrainProtocol.ttsRequest(text, voice, estilo) else BrainProtocol.ttsRequestClassico(text, voice)
+                return BrainProtocol.parseTts(call(model(m) + ":generateContent", corpo, key, config, 35_000))
+                    ?: throw BrainError("sem_audio", "A voz do Gemini não devolveu áudio.", "resposta sem inlineData de áudio PCM/WAV")
+            } catch (e: BrainError) {
+                primeiro = primeiro ?: e
+                if (e.reason == "limite" || e.reason == "modelo_inexistente") pausa[m] = agora() + PAUSA_LIMITE_MS
+                if (e.reason == "chave_recusada" || e.reason == "sem_internet") break
+            }
+        }
+        throw primeiro!!
     }
 
     companion object {
         const val TOTAL_MS = 30_000
+        /** Modelo de voz sem cota fica 10 minutos de lado. */
+        const val PAUSA_LIMITE_MS = 600_000L
         /** Transporte real, só com java.net (funciona no Android e no computador). */
         val HTTP = Transport { path, body, key, timeoutMs ->
             val conn = URL(BrainProtocol.API_BASE + path).openConnection() as HttpURLConnection

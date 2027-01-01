@@ -133,7 +133,7 @@ export function createVoiceOut({ system, fetchAudio, onSpeaking, onFail = () => 
     speaking: () => !!audio || system.speaking() || Date.now() - lastEnd < 700,
     markEnded() { lastEnd = Date.now(); },
     stop() { seq++; stopAudio(); system.stop(); },
-    async say(text, force = false) {
+    async say(text, force = false, fixed = false) {
       if ((!enabled && !force) || !text) return;
       const my = ++seq;
       stopAudio();
@@ -141,7 +141,7 @@ export function createVoiceOut({ system, fetchAudio, onSpeaking, onFail = () => 
       const current = resolveVoice(choice, hasGemini());
       if (current.startsWith('gemini:')) {
         let failure = null;
-        const blob = await fetchAudio(text, current.slice(7)).catch(error => { failure = error; return null; });
+        const blob = await fetchAudio(text, current.slice(7), fixed).catch(error => { failure = error; return null; });
         if (my !== seq) return;
         if (!blob) onFail(failure ? (failure.message || String(failure)) : 'a chave do Gemini não está configurada');
         else onOk();

@@ -67,9 +67,9 @@ object JarvisAssistant {
         return true
     }
 
-    private fun say(context: Context, text: String, spoken: Boolean) {
+    private fun say(context: Context, text: String, spoken: Boolean, fixa: Boolean = true) {
         add(Kind.JARVIS, text)
-        if (spoken) JarvisSpeaker.speak(context, text)
+        if (spoken) JarvisSpeaker.speak(context, text, fixa = fixa)
         wake.follow()
     }
 
@@ -224,21 +224,21 @@ object JarvisAssistant {
                     val (ok, frase) = AgendaAndroid.agendar(app, pedido)
                     add(if (ok) Kind.ACTION_OK else Kind.WARNING, if (ok) "Agenda: $frase." else frase)
                     if (!ok) { say(app, "$frase ${title()}, pode repetir o dia e a hora?", spoken); return@onSuccess }
-                    if (reply.action == null) { say(app, reply.speech, spoken); return@onSuccess }
+                    if (reply.action == null) { say(app, reply.speech, spoken, fixa = false); return@onSuccess }
                 }
                 val action = reply.action
                 if (action != null && visitante) {
                     // Voz não autorizada: conversa sim, ações no aparelho não.
-                    say(app, reply.speech, spoken)
+                    say(app, reply.speech, spoken, fixa = false)
                     bloqueia(app, quem, Autorizacao.Pedido.OUTRO, text, spoken)
                 } else if (action == null) {
-                    say(app, reply.speech, spoken)
+                    say(app, reply.speech, spoken, fixa = false)
                 } else if (reply.confirm) {
                     val question = "${reply.speech} Posso ${action.action.label.lowercase()}${action.argument?.let { ": \"$it\"" } ?: ""}? Diga sim ou não."
                     pending.value = Pending(action, question)
-                    say(app, question, spoken)
+                    say(app, question, spoken, fixa = false)
                 } else {
-                    say(app, reply.speech, spoken)
+                    say(app, reply.speech, spoken, fixa = false)
                     run(app, action, spoken = false)
                 }
             }.onFailure { e ->

@@ -29,12 +29,16 @@ PBKDF2_ITERACOES = 200_000
 
 ACOES = ("abrir_programa", "abrir_site", "pesquisar", "digitar", "atalho", "rolar", "pastas", "capturar_tela")
 MODULOS = ("visao", "controle", "arquivos", "programas", "web", "sessao", "ajustes", "celular", "casa")
+VOZES_AZURE = ("pt-BR-AntonioNeural", "pt-BR-DonatoNeural", "pt-BR-FabioNeural", "pt-BR-HumbertoNeural",
+               "pt-BR-JulioNeural", "pt-BR-NicolauNeural", "pt-BR-ValerioNeural")
 VOZES_GEMINI = ("Charon", "Orus", "Algenib", "Iapetus", "Alnilam", "Rasalgethi", "Schedar")
 
 AJUSTES_PADRAO = {
     "modelo_ia": "gemini-3.8-flash",
     "modelo_voz": "gemini-3.8-flash-tts",
     "voz_gemini": "Charon",
+    "azure_voz": "pt-BR-AntonioNeural",
+    "azure_regiao": "brazilsouth",
     "tratamento": "senhor",
     "nome_usuario": "Rinaldo",
     "empresa": "RMD",
@@ -308,6 +312,15 @@ def validar_ajustes(mudancas: dict, base: dict) -> dict:
         elif chave == "voz_gemini":
             if valor not in VOZES_GEMINI:
                 raise ValueError("voz_gemini: voz não permitida")
+            novo[chave] = valor
+        elif chave == "azure_voz":
+            if valor not in VOZES_AZURE:
+                raise ValueError("azure_voz: voz não permitida")
+            novo[chave] = valor
+        elif chave == "azure_regiao":
+            valor = re.sub(r"[\s\-]+", "", _texto(valor, chave, 3, 30)).lower()
+            if not re.fullmatch(r"[a-z0-9]{3,30}", valor):
+                raise ValueError("azure_regiao: região inválida")
             novo[chave] = valor
         elif chave in ("tratamento", "nome_usuario", "empresa"):
             novo[chave] = _texto(valor, chave, 1 if chave != "nome_usuario" else 0, 40)

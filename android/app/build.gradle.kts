@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.jarvis.assistant"
         minSdk = 26
         targetSdk = 36
-        versionCode = 43
-        versionName = "0.9.2"
+        versionCode = 44
+        versionName = "0.9.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Endereço público do arquivo de versão (versao.json). Vem do pipeline de release;
         // vazio = atualização automática desligada nesta compilação.
@@ -69,7 +69,7 @@ kotlin { jvmToolchain(17) }
 
 val copiarVisualDoComputador = tasks.register<Sync>("copiarVisualDoComputador") {
     from(rootProject.file("../desktop/agent/ui")) {
-        include("css/**", "fonts/**", "js/reactor.js", "js/telemetry.js", "js/modules.js", "js/brain.js")
+        include("css/**", "fonts/**", "js/reactor.js", "js/telemetry.js", "js/modules.js", "js/brain.js", "falas/**")
     }
     into(layout.buildDirectory.dir("generated/hud-assets/hud/ui"))
 }

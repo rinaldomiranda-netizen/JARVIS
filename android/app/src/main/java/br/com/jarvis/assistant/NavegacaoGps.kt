@@ -189,7 +189,7 @@ object NavegacaoGps {
                         falados.clear(); manobraFalada = null; ultimoRecalculo = System.currentTimeMillis()
                         fase.value = Fase.NAVEGANDO; mensagem.value = ""
                         atualizar(app, de, null, null)
-                        if (falar) JarvisSpeaker.speak(app, "Rota para ${alvo.nome}: ${Navegacao.textoDistancia(nova.distancia)}, cerca de ${Navegacao.textoTempo(nova.duracao)}. Vamos lá.")
+                        if (falar) JarvisSpeaker.speak(app, "Rota para ${alvo.nome}: ${Navegacao.textoDistancia(nova.distancia)}, cerca de ${Navegacao.textoTempo(nova.duracao)}. Vamos lá.", fixa = false)
                         else JarvisSpeaker.speak(app, "Recalculando. Nova rota pronta.")
                     }.onFailure { erro(app, traduzir(it, "Falha ao calcular o caminho.")) }
                 }
@@ -215,7 +215,7 @@ object NavegacaoGps {
         if (fase.value != Fase.NAVEGANDO) return
         if (pr.chegou) {
             fase.value = Fase.CHEGOU
-            JarvisSpeaker.speak(c.applicationContext, "Você chegou ao destino, ${destino.value?.nome ?: ""}.")
+            JarvisSpeaker.speak(c.applicationContext, "Você chegou ao destino, ${destino.value?.nome ?: ""}.", fixa = false)
             return
         }
         if (pr.foraDaRota && System.currentTimeMillis() - ultimoRecalculo > 15_000) {

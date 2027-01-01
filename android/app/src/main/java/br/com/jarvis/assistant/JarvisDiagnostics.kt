@@ -64,7 +64,7 @@ object JarvisDiagnostics {
     }
 
     fun voiceOk(voiceName: String, model: String, millis: Long) {
-        evento("voz Gemini ok em $millis ms ($voiceName)")
+        evento("voz ok em $millis ms ($voiceName)")
         voice.value = Item(Level.OK, "${now()} · $voiceName falou ($model, ${millis} ms)")
     }
 
